@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>从 PID 到 QP-MPC 的控制器</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #d9dde3;
+  --text: #25262b;
+  --text-secondary: #6b7280;
+  --accent: #2383e2;
+  --accent-glow: rgba(35,131,226,0.10);
+  --green: #0f9d76;
+  --cyan: #0b83b5;
+  --orange: #c86400;
+  --teal: #00bcd4;
+  --pink: #cf1463;
+  --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --mono: 'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+}
+body[data-theme="night"] {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --border: #30363d;
+  --text: #e6edf3;
+  --text-secondary: #8b949e;
+  --accent: #58a6ff;
+  --accent-glow: rgba(88,166,255,0.12);
+  --green: #3fb950;
+  --cyan: #4cc9f0;
+  --orange: #f0883e;
+  --teal: #00bcd4;
+  --pink: #f72585;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* Hero */
+.hero {
+  text-align: center;
+  padding: 60px 24px 40px;
+  background: linear-gradient(180deg, rgba(88,166,255,0.05) 0%, transparent 100%);
+  border-bottom: 1px solid var(--border);
+}
+.hero h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin-bottom: 8px;
+}
+.hero h1 span { color: var(--accent); }
+.hero .subtitle {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+  max-width: 600px;
+  margin: 0 auto 20px;
+}
+.hero .tagline {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-style: italic;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+/* Progression bar */
+.progression {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  padding: 32px 16px;
+  flex-wrap: wrap;
+}
+.progression .step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+.progression .arrow {
+  font-size: 1.2rem;
+  color: var(--border);
+  margin: 0 4px;
+  user-select: none;
+}
+.step.s-pid { color: var(--cyan); border-color: rgba(76,201,240,0.3); }
+.step.s-lqr { color: var(--orange); border-color: rgba(240,136,62,0.3); }
+.step.s-mpc { color: var(--teal); border-color: rgba(0,188,212,0.3); }
+.step.s-nmpc { color: var(--pink); border-color: rgba(247,37,133,0.3); }
+
+/* Cards grid */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  padding: 0 24px 40px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 24px;
+  text-decoration: none;
+  color: var(--text);
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  overflow: hidden;
+}
+.card:hover {
+  border-color: var(--accent);
+  background: rgba(88,166,255,0.04);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.card.c-pid::before { background: var(--cyan); }
+.card.c-lqr::before { background: var(--orange); }
+.card.c-mpc::before { background: var(--teal); }
+.card.c-zero::before { background: var(--pink); }
+
+.card .card-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.card .card-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 10px;
+  width: fit-content;
+}
+.tag-pid { background: rgba(76,201,240,0.15); color: var(--cyan); }
+.tag-lqr { background: rgba(240,136,62,0.15); color: var(--orange); }
+.tag-mpc { background: rgba(0,188,212,0.15); color: var(--teal); }
+.tag-zero { background: rgba(247,37,133,0.15); color: var(--pink); }
+
+.card h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.card p {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  flex: 1;
+}
+.card .card-features {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.card .card-features span {
+  font-family: var(--mono);
+}
+
+/* Footer */
+footer {
+  text-align: center;
+  padding: 24px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+footer a { color: var(--accent); text-decoration: none; }
+footer a:hover { text-decoration: underline; }
+
+.theme-switch {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 4px 18px rgba(0,0,0,0.10);
+}
+.theme-btn {
+  border: 0;
+  border-radius: 14px;
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 12px var(--font);
+  cursor: pointer;
+}
+.theme-btn:hover { color: var(--accent); background: var(--accent-glow); }
+.theme-btn.active { color: var(--accent); background: var(--accent-glow); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Responsive */
+@media (max-width: 700px) {
+  .hero h1 { font-size: 1.4rem; }
+  .cards { grid-template-columns: 1fr; padding: 0 12px 24px; }
+  .progression { gap: 2px; }
+  .progression .arrow { margin: 0 1px; }
+  .theme-switch { top: 8px; right: 8px; }
+}
+</style>
+</head>
+<body data-theme="day">
+
+<div class="theme-switch" role="group" aria-label="配色切换">
+  <button class="theme-btn active" type="button" data-theme-option="day" aria-pressed="true">日间</button>
+  <button class="theme-btn" type="button" data-theme-option="night" aria-pressed="false">夜间</button>
+</div>
+
+<div class="hero">
+  <h1>控制器 <span>从 PID 到 QP-MPC</span></h1>
+  <p class="subtitle">
+    交互式仿真器，沿同一台 DC 伺服电机追踪反馈控制的演化。
+  </p>
+  <p class="tagline">
+    "四代工程师盯着同一台电机，却给出了四种截然不同的答案。不是因为电机变了，
+    而是因为他们手里的工具变了。"
+  </p>
+</div>
+
+<div class="progression">
+  <span class="step s-pid">PID</span>
+  <span class="arrow">&rarr;</span>
+  <span class="step s-lqr">LQR / LQI</span>
+  <span class="arrow">&rarr;</span>
+  <span class="step s-mpc">QP-MPC</span>
+  <span class="arrow">&rarr;</span>
+  <span class="step s-nmpc">非线性 MPC</span>
+</div>
+
+<div class="cards">
+
+  <a href="pid_explorer.html" class="card c-pid">
+    <div class="card-icon">&#x1F399;&#xFE0F;</div>
+    <span class="card-tag tag-pid">经典 &middot; SISO</span>
+    <h2>PID 探索器</h2>
+    <p>
+      从这里开始。在二阶对象上整定 Kp、Kd、Ki，实时观察极零图更新。
+      先建立每一项作用的直觉，再进入真实电机。
+    </p>
+    <div class="card-features">
+      <span>&zeta;<sub>eff</sub></span>
+      <span>&omega;<sub>n,eff</sub></span>
+      <span>极点 &times;</span>
+      <span>零点 &compfn;</span>
+      <span>7 个预设</span>
+    </div>
+  </a>
+
+  <a href="servo_motor_pid.html" class="card c-pid">
+    <div class="card-icon">&#x1F5DC;&#xFE0F;</div>
+    <span class="card-tag tag-pid">真实物理 &middot; DC 电机</span>
+    <h2>伺服电机 PID</h2>
+    <p>
+      把 PID 用到带真实参数的有刷 DC 电机上 &mdash; R、L、Kt、J、B。
+      电压饱和、抗积分饱和和扰动力矩注入展示了经典控制与物理现实的交界。
+    </p>
+    <div class="card-features">
+      <span>三阶电机</span>
+      <span>&plusmn;V<sub>max</sub> 饱和</span>
+      <span>&tau;<sub>dist</sub></span>
+      <span>刚性 ODE 保护</span>
+      <span>7 个预设</span>
+    </div>
+  </a>
+
+  <a href="lead_lag_explorer.html" class="card c-pid">
+    <div class="card-icon">&#x1F4C9;</div>
+    <span class="card-tag tag-pid">校正器 &middot; Bode &middot; 回路整形</span>
+    <h2>超前 / 滞后校正器探索器</h2>
+    <p>
+      在二阶对象上交互式设计超前与滞后校正器。调节 &alpha;、&beta;、K，
+      实时观察 Bode 图和阶跃响应更新，并用参考线查看 0 dB 穿越处的相位裕度。
+    </p>
+    <div class="card-features">
+      <span>超前 &amp; 滞后滑块</span>
+      <span>双轴 Bode</span>
+      <span>PM &amp; GM 读数</span>
+      <span>阶跃响应</span>
+      <span>TF 显示</span>
+    </div>
+  </a>
+
+  <a href="root_locus_explorer.html" class="card c-pid">
+    <div class="card-icon">&#x1F300;</div>
+    <span class="card-tag tag-pid">根轨迹 &middot; 极点配置 &middot; 增益设计</span>
+    <h2>根轨迹探索器</h2>
+    <p>
+      点击放置极点和零点，再拖动 K，观察闭环极点沿根轨迹移动。
+      看分支如何出现、分离并穿过虚轴。它补上了 &ldquo;调增益&rdquo; 与
+      &ldquo;极点这样移动&rdquo; 之间缺失的一环。
+    </p>
+    <div class="card-features">
+      <span>点击放置 p/z</span>
+      <span>K 滑块 0&rarr;&infin;</span>
+      <span>分支追踪</span>
+      <span>阶跃响应</span>
+      <span>5 个预设</span>
+    </div>
+  </a>
+
+  <a href="sysid_explorer.html" class="card c-pid">
+    <div class="card-icon">&#x1F50D;</div>
+    <span class="card-tag tag-pid">PRBS &middot; 最小二乘 &middot; 模型拟合</span>
+    <h2>系统辨识探索器</h2>
+    <p>
+      对象藏在黑箱后面。用 PRBS 激励它，采集 I/O 数据，通过最小二乘拟合
+      ARX 模型，并用留出数据验证。它补上第一章：A、B、C、D 到底从哪里来。
+    </p>
+    <div class="card-features">
+      <span>4 个隐藏对象</span>
+      <span>PRBS 激励</span>
+      <span>最小二乘拟合</span>
+      <span>训练/验证拆分</span>
+      <span>阶跃响应对比</span>
+    </div>
+  </a>
+
+  <a href="pole_placement_explorer.html" class="card c-lqr">
+    <div class="card-icon">&#x1F3AF;</div>
+    <span class="card-tag tag-lqr">状态反馈 &middot; 特征值设计</span>
+    <h2>极点配置探索器</h2>
+    <p>
+      选择 K，把 A&minus;BK 的特征值精确放到你想要的位置。在 s 平面拖动极点，
+      整定 k&#x2081; 和 k&#x2082;，观察闭环响应如何服从你选定的特征值。它把
+      &ldquo;什么是特征值？&rdquo; 连接到 &ldquo;我用它来设计。&rdquo;
+    </p>
+    <div class="card-features">
+      <span>s 平面极点图</span>
+      <span>点击放置极点</span>
+      <span>k&#x2081;, k&#x2082; 滑块</span>
+      <span>A&minus;BK 读数</span>
+      <span>7 个预设</span>
+    </div>
+  </a>
+
+  <a href="lqr_explorer.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9EE;</div>
+    <span class="card-tag tag-lqr">最优控制 &middot; MIMO</span>
+    <h2>LQR 探索器</h2>
+    <p>
+      不再直接调增益，而是整定代价权重 Q &amp; R。CARE 求解器返回数学意义上
+      最优的状态反馈矩阵 K。叠加 PID，比较经典整定与最优控制的差异。
+    </p>
+    <div class="card-features">
+      <span>LQI (4 状态)</span>
+      <span>CARE 求解器</span>
+      <span>PID 叠加</span>
+      <span>k<sub>&theta;</sub> 前馈</span>
+      <span>6 个预设</span>
+    </div>
+  </a>
+
+  <a href="observer_explorer.html" class="card c-lqr">
+    <div class="card-icon">&#x1F441;&#xFE0F;</div>
+    <span class="card-tag tag-lqr">Luenberger &middot; Kalman &middot; 输出反馈</span>
+    <h2>观测器探索器</h2>
+    <p>
+      LQR 给出 u = &minus;Kx，但你只能测量位置。设计 Luenberger 观测器估计隐藏状态
+      (&omega;, i)，加入噪声，并观察分离原理如何工作 &mdash; 这是每个真实控制器缺失的另一半。
+    </p>
+    <div class="card-features">
+      <span>Luenberger 观测器</span>
+      <span>极点配置</span>
+      <span>噪声注入</span>
+      <span>分离原理</span>
+      <span>5 个预设</span>
+    </div>
+  </a>
+
+  <a href="servo_qp_mpc.html" class="card c-mpc">
+    <div class="card-icon">&#x1F9E9;</div>
+    <span class="card-tag tag-mpc">约束控制 &middot; 滚动时域</span>
+    <h2>QP-MPC 探索器</h2>
+    <p>
+      硬约束进入优化问题。QP 求解器寻找同时满足 &plusmn;V<sub>max</sub> 和
+      &plusmn;I<sub>max</sub> 的最佳控制序列。并行 LQR 仿真证明：受约束最优解在结构上
+      不同于简单地让 LQR 饱和。
+    </p>
+    <div class="card-features">
+      <span>在线 QP 求解器</span>
+      <span>预测时域</span>
+      <span>LQR 对比</span>
+      <span>V &amp; I 约束</span>
+      <span>N=3&ndash;30</span>
+    </div>
+  </a>
+
+  <a href="zero_effect_explorer.html" class="card c-zero">
+    <div class="card-icon">&#x1F4C8;</div>
+    <span class="card-tag tag-zero">传递函数 &middot; 直觉</span>
+    <h2>零点效应探索器</h2>
+    <p>
+      深入理解零点：为什么微分作用会加快响应，为什么 RHP 零点会施加强带宽限制，
+      以及多个零点如何叠加。传递函数视角解释了上面这些控制器<em>为什么</em>会这样表现。
+    </p>
+    <div class="card-features">
+      <span>LHP &amp; RHP 零点</span>
+      <span>最多 3 个零点</span>
+      <span>组合轨迹</span>
+      <span>7 个预设</span>
+    </div>
+  </a>
+
+  <a href="sensor_bandwidth_explorer.html" class="card c-zero">
+    <div class="card-icon">&#x1F4E1;</div>
+    <span class="card-tag tag-zero">传感器 &middot; 带宽上限 &middot; 正反馈</span>
+    <h2>传感器带宽探索器</h2>
+    <p>
+      当传感器带宽受限时会发生什么？反馈通道 H(s) &ne; 1 会引入隐藏的正反馈回路。
+      向上滑动 K<sub>p</sub> 或向下滑动 &omega;<sub>s</sub>，看红色轨迹发散而蓝色轨迹保持稳定
+      &mdash; 传感器设置了硬上限。
+    </p>
+    <div class="card-features">
+      <span>理想与真实传感器</span>
+      <span>阶跃响应</span>
+      <span>极点迁移</span>
+      <span>PM &amp; BW 读数</span>
+      <span>稳定性状态</span>
+    </div>
+  </a>
+
+  <a href="adrc_explorer.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9EC;</div>
+    <span class="card-tag tag-lqr">ADRC &middot; ESO &middot; 扰动抑制</span>
+    <h2>ADRC 与 PID 探索器</h2>
+    <p>
+      自抗扰控制用三个旋钮替代大量 PID 参数。扩张状态观测器实时估计并抵消总扰动。
+      并排比较阶跃响应、扰动抑制和参数偏移鲁棒性。
+    </p>
+    <div class="card-features">
+      <span>&omega;<sub>c</sub>, &omega;<sub>o</sub>, b<sub>0</sub> 整定</span>
+      <span>ESO f̂(t) 估计</span>
+      <span>扰动类型</span>
+      <span>参数偏移测试</span>
+      <span>ISE &amp; |u| 峰值</span>
+    </div>
+  </a>
+
+</div>
+
+<div style="text-align:center;padding:0 24px 0;max-width:1200px;margin:0 auto;">
+  <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-secondary);border-bottom:1px solid var(--border);padding-bottom:4px;margin-bottom:12px;">
+    深入专题
+  </div>
+</div>
+
+<div class="cards">
+
+
+  <a href="core_problems_controller_design.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9E9;</div>
+    <span class="card-tag tag-lqr">框架 &middot; 九个问题</span>
+    <h2>控制器设计的核心问题</h2>
+    <p>
+      从 PID 到非线性 MPC，每一种控制器都是对同九个基本问题的回答 &mdash;
+      测量、惯性、约束、不确定性、扰动、非线性、稳定性、计算和折中。
+      这个框架解释了控制领域为什么会这样演化。
+    </p>
+    <div class="card-features">
+      <span>9 类问题分类</span>
+      <span>Luenberger &amp; Kalman</span>
+      <span>H&infin; &amp; 鲁棒性</span>
+      <span>演化弧线表</span>
+      <span>分离原理</span>
+    </div>
+  </a>
+
+  <a href="poles_zeros_ode.html" class="card c-pid">
+    <div class="card-icon">&#x1F4D0;</div>
+    <span class="card-tag tag-pid">基础 &middot; ODE</span>
+    <h2>极点、零点与微分方程</h2>
+    <p>
+      每个传递函数本质上都是一条伪装起来的微分方程。理解为什么
+      &minus;&sigma; + j&omega; 处的极点意味着以 &omega; rad/s 振荡并按
+      e<sup>&minus;&sigma;t</sup> 衰减，以及零点如何决定输入会激发哪些模态。
+    </p>
+    <div class="card-features">
+      <span>ODE &harr; TF 映射</span>
+      <span>齐次模态</span>
+      <span>零点留数</span>
+      <span>基于 ODE 的根轨迹</span>
+    </div>
+  </a>
+
+  <a href="eigenvalues_eigenvectors.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9EE;</div>
+    <span class="card-tag tag-lqr">基础 &middot; 模态分析</span>
+    <h2>控制中的特征值与特征向量</h2>
+    <p>
+      为什么现代控制理论围绕 Ax=&lambda;x 展开？从几何直觉到极点配置、LQR、
+      Kalman 滤波器和分离原理，这篇 31 节深读把线性代数连接到你将设计的每一种控制器。
+    </p>
+    <div class="card-features">
+      <span>特征值 &harr; 极点证明</span>
+      <span>模态坐标 z</span>
+      <span>PBH 测试</span>
+      <span>对角化</span>
+      <span>极点配置 &amp; LQR</span>
+    </div>
+  </a>
+
+  <a href="pure_pd_unimplementable.html" class="card c-pid">
+    <div class="card-icon">&#x26A1;</div>
+    <span class="card-tag tag-pid">PD &middot; 真有理性 &middot; 实践</span>
+    <h2>为什么纯 PD 无法实现</h2>
+    <p>
+      理论说纯 PD 不可能存在 &mdash; 非真有理传递函数、无限高频增益。
+      但你的 MCU 代码没有专门 LPF 也能运行。答案是：硬件里已经有四个隐含低通滤波器。
+    </p>
+    <div class="card-features">
+      <span>因果性 &amp; 真有理性</span>
+      <span>噪声放大</span>
+      <span>滤波微分</span>
+      <span>隐含 LPF</span>
+      <span>失效场景</span>
+    </div>
+  </a>
+
+  <a href="ip_controller.html" class="card c-pid">
+    <div class="card-icon">&#x1F39B;&#xFE0F;</div>
+    <span class="card-tag tag-pid">IP &middot; 设定值滤波 &middot; 2-DOF</span>
+    <h2>IP 控制器</h2>
+    <p>
+      在不影响扰动抑制的前提下消除超调。把比例项从误差通道移到反馈通道，
+      闭环零点就会消失。它等价于在参考输入上加一阶低通滤波器，而且代数关系完全精确。
+    </p>
+    <div class="card-features">
+      <span>比例冲击</span>
+      <span>滤波等价</span>
+      <span>2-DOF 架构</span>
+      <span>无扰切换</span>
+      <span>三行 C 代码</span>
+    </div>
+  </a>
+
+  <a href="lead_lag_compensator_design.html" class="card c-pid">
+    <div class="card-icon">&#x1F4C9;</div>
+    <span class="card-tag tag-pid">校正器 &middot; Bode &middot; 回路整形</span>
+    <h2>超前与滞后校正器</h2>
+    <p>
+      直接整形 Bode 图，而不是只盯着误差响应调参。放置极点和零点来增加相位裕度
+      (超前) 或提升低频增益 (滞后) &mdash; 这是 LQR 之前主导控制设计的系统方法。
+      超前 &asymp; PD，滞后 &asymp; PI，超前-滞后 &asymp; PID。
+    </p>
+    <div class="card-features">
+      <span>超前 &amp; 滞后 TF</span>
+      <span>相位提升公式</span>
+      <span>设计流程</span>
+      <span>Tustin 离散化</span>
+      <span>PID 联系</span>
+    </div>
+  </a>
+
+  <a href="bode_integral_waterbed.html" class="card c-pid">
+    <div class="card-icon">&#x1F4A7;</div>
+    <span class="card-tag tag-pid">Bode &middot; 极限 &middot; 折中</span>
+    <h2>水床效应</h2>
+    <p>
+      Bode 灵敏度积分说明你无法欺骗物理：在某个频率降低误差，就必然会在别处增加误差。
+      这是理解为什么每个控制器都是折中的最重要理论结果。
+    </p>
+    <div class="card-features">
+      <span>Bode 积分证明</span>
+      <span>水床比喻</span>
+      <span>RHP 极点/零点</span>
+      <span>设计启示</span>
+      <span>PID/LQR/MPC</span>
+    </div>
+  </a>
+
+  <a href="digital_control_sampling.html" class="card c-lqr">
+    <div class="card-icon">&#x23F1;&#xFE0F;</div>
+    <span class="card-tag tag-lqr">s &rarr; z &middot; Tustin &middot; 混叠</span>
+    <h2>数字控制与采样</h2>
+    <p>
+      所有真实控制器都在离散时间中运行。从 s 到 z 会改变什么：混叠、ZOH、
+      Tustin 离散化，以及为什么 s=&minus;100 的极点会变成 z&asymp;0.9，而不是 z=0。
+    </p>
+    <div class="card-features">
+      <span>ZOH &amp; 混叠</span>
+      <span>z 变换映射</span>
+      <span>Euler / Tustin / ZOH</span>
+      <span>w' 变换</span>
+      <span>实现指南</span>
+    </div>
+  </a>
+
+  <a href="cascaded_control.html" class="card c-pid">
+    <div class="card-icon">&#x1F9F6;</div>
+    <span class="card-tag tag-pid">嵌套回路 &middot; 电机驱动 &middot; 带宽</span>
+    <h2>级联控制回路</h2>
+    <p>
+      真实电机驱动不是只用一个 PID &mdash; 它们使用三层嵌套回路：电流 (最快)、
+      速度和位置 (最慢)。这里解释级联为什么有效、每层如何整定，以及为什么它是工业标准架构。
+    </p>
+    <div class="card-features">
+      <span>电流/速度/位置级联</span>
+      <span>带宽分离</span>
+      <span>逐层抗积分饱和</span>
+      <span>内环近似</span>
+      <span>对比全状态 LQR</span>
+    </div>
+  </a>
+
+  <a href="system_identification.html" class="card c-pid">
+    <div class="card-icon">&#x1F4E1;</div>
+    <span class="card-tag tag-pid">ARX &middot; PRBS &middot; 最小二乘</span>
+    <h2>系统辨识</h2>
+    <p>
+      每个控制器都需要模型。A、B、C、D 从哪里来？从数据中来。
+      ARX、ARMAX、OE 结构、PRBS 设计、最小二乘拟合，以及让模型不自欺的验证测试。
+    </p>
+    <div class="card-features">
+      <span>ARX/ARMAX/OE</span>
+      <span>正规方程</span>
+      <span>PRBS 经验规则</span>
+      <span>交叉验证</span>
+      <span>d2c 转换</span>
+    </div>
+  </a>
+
+  <a href="observer_design.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9EE;</div>
+    <span class="card-tag tag-lqr">Luenberger &middot; Kalman &middot; 对偶性</span>
+    <h2>观测器设计</h2>
+    <p>
+      你永远测不到完整状态。Luenberger 观测器并行运行模型，并用测量值修正它。
+      Kalman 滤波器让这件事达到最优。分离原理允许你独立设计 K 和 L。
+    </p>
+    <div class="card-features">
+      <span>Luenberger 结构</span>
+      <span>极点配置 2&ndash;5&times;</span>
+      <span>Kalman 最优性</span>
+      <span>对偶定理</span>
+      <span>分离原理</span>
+    </div>
+  </a>
+
+  <a href="sensor_bandwidth_limit.html" class="card c-lqr">
+    <div class="card-icon">&#x1F4E1;</div>
+    <span class="card-tag tag-lqr">传感器 &middot; 带宽 &middot; Geq(s)</span>
+    <h2>传感器带宽：硬上限</h2>
+    <p>
+      每个控制器都假设自己看见了真实值。带宽受限的传感器会引入隐藏的正反馈回路：
+      G<sub>eq</sub>(s)=GC/(1+GC&middot;(H−1))。相位裕度最先受损；
+      在 &omega;<sub>s</sub> 以上当 GC→1 时，等效前向增益会发散。测不到，就控不了。
+    </p>
+    <div class="card-features">
+      <span>G<sub>eq</sub> 推导</span>
+      <span>正反馈</span>
+      <span>相位裕度上限</span>
+      <span>实践限制表</span>
+      <span>5 种缓解方法</span>
+    </div>
+  </a>
+
+  <a href="anti_windup.html" class="card c-pid">
+    <div class="card-icon">&#x1F6E1;&#xFE0F;</div>
+    <span class="card-tag tag-pid">饱和 &middot; 钳位 &middot; 反算</span>
+    <h2>抗积分饱和</h2>
+    <p>
+      每个执行器都会饱和。当输出被限幅而积分器仍持续累积时，就会发生积分饱和 &mdash;
+      等饱和结束后再一次性释放。这里讲钳位、反算法，以及为什么 MPC 不需要这些补丁。
+    </p>
+    <div class="card-features">
+      <span>积分饱和机理</span>
+      <span>钳位 &amp; 条件积分</span>
+      <span>反算法</span>
+      <span>基于观测器的 AW</span>
+      <span>MPC 对比 AW</span>
+    </div>
+  </a>
+
+  <a href="gain_scheduling.html" class="card c-lqr">
+    <div class="card-icon">&#x1F4C5;</div>
+    <span class="card-tag tag-lqr">非线性 &middot; 插值 &middot; LPV</span>
+    <h2>增益调度</h2>
+    <p>
+      对象是非线性的，但你只会设计线性控制器。那就在多个工作点设计控制器，
+      再插值得到增益 &mdash; 然后祈祷。它是每套飞机飞控系统都会采用的工程方法。
+    </p>
+    <div class="card-features">
+      <span>调度变量</span>
+      <span>网格点设计</span>
+      <span>隐藏耦合陷阱</span>
+      <span>无扰切换</span>
+      <span>LPV 升级路径</span>
+    </div>
+  </a>
+
+  <a href="adrc_active_disturbance_rejection.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9EC;</div>
+    <span class="card-tag tag-lqr">ADRC &middot; ESO &middot; 韩京清 &middot; 无模型</span>
+    <h2>ADRC：不需要模型的控制器</h2>
+    <p>
+      韩京清的激进思想：不要建模对象，而是估计对象与积分器之间的<em>差距</em>。
+      扩张状态观测器把所有未知量合并到 f(t) 并抵消它们。三个旋钮取代 PID 的十几个参数。
+      以理查德&middot;费曼的口吻写成。
+    </p>
+    <div class="card-features">
+      <span>ESO 推导</span>
+      <span>带宽整定</span>
+      <span>PID &rarr; ADRC 极限</span>
+      <span>PMSM &amp; F-16 应用</span>
+      <span>20 行 C 实现</span>
+    </div>
+  </a>
+
+  <a href="adrc_active_disturbance_rejection.zh.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9EC;</div>
+    <span class="card-tag tag-lqr">ADRC &middot; ESO &middot; 中文</span>
+    <h2>自抗扰控制：不需要模型的控制器（中文）</h2>
+    <p>
+      韩京清的激进思想：不去建模对象，而去估计对象与积分器之间的<em>差距</em>。
+      扩张状态观测器把一切未知量塞进 f(t) 并抵消它。三个旋钮取代 PID 的十几个。
+      以理查德&middot;费曼的口吻写就。
+    </p>
+    <div class="card-features">
+      <span>ESO 推导</span>
+      <span>带宽整定</span>
+      <span>PID &rarr; ADRC 极限</span>
+      <span>PMSM 与 F-16 应用</span>
+      <span>20 行 C 实现</span>
+    </div>
+  </a>
+
+  <a href="h_infinity_robust_control.html" class="card c-lqr">
+    <div class="card-icon">&#x221E;</div>
+    <span class="card-tag tag-lqr">H&infin; &middot; 不确定性 &middot; 混合灵敏度</span>
+    <h2>H&infin; 鲁棒控制</h2>
+    <p>
+      你的模型一定有误差。LQR 针对标称对象优化；H&infin; 面向不确定集合中的最坏情况对象设计。
+      用频率权重整形 S、T 和 KS，并获得有保证的鲁棒裕度。
+    </p>
+    <div class="card-features">
+      <span>不确定性集合</span>
+      <span>S/T/KS 整形</span>
+      <span>权函数</span>
+      <span>DGKF 解法</span>
+      <span>降阶</span>
+    </div>
+  </a>
+  <a href="bellman_to_lqr.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9E0;</div>
+    <span class="card-tag tag-lqr">Bellman &middot; Riccati</span>
+    <h2>从 Bellman 到 LQR</h2>
+    <p>
+      一个 1950 年代关于 "最优剩余路径" 的想法，如何直接导向 Riccati 方程。
+      动态规划、价值函数假设，以及为什么 LQR 在每一步都保持二次型 &mdash; 附一维算例。
+    </p>
+    <div class="card-features">
+      <span>Bellman 原理</span>
+      <span>Riccati 递推</span>
+      <span>CARE / DARE</span>
+      <span>一维算例</span>
+    </div>
+  </a>
+
+  <a href="care_vs_dare.html" class="card c-lqr">
+    <div class="card-icon">&#x2696;&#xFE0F;</div>
+    <span class="card-tag tag-lqr">CARE &middot; DARE &middot; 时间域</span>
+    <h2>CARE 与 DARE</h2>
+    <p>
+      两个代数 Riccati 方程，一个思想。为什么离散 LQR 与连续 LQR 会产生不同方程，
+      什么时候使用哪一个，以及 &Delta;t &rarr; 0 极限如何把它们连接起来。
+      实践中：用 DARE &mdash; 所有真实控制器都运行在数字硬件上。
+    </p>
+    <div class="card-features">
+      <span>DARE</span>
+      <span>CARE</span>
+      <span>增益对比</span>
+      <span>&Delta;t &rarr; 0 极限</span>
+      <span>实践建议</span>
+    </div>
+  </a>
+
+
+  <a href="youla_parameterization.html" class="card c-lqr">
+    <div class="card-icon">&#x1F9EC;</div>
+    <span class="card-tag tag-lqr">Youla &middot; 凸性 &middot; 元视角</span>
+    <h2>Youla 参数化</h2>
+    <p>
+      一个旋钮，覆盖所有控制器。任选一个稳定的 Q(s)，就能得到一个镇定控制器。
+      PID、LQR、H&infin;、MPC &mdash; 它们都是同一个凸集里的点，只是由不同目标选出。
+      这个结果把控制设计从艺术变成了工程。
+    </p>
+    <div class="card-features">
+      <span>IMC 热身</span>
+      <span>互质分解</span>
+      <span>关于 Q 仿射</span>
+      <span>凸优化</span>
+      <span>无扰切换</span>
+    </div>
+  </a>
+  <a href="from_lp_to_qp_to_lqr.html" class="card c-mpc">
+    <div class="card-icon">&#x1F4C8;</div>
+    <span class="card-tag tag-mpc">优化 &middot; 凝聚</span>
+    <h2>从 LP 到 QP 再到 LQR</h2>
+    <p>
+      LP 寻找最低成本路径。QP 偏好更小的动作。LQR 为动态系统寻找最佳序列。
+      MPC 通过在每个时间步把 LQR 凝聚成 QP，把它们连接起来 &mdash; 这就是现代控制的计算引擎。
+    </p>
+    <div class="card-features">
+      <span>单纯形 &amp; 内点法</span>
+      <span>凝聚</span>
+      <span>QP-MPC 桥梁</span>
+      <span>机器人 IK 的 QP 解法</span>
+    </div>
+  </a>
+
+  <a href="trajectory_tracking_lqr_mpc.html" class="card c-lqr">
+    <div class="card-icon">&#x1F3AF;</div>
+    <span class="card-tag tag-lqr">轨迹跟踪 &middot; LQR + MPC</span>
+    <h2>使用 LQR &amp; MPC 做轨迹跟踪</h2>
+    <p>
+      调节问题问的是 "推回零点"。跟踪问题问的是 "跟随这个移动目标"。
+      反馈增益完全不变 &mdash; 只需要加入一个前馈项，把参考量转换到控制空间。
+    </p>
+    <div class="card-features">
+      <span>前馈设计</span>
+      <span>误差坐标</span>
+      <span>参考轨迹</span>
+      <span>LQR &amp; MPC 跟踪</span>
+    </div>
+  </a>
+
+  <a href="nonlinear_mpc.html" class="card c-mpc">
+    <div class="card-icon">&#x1F300;</div>
+    <span class="card-tag tag-mpc">非线性 &middot; 高级</span>
+    <h2>超越线性：非线性 MPC</h2>
+    <p>
+      当 x_{k+1} = f(x_k, u_k) 取代 A x_k + B u_k 时会发生什么？
+      当动力学变成非线性，DDP、SQP 以及替代 Riccati 方程的工具如何登场 &mdash;
+      一次关于哪些东西会失效、控制领域如何回应的导览。
+    </p>
+    <div class="card-features">
+      <span>DDP / iLQR</span>
+      <span>SQP</span>
+      <span>非凸代价</span>
+      <span>实时迭代</span>
+    </div>
+  </a>
+
+  <a href="audio_feedback_vs_control_theory.html" class="card c-zero">
+    <div class="card-icon">&#x1F399;&#xFE0F;</div>
+    <span class="card-tag tag-zero">音响 &middot; 反馈 &middot; Bruno Putzeys</span>
+    <h2>为什么音响功放设计使用另一套语言</h2>
+    <p>
+      音响功率放大器本身就是反馈控制系统。那为什么教科书、测量方法和圈内争论看起来
+      与控制理论完全不同？1970 年代的反馈战争、THD 与相位裕度之间的鸿沟，
+      以及两个圈子能从彼此学到什么 &mdash; 以 Bruno Putzeys 的口吻写成。
+    </p>
+    <div class="card-features">
+      <span>反馈战争 (Otala/TIM)</span>
+      <span>术语对照表</span>
+      <span>S(s) = THD 降低因子</span>
+      <span>D 类 = 开关控制</span>
+      <span>阻尼系数迷思</span>
+    </div>
+  </a>
+  <a href="audio_feedback_vs_control_theory-zh.html" class="card c-zero">
+    <div class="card-icon">&#x1F399;&#xFE0F;</div>
+    <span class="card-tag tag-zero">&#x97F3;&#x54CD; &middot; &#x53CD;&#x9988; &middot; Bruno Putzeys</span>
+    <h2>&#x4E3A;&#x4EC0;&#x4E48;&#x97F3;&#x54CD;&#x529F;&#x653E;&#x8BBE;&#x8BA1;&#x4E0E;&#x63A7;&#x5236;&#x7406;&#x8BBA;&#x8BF4;&#x7740;&#x4E0D;&#x540C;&#x7684;&#x8BED;&#x8A00;</h2>
+    <p>
+      &#x4E00;&#x53F0;&#x97F3;&#x54CD;&#x529F;&#x653E;&#x5C31;&#x662F;&#x4E00;&#x5957;&#x53CD;&#x9988;&#x63A7;&#x5236;&#x7CFB;&#x7EDF;&#x3002;&#x4E3A;&#x4EC0;&#x4E48;&#x6559;&#x79D1;&#x4E66;&#x3001;&#x6D4B;&#x91CF;&#x65B9;&#x6CD5;&#x548C;&#x90E8;&#x843D;&#x4E89;&#x7AEF;&#x770B;&#x8D77;&#x6765;&#x548C;&#x63A7;&#x5236;&#x7406;&#x8BBA;&#x5B8C;&#x5168;&#x4E0D;&#x540C;&#xFF1F;1970 &#x5E74;&#x4EE3;&#x7684;&#x53CD;&#x9988;&#x6218;&#x4E89;&#x3001;THD &#x4E0E;&#x76F8;&#x4F4D;&#x88D5;&#x5EA6;&#x7684;&#x6D4B;&#x91CF;&#x9E3F;&#x6C9F;&#xFF0C;&#x4EE5;&#x53CA;&#x4E24;&#x4E2A;&#x90E8;&#x843D;&#x80FD;&#x4ECE;&#x5BF9;&#x65B9;&#x5B66;&#x5230;&#x4EC0;&#x4E48;&#x2014;&#x2014;&#x4EE5; Bruno Putzeys &#x7684;&#x53E3;&#x543B;&#x5199;&#x6210;&#x3002;
+    </p>
+    <div class="card-features">
+      <span>&#x53CD;&#x9988;&#x6218;&#x4E89; (Otala/TIM)</span>
+      <span>&#x672F;&#x8BED;&#x5BF9;&#x7167;&#x8868;</span>
+      <span>S(s) = &#x5931;&#x771F;&#x964D;&#x4F4E;&#x56E0;&#x5B50;</span>
+      <span>D &#x7C7B; = &#x5F00;&#x5173;&#x63A7;&#x5236;</span>
+      <span>&#x963B;&#x5C3C;&#x7CFB;&#x6570;&#x7684;&#x8FF7;&#x601D;</span>
+    </div>
+  </a>
+
+</div>
+
+<div class="cards" style="padding-top:0">
+  <a href="The%20Century%20of%20Feedback%20-%20A%20History%20of%20Control%20Theory.html" class="card" style="border-left: 2px solid var(--accent);">
+    <div class="card-icon" style="font-size:0.75rem;color:var(--accent);letter-spacing:0.05em;text-transform:uppercase;margin-bottom:4px;">&#x1F3A7; 播客</div>
+    <span class="card-tag tag-lqr">50 分钟 &middot; 英文</span>
+    <h2>反馈的世纪</h2>
+    <p>
+      一期深度播客，追溯反馈控制二百五十年的演化 &mdash; 从詹姆斯&middot;瓦特的飞球、
+      麦克斯韦、PID 先驱、太空竞赛中的 LQR 革命，一直到 SpaceX 火箭着陆中的 QP-MPC。
+      发明家的故事、思想的火花，以及推动每代答案诞生的历史力量。
+    </p>
+    <div class="card-features">
+      <span>瓦特 &amp; 麦克斯韦</span>
+      <span>斯佩里 &amp; 米诺尔斯基</span>
+      <span>齐格勒 &amp; 尼科尔斯</span>
+      <span>Bellman &amp; 庞特里亚金</span>
+      <span>Kalman &amp; 阿波罗</span>
+      <span>理查莱 &amp; 卡特勒</span>
+      <span>Mayne &amp; QP-MPC</span>
+    </div>
+  </a>
+  <a href="The%20Century%20of%20Feedback%20-%20A%20History%20of%20Control%20Theory-zh.html" class="card" style="border-left: 2px solid var(--pink);">
+    <div class="card-icon" style="font-size:0.75rem;color:var(--pink);letter-spacing:0.05em;text-transform:uppercase;margin-bottom:4px;">&#x1F3A7; 播客</div>
+    <span class="card-tag tag-zero">50 分钟 &middot; 中文</span>
+    <h2>反馈的世纪：控制理论演化史</h2>
+    <p>
+      追溯反馈控制二百五十年的演化史——从瓦特的飞球到SpaceX的火箭着陆。
+      每位发明家的故事，每个思想的火花，串联成一个完整的工程史诗。中文版。
+    </p>
+    <div class="card-features">
+      <span>瓦特 &amp; 麦克斯韦</span>
+      <span>斯佩里 &amp; 米诺尔斯基</span>
+      <span>齐格勒 &amp; 尼科尔斯</span>
+      <span>贝尔曼 &amp; 庞特里亚金</span>
+      <span>卡尔曼 &amp; 阿波罗</span>
+      <span>理查莱 &amp; 卡特勒</span>
+      <span>梅恩 &amp; QP-MPC</span>
+    </div>
+  </a>
+</div>
+
+<footer>
+  <a href="https://github.com/TonyInvent/Controllers-from-PID-to-QP_MPC">github.com/TonyInvent/Controllers-from-PID-to-QP_MPC</a>
+  <br>
+  播客：<a href="Servo%20Motor%20controllers%20from%20PID,%20LQR%20to%20QP-MPC.html">伺服电机控制器（英文）</a>
+  &nbsp;&middot;&nbsp;
+  <a href="Servo%20Motor%20controllers%20from%20PID,%20LQR%20to%20QP-MPC-zh.html">伺服电机控制器（中文）</a>
+  &nbsp;&middot;&nbsp;
+  <a href="The%20Century%20of%20Feedback%20-%20A%20History%20of%20Control%20Theory.html">反馈的世纪（英文）</a>
+  &nbsp;&middot;&nbsp;
+  <a href="The%20Century%20of%20Feedback%20-%20A%20History%20of%20Control%20Theory-zh.html">反馈的世纪（中文）</a>
+</footer>
+
+<script>
+const THEME_STORAGE_KEY = 'controllersTheme';
+const themeButtons = Array.from(document.querySelectorAll('[data-theme-option]'));
+
+function setTheme(theme, { persist = true, notify = false } = {}) {
+  const nextTheme = theme === 'night' || theme === 'dark' ? 'night' : 'day';
+  document.body.dataset.theme = nextTheme;
+  themeButtons.forEach(button => {
+    const active = button.dataset.themeOption === nextTheme;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  if (persist) {
+    try { localStorage.setItem(THEME_STORAGE_KEY, nextTheme); } catch (error) {}
+  }
+  if (notify && window.parent !== window) {
+    window.parent.postMessage({
+      type: 'controller-theme-change',
+      theme: nextTheme === 'night' ? 'dark' : 'light'
+    }, '*');
+  }
+}
+
+themeButtons.forEach(button => {
+  button.addEventListener('click', () => setTheme(button.dataset.themeOption, { notify: true }));
+});
+
+window.addEventListener('message', event => {
+  if (event.data?.type === 'notionnext-theme') setTheme(event.data.theme);
+});
+
+window.addEventListener('storage', event => {
+  if (event.key === THEME_STORAGE_KEY && event.newValue) {
+    setTheme(event.newValue, { persist: false });
+  }
+});
+
+let initialTheme = 'day';
+try { initialTheme = localStorage.getItem(THEME_STORAGE_KEY) || initialTheme; } catch (error) {}
+setTheme(initialTheme, { persist: false });
+</script>
+<!-- teaching:start -->
+<script data-controller-teaching="1">window.__TEACHING__={"title": "控制理论：把目标、测量和约束连接成可验证的闭环", "formula": "e=r-y，u=C(e)", "use": "先选择推荐预设或从第一节开始；一次只改一个参数，观察曲线、数值和提示的变化。", "why": "工程师需要在跟踪速度、误差、扰动、噪声、算力和执行器上限之间做可解释的取舍。", "problem": "本页用控制理论：把目标、测量和约束连接成可验证的闭环把抽象的控制目标拆成可观察、可计算的输入、状态和输出。", "model": "页面示例基于有限维模型、给定采样步长和显示的参数；仿真结果不等于真实硬件表现。", "math": "核心关系是 e=r-y，u=C(e)。先确认每个符号、单位和方向，再看它如何改变控制输入或预测。", "limits": "模型失配、传感器噪声、延迟、量化、饱和、快速非线性或不可行约束都会改变结果，必须单独验证。", "relation": "PID 从误差出发；状态反馈利用模型状态；LQR 以二次代价选反馈；MPC 在预测优化中显式处理约束。"};</script>
+<script data-controller-teaching="1">
+(()=>{const p=window.__TEACHING__;if(!p)return;document.documentElement.lang='zh-CN';document.title=p.title;
+const s=document.createElement('style');s.textContent='.teaching-guide{max-width:980px;margin:18px auto;padding:18px;border:1px solid #5c96db;border-radius:12px;background:rgba(47,118,208,.10);color:inherit}.teaching-guide h2{margin:0 0 8px}.teaching-guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.teaching-guide article,.formula-card{padding:10px;border:1px solid rgba(120,160,210,.45);border-radius:8px}.teaching-guide h3,.formula-card h3{margin:0 0 5px;font-size:1rem}.teaching-guide p,.formula-card p{margin:0;font-size:.9rem;line-height:1.65}.formula-card{margin:10px auto;max-width:980px;background:rgba(230,150,40,.10);border-left:4px solid #e4962a}';document.head.append(s);
+const labels=[['怎样使用','use'],['为什么会被提出','why'],['它解决什么问题','problem'],['它基于什么模型和假设','model'],['它的数学原理是什么','math'],['适用条件与局限','limits'],['它和其他方法的关系','relation']];const g=document.createElement('section');g.className='teaching-guide';g.dataset.learningGuide='1';g.innerHTML='<h2>新手导航｜'+p.title+'</h2><div class="teaching-guide-grid"></div>';const grid=g.querySelector('div');labels.forEach(([l,k])=>{const a=document.createElement('article'),h=document.createElement('h3'),b=document.createElement('p');h.textContent=l;b.textContent=p[k];a.append(h,b);grid.append(a)});(document.getElementById('content')||document.body).prepend(g);
+const add=()=>[...document.querySelectorAll('.katex-display,.katex')].filter(x=>!x.closest('.formula-card')&&!x.dataset.zhFormula).forEach((x,i)=>{if(x.parentElement?.closest('.katex-display')&&x.classList.contains('katex'))return;x.dataset.zhFormula='1';const c=document.createElement('aside');c.className='formula-card';c.dataset.formulaCard='1';c.innerHTML='<h3>公式怎么读</h3><p><b>当前公式：</b>'+((x.textContent||p.formula).replace(/</g,'&lt;')).slice(0,180)+'</p><p><b>为什么出现：</b>'+p.problem+'</p><p><b>模型和假设：</b>'+p.model+'</p><p><b>怎样观察：</b>'+p.use+'</p><p><b>局限：</b>'+p.limits+'</p><p><b>与其他方法：</b>'+p.relation+'</p>';(x.closest('.katex-display')||x).insertAdjacentElement('afterend',c)});add();addEventListener('load',add,{once:true});setTimeout(add,100)})();
+</script>
+<!-- teaching:end -->
+</body>
+</html>

@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PID 探索器 — 二阶被控对象</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface2: #f1f3f5; --border: #d9dde3;
+  --text: #25262b; --text-dim: #6b7280; --accent: #2383e2; --accent2: #0f9d76;
+  --warn: #d92d20; --orange: #c86400; --baseline: #8b95a5; --radius: 10px;
+  --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --mono: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+  --pink: #cf1463; --green: #008f72; --cyan: #0b83b5;
+  --plot-bg: #ffffff; --plot-grid: #e7ebf0; --plot-axis: #8b95a5; --plot-reference: #c4cad3;
+  --plot-muted: #7a8392; --trace-cl: #0b83b5; --trace-ol: #8b95a5;
+  --pole-color: #d84f35; --pole-ol: rgba(125,135,153,0.72);
+  --zero-lhp: #0b83b5; --zero-rhp: #d92d20;
+  --metric-bg: rgba(255,255,255,0.92); --hover-bg: rgba(35,131,226,0.09);
+  --active-bg: rgba(35,131,226,0.14); --active-text: #123b5c;
+  --warn-bg: rgba(217,45,32,0.10); --warn-border: rgba(217,45,32,0.24);
+  --unstable-fill: rgba(217,45,32,0.10); --unstable-pole-fill: rgba(217,45,32,0.24);
+  --pole-fill: rgba(216,79,53,0.16);
+}
+body[data-theme="night"] {
+  --bg: #0f0f1a; --surface: #1a1a2e; --surface2: #222240; --border: #333360;
+  --text: #d0d0e0; --text-dim: #8888aa; --accent: #4cc9f0; --accent2: #06d6a0;
+  --warn: #f72585; --orange: #f77f00; --baseline: #666688;
+  --pink: #f72585; --green: #06d6a0; --cyan: #4cc9f0;
+  --plot-bg: #1a1a2e; --plot-grid: #2a2a48; --plot-axis: #555577; --plot-reference: #444466;
+  --plot-muted: #666688; --trace-cl: #4cc9f0; --trace-ol: #555577;
+  --pole-color: #ff6644; --pole-ol: rgba(85,85,119,0.7);
+  --zero-lhp: #4cc9f0; --zero-rhp: #f72585;
+  --metric-bg: rgba(0,0,0,0.4); --hover-bg: rgba(76,201,240,0.08);
+  --active-bg: rgba(76,201,240,0.18); --active-text: #fff;
+  --warn-bg: rgba(247,37,133,0.2); --warn-border: rgba(247,37,133,0.3);
+  --unstable-fill: rgba(247,37,133,0.15); --unstable-pole-fill: rgba(247,37,133,0.3);
+  --pole-fill: rgba(255,102,68,0.2);
+}
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
+.app { display: grid; grid-template-columns: 340px 1fr; grid-template-rows: 48px 1fr 1fr auto;
+       grid-template-areas: "header header" "sidebar plot1" "sidebar plot2" "sidebar insight";
+       height: 100vh; gap: 1px; background: var(--border); }
+.header { grid-area: header; background: var(--surface); display: flex; align-items: center;
+          padding: 0 20px; gap: 12px; font-size: 16px; font-weight: 600; letter-spacing: 0.3px; }
+.header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-switch { margin-left: auto; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border);
+                border-radius: 18px; background: var(--surface2); flex-shrink: 0; }
+.theme-btn { border: 0; border-radius: 14px; padding: 4px 10px; font: 12px var(--font);
+             color: var(--text-dim); background: transparent; cursor: pointer; transition: all 0.15s; }
+.theme-btn:hover { color: var(--accent); background: var(--hover-bg); }
+.theme-btn.active { color: var(--active-text); background: var(--active-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.sidebar { grid-area: sidebar; background: var(--surface); overflow-y: auto; padding: 16px;
+           display: flex; flex-direction: column; gap: 12px; }
+.plot-step, .plot-pzmap { position: relative; min-height: 0; background: var(--surface); }
+.plot-step { grid-area: plot1; } .plot-pzmap { grid-area: plot2; }
+.plot-step canvas, .plot-pzmap canvas { width: 100%; height: 100%; display: block; }
+.plot-label { position: absolute; top: 8px; left: 14px; font-size: 11px; color: var(--text-dim);
+              letter-spacing: 0.5px; z-index: 2; pointer-events: none; }
+.insight { grid-area: insight; background: var(--surface2); padding: 10px 20px; font-size: 13px;
+           color: var(--text-dim); display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.insight strong { color: var(--text); }
+.section-title { font-size: 11px; letter-spacing: 1.2px; color: var(--text-dim); margin-bottom: 2px; }
+.param-group { background: var(--surface2); border-radius: var(--radius); padding: 12px 14px; }
+.param-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.param-row label { font-size: 13px; width: 36px; flex-shrink: 0; color: var(--text-dim); }
+.param-row input[type="range"] { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; background: var(--border); outline: none; }
+.param-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; cursor: pointer; border: 2px solid var(--surface); }
+.param-row .val { width: 46px; text-align: right; font-size: 13px; font-family: var(--mono); color: var(--accent); flex-shrink: 0; }
+
+/* PID 三个增益用颜色区分 */
+.pid-row.p-kp input[type="range"]::-webkit-slider-thumb { background: var(--pink); }
+.pid-row.p-kd input[type="range"]::-webkit-slider-thumb { background: var(--cyan); }
+.pid-row.p-ki input[type="range"]::-webkit-slider-thumb { background: var(--green); }
+.pid-row.p-kp .val { color: var(--pink); }
+.pid-row.p-kd .val { color: var(--cyan); }
+.pid-row.p-ki .val { color: var(--green); }
+.pid-row label { color: var(--text); }
+.pid-row.p-kp label { color: var(--pink); }
+.pid-row.p-kd label { color: var(--cyan); }
+.pid-row.p-ki label { color: var(--green); }
+
+.readout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.readout-item { background: var(--surface2); border-radius: 6px; padding: 8px 10px; text-align: center; }
+.readout-item .rv { font-family: var(--mono); font-size: 18px; color: var(--accent); }
+.readout-item .rl { font-size: 10px; color: var(--text-dim); letter-spacing: 0.5px; }
+
+.preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset-btn { font-size: 11px; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer; transition: all 0.15s; font-family: var(--font); }
+.preset-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--hover-bg); }
+.preset-btn.active { border-color: var(--accent); color: var(--active-text); background: var(--active-bg); }
+
+.warning-badge { display: none; font-size: 11px; background: var(--warn-bg); color: var(--warn); padding: 4px 10px; border-radius: 14px; border: 1px solid var(--warn-border); }
+.warning-badge.show { display: inline-block; }
+
+.metrics { position: absolute; top: 8px; right: 14px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 2; pointer-events: none; max-width: 60%; justify-content: flex-end; }
+.metric { font-size: 11px; font-family: var(--mono); background: var(--metric-bg); padding: 2px 8px; border-radius: 10px; color: var(--text-dim); }
+
+@media (max-width: 800px) {
+  html, body { height: auto; overflow: auto; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
+         grid-template-areas: "header" "sidebar" "plot1" "plot2" "insight";
+         height: auto; gap: 2px; min-width: 0; overflow-x: hidden; }
+  .header, .sidebar, .plot-step, .plot-pzmap, .insight { min-width: 0; width: 100%; }
+  .header { padding: 0 12px; gap: 8px; }
+  .theme-btn { padding: 4px 8px; }
+  .plot-step, .plot-pzmap { height: min(60vw, 380px); min-height: 260px; }
+  .plot-step canvas, .plot-pzmap canvas { max-width: 100%; }
+  .sidebar { padding: 10px 10px; gap: 8px; max-height: none; overflow-y: visible; }
+  .param-group { padding: 10px 12px; }
+  .param-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 48px;
+               gap: 8px; margin: 8px 0; min-width: 0; }
+  .param-row label { font-size: 14px; width: 32px; }
+  .param-row input[type="range"] { width: 100%; height: 6px; min-height: 28px; min-width: 0; }
+  .param-row input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
+  .param-row .val { font-size: 14px; width: 48px; }
+  .preset-btn { font-size: 12px; padding: 6px 12px; margin: 2px; }
+  .section-title { font-size: 12px; }
+  .readout-item .rv { font-size: 20px; }
+  .readout-item .rl { font-size: 11px; }
+  .insight { font-size: 14px; padding: 12px 16px; }
+}
+@media (max-width: 520px) {
+  .header-detail { display: none; }
+  .readout-grid { grid-template-columns: minmax(0, 1fr); }
+  .readout-item { min-width: 0; }
+  .readout-item .rl { overflow-wrap: anywhere; }
+  .preset-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .preset-btn { width: 100%; min-width: 0; margin: 0; white-space: normal; }
+}
+</style>
+</head>
+<body data-theme="day">
+
+<div class="app">
+  <div class="header">
+    <div class="dot"></div>
+    <span class="header-title">PID 探索器 <span class="header-detail">— 二阶被控对象</span></span>
+    <span class="warning-badge" id="warnBadge">不稳定</span>
+    <div class="theme-switch" role="group" aria-label="配色切换">
+      <button class="theme-btn active" type="button" data-theme-option="day" aria-pressed="true">日间</button>
+      <button class="theme-btn" type="button" data-theme-option="night" aria-pressed="false">夜间</button>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <!-- 被控对象参数 -->
+    <div class="param-group">
+      <div class="section-title">被控对象参数 &nbsp; G(s)=ωₙ²/(s²+2ζωₙs+ωₙ²)</div>
+      <div class="param-row">
+        <label>&zeta;</label>
+        <input type="range" id="zeta" min="0.05" max="2" step="0.01" value="0.5">
+        <span class="val" id="zetaVal">0.50</span>
+      </div>
+      <div class="param-row">
+        <label>&omega;<sub>n</sub></label>
+        <input type="range" id="wn" min="0.3" max="8" step="0.1" value="2">
+        <span class="val" id="wnVal">2.0</span>
+      </div>
+    </div>
+
+    <!-- 阻尼比说明 -->
+    <div class="param-group collapsed" id="zetaHelp">
+      <div class="section-title" onclick="var g=document.getElementById('zetaHelp');g.classList.toggle('collapsed');var b=g.querySelector('.param-body');b.style.display=g.classList.contains('collapsed')?'none':'block';" style="cursor:pointer;user-select:none;">
+        ζ 是什么？ ▸
+      </div>
+      <div class="param-body" style="display:none;font-size:11px;color:var(--text-dim);line-height:1.5;margin-top:6px;">
+        <p style="margin:0 0 6px;"><strong style="color:var(--accent);">ζ = 阻尼比 = 实际阻尼 / 临界阻尼</strong></p>
+        <p style="margin:0 0 6px;">可以把它想成一个<strong style="color:var(--text);">质量-弹簧-阻尼</strong>系统：<br>
+        <em style="color:var(--accent);">m·ẍ + c·ẋ + k·x = 0</em></p>
+        <p style="margin:0 0 4px;"><strong style="color:var(--orange);">c</strong> = 阻尼系数，表示与速度方向相反的阻力。运动越快，阻尼反推越强。</p>
+        <p style="margin:0 0 4px;"><strong style="color:var(--text);">k</strong> = 弹簧刚度 · <strong style="color:var(--text);">m</strong> = 质量</p>
+        <p style="margin:0;">ζ = <strong style="color:var(--accent);">c</strong> / 2√(km)，表示实际阻尼占临界阻尼的比例。临界阻尼是“不超调且最快回到目标”的边界。</p>
+        <table style="margin-top:6px;font-size:10px;width:100%;">
+          <tr><td style="color:var(--warn);">ζ&lt;1</td><td>欠阻尼：会振荡、有超调</td></tr>
+          <tr><td style="color:var(--accent);">ζ=1</td><td>临界阻尼：最快且不超调</td></tr>
+          <tr><td style="color:var(--cyan);">ζ&gt;1</td><td>过阻尼：慢，但不振荡</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- PID 参数 -->
+    <div class="param-group">
+      <div class="section-title">PID 参数 &nbsp; C(s)=Kp + Kd·s + Ki/s</div>
+      <div class="param-row pid-row p-kp">
+        <label>K<sub>p</sub></label>
+        <input type="range" id="kp" min="0" max="20" step="0.05" value="3">
+        <span class="val" id="kpVal">3.00</span>
+      </div>
+      <div class="param-row pid-row p-kd">
+        <label>K<sub>d</sub></label>
+        <input type="range" id="kd" min="0" max="5" step="0.01" value="0.8">
+        <span class="val" id="kdVal">0.80</span>
+      </div>
+      <div class="param-row pid-row p-ki">
+        <label>K<sub>i</sub></label>
+        <input type="range" id="ki" min="0" max="10" step="0.01" value="0.4">
+        <span class="val" id="kiVal">0.40</span>
+      </div>
+    </div>
+
+    <!-- 符号说明 -->
+    <div class="param-group">
+      <div class="section-title">符号说明</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.55;">
+        <p><strong style="color:var(--pink);">Kp</strong>：比例增益，主要决定反应速度。</p>
+        <p><strong style="color:var(--cyan);">Kd</strong>：微分增益，增加阻尼、压低超调。</p>
+        <p><strong style="color:var(--green);">Ki</strong>：积分增益，消除稳态误差，但过大可能失稳。</p>
+        <p><strong style="color:var(--accent);">s</strong>：拉普拉斯变量；<strong style="color:var(--accent);">ωₙ</strong> 是自然频率，<strong style="color:var(--accent);">ζ</strong> 是阻尼比。</p>
+        <p><strong style="color:var(--accent);">eff</strong>：有效下标，表示闭环等效参数；<strong style="color:var(--accent);">rad/s</strong>：弧度/秒。</p>
+        <p><strong style="color:var(--accent);">tᵣ</strong>：上升时间；<strong style="color:var(--accent);">tₛ</strong>：调节时间。</p>
+      </div>
+    </div>
+
+    <!-- 有效闭环参数读数 -->
+    <div class="param-group">
+      <div class="section-title">有效闭环参数</div>
+      <div class="readout-grid">
+        <div class="readout-item"><div class="rv" id="rvZetaEff">0.75</div><div class="rl">有效阻尼比 &zeta;<sub>eff</sub></div></div>
+        <div class="readout-item"><div class="rv" id="rvWnEff">4.2</div><div class="rl">有效自然频率 &omega;<sub>n,eff</sub> [rad/s]</div></div>
+        <div class="readout-item"><div class="rv" id="rvOS" style="font-size:14px">—</div><div class="rl">超调</div></div>
+        <div class="readout-item"><div class="rv" id="rvSSE" style="font-size:14px">—</div><div class="rl">稳态误差</div></div>
+      </div>
+    </div>
+
+    <!-- 预设 -->
+    <div class="param-group">
+      <div class="section-title">预设工况</div>
+      <div class="preset-row">
+        <button class="preset-btn" data-preset="noCtrl">无控制</button>
+        <button class="preset-btn" data-preset="pOnly">仅 P</button>
+        <button class="preset-btn" data-preset="pd">PD</button>
+        <button class="preset-btn" data-preset="pi">PI</button>
+        <button class="preset-btn active" data-preset="pidTuned">PID 整定</button>
+        <button class="preset-btn" data-preset="aggro">激进</button>
+        <button class="preset-btn" data-preset="heavyD">强 D</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="plot-step" id="plotStep">
+    <div class="plot-label">阶跃响应</div>
+    <div class="metrics" id="metricsStep"></div>
+    <canvas id="canvasStep"></canvas>
+  </div>
+
+  <div class="plot-pzmap" id="plotPZ">
+    <div class="plot-label">零极点图</div>
+    <canvas id="canvasPZ"></canvas>
+  </div>
+
+  <div class="insight" id="insightBar">
+    <span id="insightIcon"></span> <span id="insightText">拖动 PID 增益，观察它们如何改变闭环响应。</span>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const sliders = {
+  zeta: $('zeta'), wn: $('wn'),
+  kp: $('kp'), kd: $('kd'), ki: $('ki')
+};
+const canvasStep = $('canvasStep'), canvasPZ = $('canvasPZ');
+const ctxStep = canvasStep.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
+const themeButtons = Array.from(document.querySelectorAll('[data-theme-option]'));
+const THEME_STORAGE_KEY = 'controllersTheme';
+
+const presets = {
+  noCtrl:   { zeta:0.5, wn:2, kp:0,   kd:0,   ki:0   },
+  pOnly:    { zeta:0.5, wn:2, kp:5,   kd:0,   ki:0   },
+  pd:       { zeta:0.5, wn:2, kp:3,   kd:1,   ki:0   },
+  pi:       { zeta:0.5, wn:2, kp:3,   kd:0,   ki:0.6 },
+  pidTuned: { zeta:0.5, wn:2, kp:3,   kd:0.8, ki:0.4 },
+  aggro:    { zeta:0.5, wn:2, kp:10,  kd:0.3, ki:2   },
+  heavyD:   { zeta:0.5, wn:2, kp:2,   kd:3,   ki:0   },
+};
+
+let currentPreset = 'pidTuned';
+
+function cssVar(name) {
+  return getComputedStyle(document.body).getPropertyValue(name).trim();
+}
+
+function getThemeColors() {
+  return {
+    plotBg: cssVar('--plot-bg'),
+    grid: cssVar('--plot-grid'),
+    axis: cssVar('--plot-axis'),
+    reference: cssVar('--plot-reference'),
+    textDim: cssVar('--text-dim'),
+    plotMuted: cssVar('--plot-muted'),
+    traceCL: cssVar('--trace-cl'),
+    traceOL: cssVar('--trace-ol'),
+    pole: cssVar('--pole-color'),
+    poleOL: cssVar('--pole-ol'),
+    zeroLHP: cssVar('--zero-lhp'),
+    zeroRHP: cssVar('--zero-rhp'),
+    warn: cssVar('--warn'),
+    unstableFill: cssVar('--unstable-fill'),
+    unstablePoleFill: cssVar('--unstable-pole-fill'),
+    poleFill: cssVar('--pole-fill')
+  };
+}
+
+function updateThemeButtons(theme) {
+  themeButtons.forEach(btn => {
+    const active = btn.dataset.themeOption === theme;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+function setTheme(theme, { persist = true, notify = false } = {}) {
+  const nextTheme = theme === 'night' || theme === 'dark' ? 'night' : 'day';
+  document.body.dataset.theme = nextTheme;
+  updateThemeButtons(nextTheme);
+  if (persist) {
+    try { localStorage.setItem(THEME_STORAGE_KEY, nextTheme); } catch (err) {}
+  }
+  if (notify && window.parent !== window) {
+    window.parent.postMessage({ type: 'controller-theme-change', theme: nextTheme === 'night' ? 'dark' : 'light' }, '*');
+  }
+  if (typeof updateAll === 'function') updateAll();
+}
+
+function initTheme() {
+  let saved = 'day';
+  try { saved = localStorage.getItem(THEME_STORAGE_KEY) || saved; } catch (err) {}
+  setTheme(saved, { persist: false });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   复数工具函数
+   ═══════════════════════════════════════════════════════════════════════ */
+function C(re, im) { return { re, im }; }
+function cAdd(a, b) { return C(a.re + b.re, a.im + b.im); }
+function cSub(a, b) { return C(a.re - b.re, a.im - b.im); }
+function cMul(a, b) { return C(a.re*b.re - a.im*b.im, a.re*b.im + a.im*b.re); }
+function cDiv(a, b) { const d = b.re*b.re + b.im*b.im; return C((a.re*b.re + a.im*b.im)/d, (a.im*b.re - a.re*b.im)/d); }
+function cAbs(a) { return Math.sqrt(a.re*a.re + a.im*a.im); }
+function cSqrt(a) {
+  const r = cAbs(a);
+  if (a.im >= 0) return C(Math.sqrt((r + a.re)/2), Math.sqrt((r - a.re)/2));
+  return C(Math.sqrt((r + a.re)/2), -Math.sqrt((r - a.re)/2));
+}
+function cCbrt(a) {
+  if (Math.abs(a.im) < 1e-12) return C(Math.cbrt(a.re), 0);
+  const r = cAbs(a), theta = Math.atan2(a.im, a.re);
+  const rn = Math.cbrt(r);
+  return C(rn * Math.cos(theta/3), rn * Math.sin(theta/3));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   三次方程求解器：s³ + a₂s² + a₁s + a₀ = 0（Cardano 方法）
+   ═══════════════════════════════════════════════════════════════════════ */
+function solveCubic(a2, a1, a0) {
+  const p = a1 - (a2 * a2) / 3;
+  const q = a0 - (a2 * a1) / 3 + (2 * a2 * a2 * a2) / 27;
+  const disc = (q * q) / 4 + (p * p * p) / 27;
+  const shift = a2 / 3;
+  const EPS = 1e-12;
+
+  if (Math.abs(disc) < EPS) {
+    if (Math.abs(p) < EPS && Math.abs(q) < EPS) return [C(-shift,0), C(-shift,0), C(-shift,0)];
+    const u = Math.cbrt(-q / 2);
+    return [C(2*u-shift,0), C(-u-shift,0), C(-u-shift,0)];
+  }
+
+  if (disc > 0) {
+    const sd = Math.sqrt(disc);
+    const u = Math.cbrt(-q/2 + sd);
+    const v = Math.cbrt(-q/2 - sd);
+    return [C(u+v-shift,0), C(-(u+v)/2-shift,(u-v)*Math.sqrt(3)/2), C(-(u+v)/2-shift,-(u-v)*Math.sqrt(3)/2)];
+  }
+
+  // 三个实根时使用三角形式求解
+  const arg = Math.max(-1, Math.min(1, -q/2 / Math.sqrt(-(p*p*p)/27)));
+  const phi = Math.acos(arg);
+  const r = 2 * Math.sqrt(-p/3);
+  return [
+    C(r*Math.cos(phi/3)-shift, 0),
+    C(r*Math.cos((phi+2*Math.PI)/3)-shift, 0),
+    C(r*Math.cos((phi+4*Math.PI)/3)-shift, 0)
+  ];
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   二次方程求解器：s² + a₁s + a₀ = 0
+   ═══════════════════════════════════════════════════════════════════════ */
+function solveQuadratic(a1, a0) {
+  const disc = a1*a1 - 4*a0;
+  if (disc >= 0) {
+    const sd = Math.sqrt(disc);
+    return [C((-a1+sd)/2,0), C((-a1-sd)/2,0)];
+  }
+  const sd = Math.sqrt(-disc);
+  return [C(-a1/2, sd/2), C(-a1/2, -sd/2)];
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   闭环极点与控制器零点计算
+   对象：G(s) = w² / (s² + 2zw s + w²)，其中 w = ωₙ, z = ζ
+   PID： C(s) = Kp + Kd·s + Ki/s = (Kd·s² + Kp·s + Ki) / s
+
+   闭环特征多项式：
+     s³ + (2zw + Kd·w²)s² + w²(1+Kp)s + Ki·w² = 0
+
+   闭环零点（来自控制器分子）：
+     Kd·s² + Kp·s + Ki = 0
+   ═══════════════════════════════════════════════════════════════════════ */
+function computePolesAndZeros(zeta, wn, kp, kd, ki) {
+  const w2 = wn * wn;
+  const a2 = 2*zeta*wn + kd*w2;
+  const a1 = w2 * (1 + kp);
+  const a0 = ki * w2;
+
+  // 闭环极点
+  let clPoles;
+  if (Math.abs(ki) < 1e-10 && Math.abs(kd) < 1e-10 && Math.abs(kp) < 1e-10) {
+    // 未启用控制器：闭环极点留空，开环极点会单独绘制
+    clPoles = [];
+  } else {
+    clPoles = solveCubic(a2, a1, a0);
+    // Ki=0 时过滤 s=0 的伪极点，它会被控制器零点抵消
+    if (Math.abs(ki) < 1e-10) {
+      clPoles = clPoles.filter(p => !(Math.abs(p.re) < 1e-8 && Math.abs(p.im) < 1e-8));
+    }
+  }
+
+  // 对象开环极点：s² + 2zw s + w² = 0
+  const olPoles = computePlantPoles(zeta, wn);
+
+  // 控制器零点：Kd·s² + Kp·s + Ki = 0
+  let zeros = [];
+  if (Math.abs(kd) > 1e-10) {
+    zeros = solveQuadratic(kp/kd, ki/kd);
+  } else if (Math.abs(kp) > 1e-10) {
+    zeros = [C(-ki/kp, 0)];
+  }
+  // Ki=0 时过滤 s=0 零点，避免显示由积分项缺失造成的抵消项
+  if (Math.abs(ki) < 1e-10) {
+    zeros = zeros.filter(z => !(Math.abs(z.re) < 1e-8 && Math.abs(z.im) < 1e-8));
+  }
+
+  return { clPoles, olPoles, zeros, hasIntegrator: Math.abs(ki) > 1e-10 };
+}
+
+function computePlantPoles(zeta, wn) {
+  const sigma = zeta * wn;
+  const disc = sigma*sigma - wn*wn;
+  if (disc >= 0) {
+    const sd = Math.sqrt(disc);
+    return [C(-sigma+sd, 0), C(-sigma-sd, 0)];
+  }
+  const wd = wn * Math.sqrt(1 - zeta*zeta);
+  return [C(-sigma, wd), C(-sigma, -wd)];
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   主导极点分析 → ζ_eff, ωₙ_eff
+   ═══════════════════════════════════════════════════════════════════════ */
+function analyzeDominantPoles(clPoles) {
+  if (clPoles.length === 0) return { zetaEff: null, wnEff: null, isComplex: false, dominant: null };
+
+  // 找到最靠近虚轴的共轭复极点对
+  let bestPair = null, bestDist = Infinity;
+
+  const complex = clPoles.filter(p => Math.abs(p.im) > 1e-8);
+
+  for (let i = 0; i < complex.length; i++) {
+    for (let j = i + 1; j < complex.length; j++) {
+      if (Math.abs(complex[i].re - complex[j].re) < 1e-6 &&
+          Math.abs(complex[i].im + complex[j].im) < 1e-6) {
+        const dist = cAbs(complex[i]);
+        if (dist < bestDist) { bestDist = dist; bestPair = [complex[i], complex[j]]; }
+      }
+    }
+  }
+
+  if (bestPair) {
+    const p = bestPair[0];
+    const sigma = -p.re;  // 稳定系统中为正数
+    const wnEff = cAbs(p);
+    const zetaEff = sigma / wnEff;
+    return { zetaEff, wnEff, isComplex: true, dominant: p };
+  }
+
+  // 没有复极点对时，找到最靠近 jω 轴且稳定的实极点
+  const stableReal = clPoles.filter(p => Math.abs(p.im) < 1e-8 && p.re < 0);
+  if (stableReal.length > 0) {
+    stableReal.sort((a, b) => b.re - a.re); // 越靠右（负得越少）越主导
+    const dom = stableReal[0];
+    return { zetaEff: 1, wnEff: Math.abs(dom.re), isComplex: false, dominant: dom };
+  }
+
+  // 全部不稳定，或没有可分析极点
+  return { zetaEff: null, wnEff: null, isComplex: false, dominant: null };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   状态空间模型（可控标准型，三阶闭环）
+   x = [y, ẏ, ∫e]ᵀ
+   对象：ÿ + 2ζωₙẏ + ωₙ²y = ωₙ²u
+   PID： u = Kp(r−y) − Kdẏ + Ki·∫e dt（微分作用在输出上）
+   ═══════════════════════════════════════════════════════════════════════ */
+function buildCLSystem(zeta, wn, kp, kd, ki) {
+  const w2 = wn * wn;
+  const n = 3;
+
+  const A = [
+    [0, 1, 0],
+    [-(1+kp)*w2, -(2*zeta*wn + kd*w2), ki*w2],
+    [-1, 0, 0]
+  ];
+
+  const B = [0, kp*w2, 1];
+  const C = [1, 0, 0];
+  const D = 0;
+
+  return { A, B, C, D, n };
+}
+
+function buildOLSystem(zeta, wn) {
+  // 仅对象：ẋ₁=x₂, ẋ₂=-w²x₁-2zwx₂+w²u, y=x₁
+  const w2 = wn * wn;
+  const n = 2;
+  const A = [[0, 1], [-w2, -2*zeta*wn]];
+  const B = [0, w2];
+  const C = [1, 0];
+  return { A, B, C, D: 0, n };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   RK4 数值仿真
+   ═══════════════════════════════════════════════════════════════════════ */
+function simulateStep(sys, tMax, nPts) {
+  const { A, C, n } = sys;
+  const dt = tMax / (nPts - 1);
+  const t = new Array(nPts), y = new Array(nPts);
+  const x = new Array(n).fill(0);
+
+  const B = sys._B;  // ẋ = A·x + B·r，其中 r=1（单位阶跃）
+
+  for (let k = 0; k < nPts; k++) {
+    t[k] = k * dt;
+    y[k] = C.reduce((s, c, i) => s + c * x[i], 0);
+
+    function dx(v) {
+      const dxv = new Array(n).fill(0);
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++)
+          dxv[i] += A[i][j] * v[j];
+      if (B) for (let i = 0; i < n; i++) dxv[i] += B[i];
+      return dxv;
+    }
+
+    const k1 = dx(x);
+    const x2 = x.map((xi, i) => xi + 0.5*dt*k1[i]);
+    const k2 = dx(x2);
+    const x3 = x.map((xi, i) => xi + 0.5*dt*k2[i]);
+    const k3 = dx(x3);
+    const x4 = x.map((xi, i) => xi + dt*k3[i]);
+    const k4 = dx(x4);
+
+    for (let i = 0; i < n; i++) x[i] += (dt/6)*(k1[i]+2*k2[i]+2*k3[i]+k4[i]);
+  }
+  return { t, y };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   性能指标
+   ═══════════════════════════════════════════════════════════════════════ */
+function computeMetrics(t, y) {
+  const yMax = Math.max(...y), yMin = Math.min(...y);
+  const yEnd = y[y.length - 1];
+  const osPct = yMax > 1 ? (yMax - 1) * 100 : 0;
+  const ssErr = Math.abs(yEnd - 1) * 100;
+
+  // 上升时间：10% 到 90%
+  let t10 = -1, t90 = -1;
+  for (let i = 0; i < y.length; i++) { if (y[i] >= 0.1 && t10 < 0) t10 = t[i]; if (y[i] >= 0.9 && t90 < 0) t90 = t[i]; }
+  const tr = (t10 >= 0 && t90 >= 0) ? (t90 - t10) : null;
+
+  // 调节时间：进入并保持在 2% 误差带内
+  let ts = null;
+  for (let i = y.length - 1; i >= 0; i--) {
+    if (Math.abs(y[i] - 1) > 0.02) { ts = i + 1 < y.length ? t[i + 1] : t[i]; break; }
+  }
+
+  return { osPct, ssErr, tr, ts, yMax, yMin, yEnd };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Canvas 工具函数
+   ═══════════════════════════════════════════════════════════════════════ */
+function resizeCanvas(canvas, container) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = container.getBoundingClientRect();
+  const w = rect.width, h = rect.height;
+  if (canvas.width !== w*dpr || canvas.height !== h*dpr) {
+    canvas.width = w*dpr; canvas.height = h*dpr;
+    canvas.style.width = w+'px'; canvas.style.height = h+'px';
+  }
+  return { w, h, dpr };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   阶跃响应图
+   ═══════════════════════════════════════════════════════════════════════ */
+function drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL) {
+  const container = document.getElementById('plotStep');
+  const { w, h, dpr } = resizeCanvas(canvasStep, container);
+  const ctx = ctxStep;
+  const colors = getThemeColors();
+  ctx.save(); ctx.scale(dpr, dpr);
+
+  const margin = { top: 30, right: 20, bottom: 38, left: 50 };
+  const pw = w - margin.left - margin.right, ph = h - margin.top - margin.bottom;
+
+  // 根据预计调节时间自适应选择仿真时长
+  const avgEff = sysCL._zetaEff || 0.5;
+  const avgWn = sysCL._wnEff || wn;
+  const tsEst = avgEff > 0.01 ? 4 / (avgEff * avgWn) : 20;
+  const tMax = Math.max(8, Math.min(40, tsEst * 2.5));
+
+  // 仿真闭环和开环响应
+  const resCL = simulateStep(sysCL, tMax, 800);
+  const resOL = sysOL ? simulateStep(sysOL, tMax, 800) : null;
+
+  const metrics = computeMetrics(resCL.t, resCL.y);
+
+  // Y 轴范围
+  let yMin = -0.3, yMax = 2.2;
+  const allY = [resCL.y, resOL ? resOL.y : []].flat();
+  const dMin = Math.min(...allY), dMax = Math.max(...allY);
+  if (dMin < 0) yMin = Math.min(yMin, dMin * 1.2);
+  if (dMax > 2.2) yMax = Math.max(yMax, dMax * 1.15);
+  // 不稳定时限制显示范围，避免曲线溢出太多
+  if (dMax > 10) yMax = Math.min(dMax, 10);
+
+  function tx(t) { return margin.left + (t/tMax)*pw; }
+  function ty(y) { return margin.top + ph - ((y-yMin)/(yMax-yMin))*ph; }
+
+  // 背景
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = colors.plotBg; ctx.fillRect(0, 0, w, h);
+
+  // 网格
+  ctx.strokeStyle = colors.grid; ctx.lineWidth = 0.5;
+  const nGrid = Math.ceil(tMax / 2);
+  for (let i = 0; i <= tMax; i += nGrid > 4 ? 2 : 1) {
+    ctx.beginPath(); ctx.moveTo(tx(i), margin.top); ctx.lineTo(tx(i), margin.top+ph); ctx.stroke();
+  }
+  const yStep = (yMax - yMin) > 5 ? 0.5 : 0.25;
+  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep) {
+    if (Math.abs(yv - 1) < 0.001) continue;
+    ctx.beginPath(); ctx.moveTo(margin.left, ty(yv)); ctx.lineTo(margin.left+pw, ty(yv)); ctx.stroke();
+  }
+  // y=1 参考线
+  ctx.strokeStyle = colors.reference; ctx.lineWidth = 1; ctx.setLineDash([4,6]);
+  ctx.beginPath(); ctx.moveTo(margin.left, ty(1)); ctx.lineTo(margin.left+pw, ty(1)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 坐标轴
+  ctx.strokeStyle = colors.axis; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(margin.left, margin.top); ctx.lineTo(margin.left, margin.top+ph); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(margin.left, margin.top+ph); ctx.lineTo(margin.left+pw, margin.top+ph); ctx.stroke();
+
+  // 坐标标签
+  ctx.fillStyle = colors.textDim; ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+  ctx.textAlign = 'center';
+  for (let i = 0; i <= tMax; i += (tMax > 15 ? 4 : 2))
+    ctx.fillText(i.toFixed(0), tx(i), margin.top+ph+16);
+  ctx.fillText('时间 [s]', margin.left+pw/2, margin.top+ph+34);
+  ctx.textAlign = 'right';
+  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep)
+    ctx.fillText(yv.toFixed(yStep<0.5?2:1), margin.left-8, ty(yv)+4);
+  ctx.save();
+  ctx.translate(14, margin.top+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('输出', 0, 0);
+  ctx.restore();
+
+  // 开环基准曲线
+  if (resOL) {
+    ctx.strokeStyle = colors.traceOL; ctx.lineWidth = 2; ctx.setLineDash([8,4]);
+    ctx.beginPath();
+    for (let i = 0; i < resOL.t.length; i++) {
+      const sx = tx(resOL.t[i]), sy = ty(Math.max(yMin, Math.min(yMax, resOL.y[i])));
+      i===0 ? ctx.moveTo(sx,sy) : ctx.lineTo(sx,sy);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = colors.plotMuted; ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'left';
+    const lx = tx(tMax * 0.55);
+    const li = Math.floor(0.55 * tMax / tMax * (resOL.t.length-1));
+    ctx.fillText('开环（无控制）', lx+6, ty(Math.max(yMin,Math.min(yMax,resOL.y[li])))-4);
+  }
+
+  // 闭环曲线
+  ctx.strokeStyle = colors.traceCL; ctx.lineWidth = 2.5; ctx.shadowColor = colors.traceCL; ctx.shadowBlur = 3;
+  ctx.beginPath();
+  for (let i = 0; i < resCL.t.length; i++) {
+    const sx = tx(resCL.t[i]), sy = ty(Math.max(yMin, Math.min(yMax, resCL.y[i])));
+    i===0 ? ctx.moveTo(sx,sy) : ctx.lineTo(sx,sy);
+  }
+  ctx.stroke(); ctx.shadowBlur = 0;
+
+  // 图例
+  ctx.fillStyle = colors.traceCL; ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+  ctx.textAlign = 'left';
+  ctx.fillText('闭环（PID）', tx(0.2) + 6, ty(0.95*yMax + 0.05*yMin));
+
+  // 性能指标浮层
+  let mHtml = '';
+  if (metrics.osPct > 0.1) mHtml += `<span class="metric" style="color:var(--warn)">超调 ${metrics.osPct.toFixed(1)}%</span>`;
+  if (metrics.ssErr > 0.5) mHtml += `<span class="metric" style="color:var(--orange)">稳态误差 ${metrics.ssErr.toFixed(1)}%</span>`;
+  if (metrics.tr !== null) mHtml += `<span class="metric">上升 tᵣ ${metrics.tr.toFixed(2)}s</span>`;
+  if (metrics.ts !== null) mHtml += `<span class="metric">调节 tₛ ${metrics.ts.toFixed(2)}s</span>`;
+  $('metricsStep').innerHTML = mHtml;
+
+  ctx.restore(); // 撤销 DPR 缩放
+  return { tMax, metrics, yMin, yMax };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   零极点图
+   ═══════════════════════════════════════════════════════════════════════ */
+function drawPZMap(zeta, wn, kp, kd, ki, sysCL) {
+  const container = document.getElementById('plotPZ');
+  const { w, h, dpr } = resizeCanvas(canvasPZ, container);
+  const ctx = ctxPZ;
+  const colors = getThemeColors();
+  ctx.save(); ctx.scale(dpr, dpr);
+
+  const { clPoles, olPoles, zeros } = computePolesAndZeros(zeta, wn, kp, kd, ki);
+  const { zetaEff, wnEff, isComplex } = analyzeDominantPoles(clPoles);
+
+  // 自动缩放
+  const allPts = [...clPoles, ...olPoles, ...zeros];
+  let maxRe = 2, minRe = -10, maxIm = 8;
+  if (allPts.length > 0) {
+    const res = allPts.map(p => Math.abs(p.re)).reduce((a,b)=>Math.max(a,b), 0);
+    const ims = allPts.map(p => Math.abs(p.im)).reduce((a,b)=>Math.max(a,b), 0);
+    maxRe = Math.max(3, res * 1.4);
+    minRe = Math.min(1, -maxRe * 1.5);
+    maxIm = Math.max(3, ims * 1.4);
+    // 围绕 Re=0 对称显示，方便观察稳定性边界
+    const span = Math.max(maxRe, -minRe, maxIm);
+    minRe = -span; maxRe = span; maxIm = span;
+  }
+
+  const cx = w / 2, cy = h / 2;
+  const scale = (Math.min(w, h) / 2 - 40) / Math.max(maxRe, maxIm);
+
+  function px(re) { return cx + re * scale; }
+  function py(im) { return cy - im * scale; }
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = colors.plotBg; ctx.fillRect(0, 0, w, h);
+
+  // 网格
+  ctx.strokeStyle = colors.grid; ctx.lineWidth = 0.5;
+  const gridStep = Math.max(1, Math.ceil(Math.max(maxRe, maxIm) / 6));
+  for (let i = Math.ceil(minRe/gridStep)*gridStep; i <= maxRe; i += gridStep) {
+    ctx.beginPath(); ctx.moveTo(px(i), 8); ctx.lineTo(px(i), h-8); ctx.stroke();
+  }
+  for (let i = -Math.floor(maxIm/gridStep)*gridStep; i <= maxIm; i += gridStep) {
+    ctx.beginPath(); ctx.moveTo(8, py(i)); ctx.lineTo(w-8, py(i)); ctx.stroke();
+  }
+
+  // 坐标轴
+  ctx.strokeStyle = colors.axis; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(8, cy); ctx.lineTo(w-8, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(cx, h-8); ctx.stroke();
+
+  // 强调虚轴：虚轴右侧为不稳定区域
+  ctx.strokeStyle = colors.unstablePoleFill; ctx.lineWidth = 1.5; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(cx, h-8); ctx.stroke();
+  ctx.setLineDash([]);
+  if (clPoles.some(p => p.re > 0.01)) {
+    ctx.fillStyle = colors.unstableFill;
+    ctx.fillRect(cx, 8, px(maxRe)-cx, h-16);
+  }
+
+  // 坐标标签
+  ctx.fillStyle = colors.textDim; ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
+  ctx.textAlign = 'center';
+  for (let i = Math.ceil(minRe/gridStep)*gridStep; i <= maxRe; i += gridStep)
+    if (i !== 0) ctx.fillText(i, px(i), cy+14);
+  ctx.textAlign = 'right';
+  for (let i = -Math.floor(maxIm/gridStep)*gridStep; i <= maxIm; i += gridStep)
+    if (i !== 0) ctx.fillText(i, cx-5, py(i)+4);
+  ctx.fillText('实轴 Re', w - 30, cy + 14);
+  ctx.fillText('虚轴 Im', cx - 5, 16);
+
+  // 从主导极点画出阻尼线
+  if (zetaEff !== null && isComplex) {
+    const ang = Math.acos(Math.max(0, Math.min(1, zetaEff)));
+    const lr = cAbs(clPoles[0]) * scale * 1.2;
+    ctx.strokeStyle = colors.reference; ctx.lineWidth = 1; ctx.setLineDash([4,6]);
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - lr*zetaEff, cy + lr*Math.sqrt(1-zetaEff*zetaEff)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - lr*zetaEff, cy - lr*Math.sqrt(1-zetaEff*zetaEff)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = colors.plotMuted; ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'left';
+    ctx.fillText('ζ_eff='+zetaEff.toFixed(2), cx-lr*zetaEff+6, cy+35);
+  } else if (zetaEff !== null && !isComplex) {
+    // 过阻尼或临界阻尼
+    ctx.strokeStyle = colors.reference; ctx.lineWidth = 1; ctx.setLineDash([4,6]);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy); ctx.stroke(); // 仅标出一点
+    ctx.setLineDash([]);
+  }
+
+  // 绘制开环对象极点（半透明）
+  for (const p of olPoles) {
+    const sz = 6;
+    ctx.strokeStyle = colors.poleOL; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px(p.re)-sz, py(p.im)-sz); ctx.lineTo(px(p.re)+sz, py(p.im)+sz);
+    ctx.moveTo(px(p.re)+sz, py(p.im)-sz); ctx.lineTo(px(p.re)-sz, py(p.im)+sz);
+    ctx.stroke();
+  }
+
+  // 绘制闭环极点
+  for (const p of clPoles) {
+    const isDominant = isComplex && Math.abs(cAbs(p) - (wnEff||0)) < 1e-6;
+    const sz = isDominant ? 8 : 6;
+    ctx.strokeStyle = p.re > 0.01 ? colors.warn : colors.pole;
+    ctx.fillStyle = p.re > 0.01 ? colors.unstablePoleFill : colors.poleFill;
+    ctx.lineWidth = isDominant ? 3 : 2;
+    // 不稳定极点额外填充圆形背景
+    if (p.re > 0.01) {
+      ctx.beginPath(); ctx.arc(px(p.re), py(p.im), sz+2, 0, 2*Math.PI); ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(px(p.re)-sz, py(p.im)-sz); ctx.lineTo(px(p.re)+sz, py(p.im)+sz);
+    ctx.moveTo(px(p.re)+sz, py(p.im)-sz); ctx.lineTo(px(p.re)-sz, py(p.im)+sz);
+    ctx.stroke();
+  }
+
+  // 绘制控制器零点
+  for (const z of zeros) {
+    ctx.strokeStyle = z.re >= 0 ? colors.zeroRHP : colors.zeroLHP;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(px(z.re), py(z.im), 7, 0, 2*Math.PI);
+    ctx.stroke();
+  }
+
+  // 图例
+  const lx = Math.max(16, px(maxRe) - 130), ly = 20;
+  // 闭环极点
+  ctx.strokeStyle = colors.pole; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(lx+1, ly-4); ctx.lineTo(lx+7, ly+2);
+  ctx.moveTo(lx+7, ly-4); ctx.lineTo(lx+1, ly+2); ctx.stroke();
+  ctx.fillStyle = colors.pole; ctx.font = '10px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'left';
+  ctx.fillText('闭环极点', lx+14, ly+4);
+  // 开环极点
+  ctx.strokeStyle = colors.poleOL; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(lx+1, ly+16-4); ctx.lineTo(lx+7, ly+16+2);
+  ctx.moveTo(lx+7, ly+16-4); ctx.lineTo(lx+1, ly+16+2); ctx.stroke();
+  ctx.fillStyle = colors.textDim;
+  ctx.fillText('开环极点', lx+14, ly+16+4);
+  // 控制器零点
+  ctx.strokeStyle = colors.zeroLHP; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(lx+4, ly+32, 5, 0, 2*Math.PI); ctx.stroke();
+  ctx.fillStyle = colors.zeroLHP;
+  ctx.fillText('控制器零点', lx+14, ly+32+4);
+
+  ctx.restore(); // 撤销 DPR 缩放
+  return { clPoles, zeros, zetaEff, wnEff, isComplex };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   动态解读面板
+   ═══════════════════════════════════════════════════════════════════════ */
+function updateInsight(zeta, wn, kp, kd, ki, zetaEff, wnEff, isComplex, clPoles) {
+  const msgs = [];
+  const hasUnstable = clPoles.some(p => p.re > 0.01);
+
+  if (hasUnstable) {
+    msgs.push('检测到右半平面极点，系统不稳定。降低 Kp 或提高 Kd，通常可以重新获得稳定性。');
+    $('warnBadge').classList.add('show');
+  } else {
+    $('warnBadge').classList.remove('show');
+  }
+
+  if (Math.abs(kp) < 1e-8 && Math.abs(kd) < 1e-8 && Math.abs(ki) < 1e-8) {
+    msgs.push('当前没有启用控制器，响应完全由被控对象自身极点决定（ζ='+zeta.toFixed(2)+', ωₙ='+wn.toFixed(1)+'）。');
+  } else {
+    // 说明每个增益在当前工况下的作用
+    if (kp > 0.1) {
+      const wnRatio = wnEff ? wnEff / wn : 1;
+      msgs.push('Kp 把有效 ωₙ 从 '+wn.toFixed(1)+' 提高到 '+wnEff.toFixed(1)+' rad/s（约快 '+((wnRatio-1)*100).toFixed(0)+'%），同时会降低 ζ。');
+    }
+    if (kd > 0.01) {
+      msgs.push('Kd 增加阻尼，将主导极点向左推，使 ζ_eff 提高到 '+zetaEff.toFixed(2)+'。');
+    }
+    if (ki > 0.01) {
+      const ssMsg = Math.abs(kp) > 0.1 ? '消除稳态误差' : '加入积分作用';
+      msgs.push('Ki 用来'+ssMsg+'，并在 s=0 处引入一个额外极点（同时带来控制器零点）。');
+    }
+    if (kd > 0.01 && ki < 0.01 && Math.abs(kp) > 0.1) {
+      msgs.push('PD 控制可以较独立地调 ζ_eff 和 ωₙ_eff：Kp 主要管速度，Kd 主要管阻尼。');
+    }
+  }
+
+  if (zetaEff !== null && !isComplex && !hasUnstable) {
+    msgs.push('主导极点为实数，系统处于过阻尼状态（ζ_eff ≥ 1）。若想更快但更容易振荡，可提高 Kp 或降低 Kd。');
+  }
+
+  $('insightText').textContent = msgs.join(' · ');
+  $('insightIcon').textContent = hasUnstable ? '!' : 'i';
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   预设高亮
+   ═══════════════════════════════════════════════════════════════════════ */
+function updatePresetHighlight() {
+  const zeta = sliders.zeta.valueAsNumber, wn = sliders.wn.valueAsNumber;
+  const kp = sliders.kp.valueAsNumber, kd = sliders.kd.valueAsNumber, ki = sliders.ki.valueAsNumber;
+  let matched = null;
+  const EPS = 0.02;
+  for (const [name, p] of Object.entries(presets)) {
+    if (Math.abs(p.zeta - zeta) < EPS && Math.abs(p.wn - wn) < EPS*10 &&
+        Math.abs(p.kp - kp) < EPS && Math.abs(p.kd - kd) < EPS*0.1 && Math.abs(p.ki - ki) < EPS*0.1) {
+      matched = name; break;
+    }
+  }
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === matched));
+  currentPreset = matched;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   主更新流程
+   ═══════════════════════════════════════════════════════════════════════ */
+function updateAll() {
+  const zeta = sliders.zeta.valueAsNumber, wn = sliders.wn.valueAsNumber;
+  const kp = sliders.kp.valueAsNumber, kd = sliders.kd.valueAsNumber, ki = sliders.ki.valueAsNumber;
+
+  // 更新显示数值
+  $('zetaVal').textContent = zeta.toFixed(2);
+  $('wnVal').textContent = wn.toFixed(1);
+  $('kpVal').textContent = kp.toFixed(2);
+  $('kdVal').textContent = kd.toFixed(2);
+  $('kiVal').textContent = ki.toFixed(2);
+
+  // 构造开环与闭环系统
+  const sysCL = buildCLSystem(zeta, wn, kp, kd, ki);
+  sysCL._B = [0, kp*wn*wn, 1];  // 阶跃输入对应的 B 向量
+  const sysOL = buildOLSystem(zeta, wn);
+  sysOL._B = [0, wn*wn];
+
+  // 计算极点和有效闭环参数
+  const { clPoles, olPoles, zeros } = computePolesAndZeros(zeta, wn, kp, kd, ki);
+  const { zetaEff, wnEff, isComplex } = analyzeDominantPoles(clPoles);
+  sysCL._zetaEff = zetaEff;
+  sysCL._wnEff = wnEff;
+
+  // 绘图并刷新说明
+  const stepResult = drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL);
+  drawPZMap(zeta, wn, kp, kd, ki, sysCL);
+  updateInsight(zeta, wn, kp, kd, ki, zetaEff, wnEff, isComplex, clPoles);
+  updatePresetHighlight();
+
+  // 更新读数面板
+  if (zetaEff !== null) {
+    $('rvZetaEff').textContent = zetaEff.toFixed(3);
+    $('rvWnEff').textContent = wnEff.toFixed(2);
+    $('rvZetaEff').style.color = zetaEff < 0.2 ? 'var(--warn)' : 'var(--accent)';
+  } else {
+    $('rvZetaEff').textContent = '—';
+    $('rvWnEff').textContent = '—';
+    $('rvZetaEff').style.color = 'var(--text-dim)';
+  }
+  $('rvOS').textContent = stepResult.metrics.osPct > 0.1 ? stepResult.metrics.osPct.toFixed(1)+'%' : '0%';
+  $('rvOS').style.color = stepResult.metrics.osPct > 20 ? 'var(--warn)' : 'var(--accent)';
+  $('rvSSE').textContent = stepResult.metrics.ssErr > 0.3 ? stepResult.metrics.ssErr.toFixed(1)+'%' : '~0%';
+  $('rvSSE').style.color = stepResult.metrics.ssErr > 2 ? 'var(--orange)' : 'var(--accent)';
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   事件绑定
+   ═══════════════════════════════════════════════════════════════════════ */
+Object.values(sliders).forEach(s => s.addEventListener('input', updateAll));
+themeButtons.forEach(btn => btn.addEventListener('click', () => {
+  setTheme(btn.dataset.themeOption, { notify: true });
+}));
+
+window.addEventListener('message', event => {
+  if (event.data?.type !== 'notionnext-theme') return;
+  setTheme(event.data.theme, { persist: true });
+});
+
+window.addEventListener('storage', event => {
+  if (event.key === THEME_STORAGE_KEY && event.newValue) {
+    setTheme(event.newValue, { persist: false });
+  }
+});
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const p = presets[btn.dataset.preset];
+    if (!p) return;
+    sliders.zeta.value = p.zeta;
+    sliders.wn.value = p.wn;
+    sliders.kp.value = p.kp;
+    sliders.kd.value = p.kd;
+    sliders.ki.value = p.ki;
+    updateAll();
+  });
+});
+
+let rt;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(updateAll, 100); });
+
+/* ═══════════════════════════════════════════════════════════════════════
+   启动
+   ═══════════════════════════════════════════════════════════════════════ */
+initTheme();
+</script>
+<!-- teaching:start -->
+<script data-controller-teaching="1">window.__TEACHING__={"title": "PID：用现在、累计和变化趋势缩小误差", "formula": "u=Kp·e+Ki∫e·dt+Kd·de/dt", "use": "先选择推荐预设或从第一节开始；一次只改一个参数，观察曲线、数值和提示的变化。", "why": "工程师需要在跟踪速度、误差、扰动、噪声、算力和执行器上限之间做可解释的取舍。", "problem": "本页用PID：用现在、累计和变化趋势缩小误差把抽象的控制目标拆成可观察、可计算的输入、状态和输出。", "model": "页面示例基于有限维模型、给定采样步长和显示的参数；仿真结果不等于真实硬件表现。", "math": "核心关系是 u=Kp·e+Ki∫e·dt+Kd·de/dt。先确认每个符号、单位和方向，再看它如何改变控制输入或预测。", "limits": "模型失配、传感器噪声、延迟、量化、饱和、快速非线性或不可行约束都会改变结果，必须单独验证。", "relation": "PID 从误差出发；状态反馈利用模型状态；LQR 以二次代价选反馈；MPC 在预测优化中显式处理约束。"};</script>
+<script data-controller-teaching="1">
+(()=>{const p=window.__TEACHING__;if(!p)return;document.documentElement.lang='zh-CN';document.title=p.title;
+const s=document.createElement('style');s.textContent='.teaching-guide{max-width:980px;margin:18px auto;padding:18px;border:1px solid #5c96db;border-radius:12px;background:rgba(47,118,208,.10);color:inherit}.teaching-guide h2{margin:0 0 8px}.teaching-guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.teaching-guide article,.formula-card{padding:10px;border:1px solid rgba(120,160,210,.45);border-radius:8px}.teaching-guide h3,.formula-card h3{margin:0 0 5px;font-size:1rem}.teaching-guide p,.formula-card p{margin:0;font-size:.9rem;line-height:1.65}.formula-card{margin:10px auto;max-width:980px;background:rgba(230,150,40,.10);border-left:4px solid #e4962a}';document.head.append(s);
+const labels=[['怎样使用','use'],['为什么会被提出','why'],['它解决什么问题','problem'],['它基于什么模型和假设','model'],['它的数学原理是什么','math'],['适用条件与局限','limits'],['它和其他方法的关系','relation']];const g=document.createElement('section');g.className='teaching-guide';g.dataset.learningGuide='1';g.innerHTML='<h2>新手导航｜'+p.title+'</h2><div class="teaching-guide-grid"></div>';const grid=g.querySelector('div');labels.forEach(([l,k])=>{const a=document.createElement('article'),h=document.createElement('h3'),b=document.createElement('p');h.textContent=l;b.textContent=p[k];a.append(h,b);grid.append(a)});(document.getElementById('content')||document.body).prepend(g);
+const add=()=>[...document.querySelectorAll('.katex-display,.katex')].filter(x=>!x.closest('.formula-card')&&!x.dataset.zhFormula).forEach((x,i)=>{if(x.parentElement?.closest('.katex-display')&&x.classList.contains('katex'))return;x.dataset.zhFormula='1';const c=document.createElement('aside');c.className='formula-card';c.dataset.formulaCard='1';c.innerHTML='<h3>公式怎么读</h3><p><b>当前公式：</b>'+((x.textContent||p.formula).replace(/</g,'&lt;')).slice(0,180)+'</p><p><b>为什么出现：</b>'+p.problem+'</p><p><b>模型和假设：</b>'+p.model+'</p><p><b>怎样观察：</b>'+p.use+'</p><p><b>局限：</b>'+p.limits+'</p><p><b>与其他方法：</b>'+p.relation+'</p>';(x.closest('.katex-display')||x).insertAdjacentElement('afterend',c)});add();addEventListener('load',add,{once:true});setTimeout(add,100)})();
+</script>
+<!-- teaching:end -->
+</body>
+</html>
