@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ADRC vs PID Explorer</title>
+<title>ADRC vs PID 探索器</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -50,14 +50,21 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .param-row input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>先比较 PID 与 ADRC 的扰动恢复，再提高观测器带宽看噪声代价。它把未知项合成总扰动并由 ESO 估计；模型增益符号、测量噪声和带宽选择是关键边界。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 <div class="app">
-  <div class="header"><div class="dot"></div>ADRC vs PID Explorer — same plant, two controllers, one disturbance</div>
+  <div class="header"><div class="dot"></div>ADRC vs PID 探索器 — same plant, two controllers, one disturbance</div>
 
   <div class="sidebar">
     <div class="param-group">
-      <div class="section-title">Plant — 2nd order  G(s) = b<sub>0</sub> / (s² + 2&zeta;&omega;<sub>n</sub>s + &omega;<sub>n</sub>²)</div>
+      <div class="section-title">被控对象 — 2nd order  G(s) = b<sub>0</sub> / (s² + 2&zeta;&omega;<sub>n</sub>s + &omega;<sub>n</sub>²)</div>
       <div class="param-row">
         <label>&omega;<sub>n</sub></label>
         <input type="range" id="wn" min="0.5" max="20" step="0.5" value="2">
@@ -75,7 +82,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <div class="param-row">
         <label>Type</label>
         <select id="distType">
-          <option value="step">Step at t=1s</option>
+          <option value="step">阶跃 at t=1s</option>
           <option value="sine">Sine 5 rad/s</option>
           <option value="ramp" selected>Ramp + step</option>
           <option value="pulse">Pulse train</option>
@@ -164,7 +171,7 @@ const $ = id => document.getElementById(id);
 const canvasOutput = $('canvasOutput'), canvasDist = $('canvasDist'), canvasControl = $('canvasControl');
 const ctxOut = canvasOutput.getContext('2d'), ctxDist = canvasDist.getContext('2d'), ctxCtrl = canvasControl.getContext('2d');
 
-// ===================== Simulation =====================
+// ===================== 仿真 =====================
 function simulate(tEnd, nPts) {
   const wn = parseFloat($('wn').value);
   const zeta = parseFloat($('zeta').value);

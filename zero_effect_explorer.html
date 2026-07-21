@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Zero Effect Explorer — 2nd-Order Systems</title>
+<title>Zero Effect 探索器 — 2nd-Order Systems</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -91,15 +91,22 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .header { font-size: 14px; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>从无零点的预设开始，逐个加入左半平面或右半平面零点，观察响应先后方向。它解释传递函数分子如何塑造瞬态；右半平面零点是物理限制，控制器不能消掉它。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 
 <div class="app">
-  <div class="header"><div class="dot"></div>Zero Effect Explorer &mdash; 2nd-Order Systems</div>
+  <div class="header"><div class="dot"></div>Zero Effect 探索器 &mdash; 2nd-Order Systems</div>
 
   <div class="sidebar">
     <div class="param-group">
-      <div class="section-title">System Parameters</div>
+      <div class="section-title">System 参数</div>
       <div class="param-row">
         <label>&zeta;</label>
         <input type="range" id="zeta" min="0.05" max="2" step="0.01" value="0.5">
@@ -150,7 +157,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     </div>
 
     <div class="param-group">
-      <div class="section-title">Presets</div>
+      <div class="section-title">预设</div>
       <div class="preset-row">
         <button class="preset-btn active" data-preset="baseline">Baseline</button>
         <button class="preset-btn" data-preset="lhpFar">LHP: far (z=&minus;10)</button>
@@ -163,10 +170,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     </div>
   </div>
 
-  <div class="plot-step" id="plotStep">
-    <div class="plot-label">Step Response</div>
-    <div class="metrics" id="metricsStep"></div>
-    <canvas id="canvasStep"></canvas>
+  <div class="plot-step" id="plot阶跃">
+    <div class="plot-label">阶跃 Response</div>
+    <div class="metrics" id="metrics阶跃"></div>
+    <canvas id="canvas阶跃"></canvas>
   </div>
 
   <div class="plot-pzmap" id="plotPZ">
@@ -189,8 +196,8 @@ const $ = id => document.getElementById(id);
 
 const sliders = { zeta: $('zeta'), wn: $('wn'), z1pos: $('z1pos'), z2pos: $('z2pos'), z3pos: $('z3pos') };
 const toggles = { z1: $('z1enabled'), z2: $('z2enabled'), z3: $('z3enabled') };
-const canvasStep = $('canvasStep'), canvasPZ = $('canvasPZ');
-const ctxStep = canvasStep.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
+const canvas阶跃 = $('canvas阶跃'), canvasPZ = $('canvasPZ');
+const ctx阶跃 = canvas阶跃.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
 
 const presets = {
   baseline:  { zeta:0.5, wn:2, zeros:[] },
@@ -264,7 +271,7 @@ function buildSystem(zeta, wn, zeros) {
 /* ═══════════════════════════════════════════════════════════════════════
    RK4 STEP-RESPONSE SIMULATION
    ═══════════════════════════════════════════════════════════════════════ */
-function simulateStep(sys, tMax, nPts) {
+function simulate阶跃(sys, tMax, nPts) {
   const { A, C, n } = sys;
   const dt = tMax / (nPts - 1);
   const t = new Array(nPts), y = new Array(nPts);
@@ -349,10 +356,10 @@ function resizeCanvas(canvas, container) {
 /* ═══════════════════════════════════════════════════════════════════════
    STEP RESPONSE PLOT
    ═══════════════════════════════════════════════════════════════════════ */
-function drawStepPlot() {
-  const container = document.getElementById('plotStep');
-  const { w, h, dpr } = resizeCanvas(canvasStep, container);
-  const ctx = ctxStep;
+function draw阶跃Plot() {
+  const container = document.getElementById('plot阶跃');
+  const { w, h, dpr } = resizeCanvas(canvas阶跃, container);
+  const ctx = ctx阶跃;
   ctx.save();
   ctx.scale(dpr, dpr);
 
@@ -370,10 +377,10 @@ function drawStepPlot() {
 
   // 2. Simulate all systems first
   const sysBase = buildSystem(zeta, wn, []);
-  const resBase = simulateStep(sysBase, tMax, 800);
+  const resBase = simulate阶跃(sysBase, tMax, 800);
 
   const results = activeZeros.map(z => ({
-    res: simulateStep(buildSystem(zeta, wn, [{ pos: z.pos }]), tMax, 800),
+    res: simulate阶跃(buildSystem(zeta, wn, [{ pos: z.pos }]), tMax, 800),
     color: z.color,
     pos: z.pos,
   }));
@@ -381,7 +388,7 @@ function drawStepPlot() {
   let resCombined = null;
   if (activeZeros.length >= 2) {
     const sysAll = buildSystem(zeta, wn, activeZeros.map(z => ({ pos: z.pos })));
-    resCombined = simulateStep(sysAll, tMax, 800);
+    resCombined = simulate阶跃(sysAll, tMax, 800);
   }
 
   // 3. Determine y-range from data
@@ -407,8 +414,8 @@ function drawStepPlot() {
     const x = tx(t);
     ctx.beginPath(); ctx.moveTo(x, margin.top); ctx.lineTo(x, margin.top + ph); ctx.stroke();
   }
-  const yStep = yMax - yMin > 3 ? 0.5 : 0.25;
-  for (let y = Math.ceil(yMin / yStep) * yStep; y <= yMax; y += yStep) {
+  const y阶跃 = yMax - yMin > 3 ? 0.5 : 0.25;
+  for (let y = Math.ceil(yMin / y阶跃) * y阶跃; y <= yMax; y += y阶跃) {
     if (Math.abs(y - 1) < 0.001) continue;
     const yy = ty(y);
     ctx.beginPath(); ctx.moveTo(margin.left, yy); ctx.lineTo(margin.left + pw, yy); ctx.stroke();
@@ -434,8 +441,8 @@ function drawStepPlot() {
   ctx.fillText('Time [s]', margin.left + pw / 2, margin.top + ph + 34);
 
   ctx.textAlign = 'right';
-  for (let y = Math.ceil(yMin / yStep) * yStep; y <= yMax; y += yStep)
-    ctx.fillText(y.toFixed(yStep < 0.5 ? 2 : 1), margin.left - 8, ty(y) + 4);
+  for (let y = Math.ceil(yMin / y阶跃) * y阶跃; y <= yMax; y += y阶跃)
+    ctx.fillText(y.toFixed(y阶跃 < 0.5 ? 2 : 1), margin.left - 8, ty(y) + 4);
 
   ctx.save();
   ctx.translate(14, margin.top + ph / 2);
@@ -495,7 +502,7 @@ function drawStepPlot() {
   updateMetrics(resBase, results, activeZeros);
   if (resCombined) {
     const m = Math.max(...resCombined.y), mn = Math.min(...resCombined.y);
-    $('metricsStep').innerHTML +=
+    $('metrics阶跃').innerHTML +=
       `<span class="metric" style="color:#fff">combined: OS=${m>1?((m-1)*100).toFixed(1)+'%':'0%'}${mn<-0.01?' US='+(mn*100).toFixed(1)+'%':''}</span>`;
   }
 
@@ -510,7 +517,7 @@ function updateMetrics(base, results, zeros) {
     const mx = Math.max(...r.res.y), mn = Math.min(...r.res.y);
     html += `<span class="metric" style="color:${r.color}">z=${r.pos.toFixed(1)}: OS=${mx>1?((mx-1)*100).toFixed(1)+'%':'0%'}${mn<-0.01?' US='+(mn*100).toFixed(1)+'%':''}</span>`;
   }
-  $('metricsStep').innerHTML = html;
+  $('metrics阶跃').innerHTML = html;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -682,7 +689,7 @@ function updateAll() {
   const activeZeros = zeroCards.filter(zc => zc.toggle.checked)
     .map(zc => ({ pos: parseFloat(zc.pos.value), color: zc.color }));
 
-  const stepInfo = drawStepPlot();
+  const stepInfo = draw阶跃Plot();
   drawPZMap(stepInfo);
   updateInsight(zeta, wn, activeZeros);
   updatePresetHighlight();

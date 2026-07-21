@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>From LP to QP to LQR: A History of Optimization in Control</title>
+<title>从 LP 到 QP 到 LQR：控制中的优化简史</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,43 +169,43 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# From LP to QP to LQR: A History of Optimization in Control
+# 从 LP 到 QP 到 LQR：控制中的优化简史
 
-**LP solves "find the cheapest way." QP solves "find the cheapest way, but prefer small moves." LQR solves "find the best sequence of moves for a dynamic system." MPC connects them all by reducing LQR to a QP at every time step.**
-
----
-
-## 1. The optimization landscape
-
-Imagine you're solving three problems:
-
-1. **A shipping problem.** You have 5 factories and 200 warehouses. Each factory→warehouse route has a different cost per ton. How many tons should each factory ship to each warehouse to meet demand at minimum total cost?
-
-2. **A robot reaching for an object.** The robot has 7 joints. You want the end-effector to reach a target pose, but you also want the joint movements to be small (no jerky motion) and the joints must not hit their angle limits.
-
-3. **A motor servo tracking a trajectory.** You apply voltage, the shaft moves. You want minimal position error and minimal control effort over the next 100 time steps. The amplifier saturates at ±12V. What voltage sequence do you apply?
-
-Problem 1 is a **Linear Program (LP)**. Problem 2 is a **Quadratic Program (QP)**. Problem 3 is a **finite-horizon LQR** — and, as we'll see, it can be converted into a QP.
-
-These three problem classes form a hierarchy of increasing expressiveness. LP is the simplest. QP adds a quadratic term that encodes "prefer small adjustments." LQR is QP applied to a dynamic system over time — and when constraints enter, it becomes the QP at the heart of Model Predictive Control.
-
-This document traces that hierarchy, from Dantzig's simplex method in 1947 to modern QP-based MPC and robot inverse kinematics.
+**LP 回答"最便宜的路怎么走"。QP 回答"最便宜的路怎么走，但步子别太大"。LQR 回答"对一个动态系统，最优的一串步子怎么迈"。MPC 把三者串起来 —— 在每一步，把 LQR 变成一个 QP 来解。**
 
 ---
 
-## 2. Linear Programming (LP)
+## 1. 优化问题的版图
 
-### 2.1 The standard form
+想象你在解决三个问题：
 
-A linear program in standard form looks like this:
+1. **运输调度。** 5 个工厂，200 个仓库。每条工厂→仓库路线运费不同。每个工厂出多少货、运到哪个仓库，才能用最低总成本满足所有需求？
+
+2. **机器人抓取。** 一条 7 关节的机械臂，要控制末端到达目标位姿。但你希望关节运动尽量平滑（别抽搐），而且每个关节都不能超限位。
+
+3. **电机伺服跟踪。** 你给电压，转轴就动。接下来 100 个时间步里，你希望位置误差最小、控制功耗最小。但功放只能输出 ±12V。每步该给多大电压？
+
+问题 1 是一个**线性规划（Linear Program, LP）**。问题 2 是一个**二次规划（Quadratic Program, QP）**。问题 3 是一个**有限时域 LQR** —— 而我们会看到，它可以被转换成一个 QP。
+
+这三类问题构成了一个表达能力递增的层级结构。LP 最简单。QP 加了一个二次项，编码了"步子别太大"的偏好。LQR 则是把 QP 施加到一个随时间演化的动态系统上 —— 当约束进场后，它就成了模型预测控制（MPC）核心的那个 QP。
+
+本文追溯这个层级结构，从 Dantzig 1947 年的单纯形法，一路讲到现代基于 QP 的 MPC 和机器人逆运动学。
+
+---
+
+## 2. 线性规划（LP）
+
+### 2.1 标准形式
+
+标准形式的线性规划长这样：
 
 $$\begin{aligned}
 \min_x \quad & c^T x \\
@@ -195,38 +213,38 @@ $$\begin{aligned}
 & x \geq 0
 \end{aligned}$$
 
-where $x \in \mathbb{R}^n$ is the decision variable, $c$ is the cost vector, $A \in \mathbb{R}^{m \times n}$ defines equality constraints, and $b \in \mathbb{R}^m$ is the right-hand side. The constraint $x \geq 0$ means each component of $x$ is non-negative.
+其中 $x \in \mathbb{R}^n$ 是决策变量，$c$ 是代价向量，$A \in \mathbb{R}^{m \times n}$ 定义等式约束，$b \in \mathbb{R}^m$ 是右边项。$x \geq 0$ 表示 $x$ 的每个分量非负。
 
-More general LPs allow inequality constraints $A x \leq b$ and unrestricted variables, but these can always be converted to standard form (by adding slack variables and splitting free variables into positive and negative parts).
+更通用的 LP 允许不等式约束 $A x \leq b$ 和自由变量，但这些都可以通过添加松弛变量、把自由变量拆成正部和负部来转成标准形式。
 
-**The defining feature of LP:** both the objective and all constraints are *linear* in $x$. There are no squares, no products, no exponentials — just dot products.
+**LP 的定义性特征：** 目标和所有约束对 $x$ 都是*线性*的。没有平方项，没有乘积，没有指数函数 —— 只有内积。
 
-### 2.2 Historical: Dantzig and the simplex method (1947)
+### 2.2 历史：Dantzig 与单纯形法（1947）
 
-During World War II, the US military faced massive logistics problems — literally the "ship supplies to the front" problem from Section 1. These were formulated as linear programs, but no one knew how to solve them efficiently.
+二战期间，美军面临巨大的物流问题 —— 就是第 1 节里那个"往前线运物资"的问题。这些问题被建模为线性规划，但没人知道怎么高效求解。
 
-In 1947, George Dantzig — then a mathematical advisor to the US Air Force — developed the **simplex method**. His key geometric insight: the feasible set of an LP is a **convex polytope** (a high-dimensional polyhedron), and if an optimal solution exists, at least one optimal solution lies at a **vertex** (corner) of that polytope.
+1947 年，George Dantzig —— 当时是美国空军的数学顾问 —— 发明了**单纯形法（simplex method）**。他的核心几何洞察是：LP 的可行域是一个**凸多面体（convex polytope）**，如果最优解存在，那么至少有一个最优解落在多面体的**顶点**上。
 
-The simplex method exploits this. It starts at one vertex, then "pivots" to an adjacent vertex that improves the objective. It repeats until no improving neighbor exists — at which point the current vertex is globally optimal. The algorithm walks along the edges of the polytope, always moving downhill.
+单纯形法利用了这个性质。它从一个顶点出发，然后沿着边"旋转（pivot）"到相邻的、使目标更优的顶点。如此反复，直到没有任何相邻顶点能改进目标 —— 此时当前顶点就是全局最优。算法沿着多面体的边行走，始终走下坡路。
 
 ```
-Given: A, b, c (LP in standard form)
+已知：A, b, c（标准形式 LP）
 
-1. Find an initial basic feasible solution (a vertex).
-2. Compute the "reduced costs" — how much the objective would
-   change by moving along each edge away from this vertex.
-3. If all reduced costs are ≥ 0: STOP (optimal).
-4. Otherwise: pick a negative reduced cost, move along that edge
-   until hitting a boundary (another vertex), go to step 2.
+1. 找一个初始基本可行解（一个顶点）。
+2. 计算 "reduced costs" —— 沿着每条边离开当前顶点，
+   目标函数会变化多少。
+3. 若所有 reduced costs ≥ 0：停止（已最优）。
+4. 否则：选一个负的 reduced cost，沿那条边行进，
+   直到碰到边界（另一顶点），回到步骤 2。
 ```
 
-The simplex method typically solves LPs with thousands of variables and constraints in practice, despite having exponential worst-case complexity. Its average-case performance is remarkably good — it typically takes $O(m)$ to $O(3m)$ iterations, where $m$ is the number of constraints.
+尽管最坏情况下复杂度是指数级的，单纯形法在实践中通常能求解成千上万个变量和约束的 LP。它的平均性能出奇地好 —— 通常只需 $O(m)$ 到 $O(3m)$ 次迭代，其中 $m$ 是约束数量。
 
-Dantzig's simplex method made LP the workhorse of operations research. By the 1950s, oil companies were using it to schedule refineries. Airlines used it for crew scheduling. It remains one of the most important algorithms ever invented.
+Dantzig 的单纯形法让 LP 成为运筹学的主力工具。1950 年代，石油公司用它做炼油厂调度，航空公司用它排机组班表。它至今仍是人类发明的最重要的算法之一。
 
-### 2.3 Geometric intuition
+### 2.3 几何直观
 
-Consider a simple LP in two variables:
+考虑一个两变量的简单 LP：
 
 $$\begin{aligned}
 \max_{x_1, x_2} \quad & 3x_1 + 2x_2 \\
@@ -235,37 +253,37 @@ $$\begin{aligned}
 & x_1, x_2 \geq 0
 \end{aligned}$$
 
-The feasible region is a polygon in the $(x_1, x_2)$ plane. The objective $3x_1 + 2x_2$ defines a family of parallel lines. The optimal solution is the point in the polygon that touches the "highest" line — always a vertex.
+可行域是 $(x_1, x_2)$ 平面上的一个多边形。目标 $3x_1 + 2x_2$ 定义了一族平行直线。最优解是多边形中碰到"最高"那条直线的点 —— 永远是一个顶点。
 
-This geometric picture generalizes to $n$ dimensions: the feasible set is a convex polytope, the objective is a hyperplane, and the optimum (if unique) is a vertex. The simplex method is systematic vertex-hopping.
+这个几何图景可以推广到 $n$ 维：可行集是一个凸多面体，目标是一个超平面，最优解（如果唯一的话）是一个顶点。单纯形法就是系统性地在顶点之间跳转。
 
-> **Companion demo:** `lp_geometry_demo.py` plots this exact LP — the feasible polygon, objective contours, the simplex pivot path O → A → B, and an inset zoom showing the KKT optimality condition at the optimum vertex. Run it with `.venv/Scripts/python.exe lp_geometry_demo.py`; output goes to `lp_geometry_demo.png`.
+> **配套演示：** `lp_geometry_demo.py` 绘制了这个 LP —— 可行多边形、目标等高线、单纯形旋转路径 O → A → B，以及一个放大插图展示最优顶点处的 KKT 最优性条件。运行：`.venv/Scripts/python.exe lp_geometry_demo.py`，输出到 `lp_geometry_demo.png`。
 
-### 2.4 Interior point methods (Karmarkar, 1984)
+### 2.4 内点法（Karmarkar, 1984）
 
-In 1984, Narendra Karmarkar at Bell Labs published a fundamentally different algorithm for LP. Instead of walking along the boundary from vertex to vertex, his **interior point method** cuts through the middle of the polytope.
+1984 年，贝尔实验室的 Narendra Karmarkar 发表了一个根本性不同的 LP 算法。与沿着边界从一个顶点走到另一个顶点不同，他的**内点法（interior point method）**直接从多面体的中间穿过去。
 
-The idea: start at a point strictly inside the feasible region. Transform the problem so the current point is at the "center" of the polytope (using a projective transformation). Take a step in the direction of steepest descent. Transform back. Repeat.
+思路是：从一个严格位于可行域内部的点出发。做一个投影变换，把当前点放在多面体的"中心"。沿最速下降方向迈一步。再变回去。如此反复。
 
-Karmarkar proved polynomial-time convergence — $O(n^{3.5} L)$ where $L$ is the bit-length of the input — and, more provocatively, claimed his method beat simplex on large problems.
+Karmarkar 证明了多项式时间收敛 —— $O(n^{3.5} L)$，其中 $L$ 是输入的比特长度 —— 而且更"挑衅"的是，他声称在大问题上他的方法比单纯形法更快。
 
-This sparked a revolution. Variants like Mehrotra's predictor-corrector method (1992) became the foundation of modern LP solvers. Today, both simplex and interior-point solvers coexist: simplex excels at resolving (re-optimizing after small data changes), interior point excels at large, sparse problems solved from scratch.
+这引发了一场革命。Mehrotra 的预测-校正方法（1992）等变体成为现代 LP 求解器的基石。今天，单纯形法和内点法并存：单纯形法擅长重新求解（数据小改后从上次结果热启动），内点法擅长从头开始求解大规模稀疏问题。
 
-> **Companion demo:** `interior_point_demo.py` implements the primal logarithmic-barrier method on the same LP — tracing the central path from the analytic centre $(0.76, 1.12)$ to the LP optimum $(1, 3)$ as $t \to \infty$, with Newton centering steps shown at intermediate $t$. Run it with `.venv/Scripts/python.exe interior_point_demo.py`; output goes to `interior_point_demo.png`.
+> **配套演示：** `interior_point_demo.py` 实现了原始对数障碍法 —— 在同一 LP 上追踪中心路径，从解析中心 $(0.76, 1.12)$ 随 $t \to \infty$ 收敛到 LP 最优解 $(1, 3)$，并展示了中间 $t$ 值处的 Newton 中心化步骤。运行：`.venv/Scripts/python.exe interior_point_demo.py`，输出到 `interior_point_demo.png`。
 
-### 2.5 LP is static
+### 2.5 LP 是静态的
 
-A critical observation: **LP solves a static problem.** It finds a single vector $x$ that minimizes $c^T x$ subject to constraints. There is no time. No dynamics. No "what happens after I apply this decision." LP is a snapshot — optimal resource allocation at one instant.
+一个关键观察：**LP 解的是静态问题。** 它找的是单个向量 $x$，在约束下最小化 $c^T x$。没有时间。没有动力学。没有"我做了这个决策之后会发生什么"。LP 是一张快照 —— 一个瞬间的最优资源分配。
 
-This is both its power and its limitation. For the shipping problem, it's perfect — you just need one allocation. For controlling a motor over time, you need something more.
+这既是它的威力，也是它的局限。对运输调度问题，它完美匹配 —— 你只需要一次分配。对控制电机随时间的演化，你需要更多东西。
 
 ---
 
-## 3. Quadratic Programming (QP)
+## 3. 二次规划（QP）
 
-### 3.1 What QP adds
+### 3.1 QP 多了什么
 
-A quadratic program generalizes LP by adding a quadratic term to the objective:
+二次规划将 LP 推广，在目标中增加了一个二次项：
 
 $$\begin{aligned}
 \min_x \quad & \frac{1}{2} x^T H x + c^T x \\
@@ -273,124 +291,124 @@ $$\begin{aligned}
 & G x \leq h
 \end{aligned}$$
 
-where $H \in \mathbb{R}^{n \times n}$ is symmetric and (for convex QP) positive semidefinite. The constraints remain linear — only the objective gains curvature.
+其中 $H \in \mathbb{R}^{n \times n}$ 是对称且（对凸 QP）半正定的。约束仍然是线性的 —— 只有目标多了曲率。
 
-If $H = 0$, this is exactly an LP. So **QP strictly generalizes LP.**
+如果 $H = 0$，这就是一个 LP。所以 **QP 严格推广了 LP。**
 
-### 3.2 Why the quadratic term matters
+### 3.2 二次项的意义
 
-The linear term $c^T x$ says "push in this direction." The quadratic term $\frac{1}{2} x^T H x$ says "but not too far — the further you go, the more it costs."
+线性项 $c^T x$ 说"往这个方向推"。二次项 $\frac{1}{2} x^T H x$ 说"但也别太远 —— 越远代价越高"。
 
-This encodes a fundamental preference: **small adjustments are better than large ones.** In the robot example, $c^T x$ encodes the end-effector error (reach the target), while $x^T H x$ penalizes large joint movements (move smoothly). The QP finds the balance.
+这编码了一个根本性的偏好：**小调整比大调整好。** 在机器人的例子中，$c^T x$ 编码了末端执行器的误差（到达目标），而 $x^T H x$ 惩罚了大幅关节运动（平稳移动）。QP 找到了两者之间的平衡。
 
-Concretely, if $H$ is diagonal, each term $\frac{1}{2} H_{ii} x_i^2$ grows quadratically with $x_i$. The optimizer will spread the "effort" across multiple variables rather than letting any one variable dominate — a property called **regularization**.
+具体来说，如果 $H$ 是对角阵，每个 $\frac{1}{2} H_{ii} x_i^2$ 随 $x_i$ 二次增长。优化器会跨多个变量分散"努力"，而不是让某个变量独占 —— 这个性质叫**正则化（regularization）**。
 
-### 3.3 LP vs QP: a visual contrast
+### 3.3 LP vs QP：视觉对比
 
-Consider minimizing $f(x) = \frac{1}{2} x^2 + c x$ subject to $-1 \leq x \leq 1$.
+考虑最小化 $f(x) = \frac{1}{2} x^2 + c x$，约束 $-1 \leq x \leq 1$。
 
-- If the linear term $c$ is large and negative ($c = -5$), the optimum is at the constraint boundary $x = 1$. The quadratic term "wants" $x = 0$, but the linear term overpowers it all the way to the wall.
+- 若线性项 $c$ 很大且为负（$c = -5$），最优解在约束边界 $x = 1$。二次项"想"让 $x = 0$，但线性项一直把它推到墙上。
 
-- If $c$ is small ($c = -0.5$), the unconstrained minimum would be at $x = 0.5$ — inside the feasible region. The quadratic curvature stops the solution from hitting the boundary.
+- 若 $c$ 较小（$c = -0.5$），无约束最优在 $x = 0.5$ —— 在可行域内部。二次曲率阻止了解碰到边界。
 
-This is the key behavior: **LP solutions live on constraint boundaries. QP solutions can live in the interior.** LP is "all or nothing" — the optimum is always at a vertex. QP allows "some, but not too much" — the optimum can be anywhere in the feasible set, determined by the trade-off between the linear push and the quadratic pull-back.
+这是关键行为：**LP 的解活在约束边界上。QP 的解可以活在内部。** LP 是"要么全有要么全无" —— 最优解永远在顶点。QP 允许"一些，但别太多" —— 最优解可以出现在可行集内任何位置，由线性推力与二次回拉的权衡决定。
 
-This matters enormously in control. An LP controller would bang against limits constantly. A QP controller only touches limits when necessary.
+这在控制中非常重要。LP 控制器会不停地在极限之间猛撞。QP 控制器只在必要时才碰到极限。
 
-### 3.4 Solving QPs
+### 3.4 如何求解 QP
 
-The solution methods for QP parallel those for LP, with added complexity from the quadratic term:
+QP 的求解方法与 LP 平行，但因为二次项的存在而多了些复杂性：
 
-**Active-set methods** generalize simplex. At each iteration, they guess which inequality constraints are "active" (binding as equalities), solve an equality-constrained QP (which reduces to a linear system via the KKT conditions), then update the active set. These are the workhorses for small-to-medium QPs where warm-starting matters.
+**有效集法（active-set methods）**推广了单纯形法。每次迭代，先猜哪些不等式约束是"活动的"（绑定的等式），解一个等式约束 QP（通过 KKT 条件化为线性系统），然后更新活动集。这些方法适合中小规模 QP，尤其在热启动很重要时。
 
-**Interior point methods** generalize Karmarkar's LP algorithm to QP. They replace inequality constraints with logarithmic barrier terms added to the objective, then trace the "central path" as the barrier weight decreases. These excel at large, sparse QPs.
+**内点法**将 Karmarkar 的 LP 算法推广到 QP。用对数障碍项替换不等式约束，然后随着障碍权重的减小追踪"中心路径"。这些方法适合大规模稀疏 QP。
 
-**Operator splitting methods** (ADMM, OSQP) decompose the problem into simpler subproblems and iterate. OSQP (Stellato et al., 2020) uses an alternating-direction method that's particularly fast for the QPs arising in MPC — it can solve small problems in microseconds and handles warm-starting well.
+**算子分裂法**（ADMM、OSQP）将问题拆成较简单的子问题迭代求解。OSQP（Stellato et al., 2020）使用交替方向法，尤其快于 MPC 中产生的 QP —— 可以在微秒级求解小问题，且能很好地利用热启动。
 
-**Active-set for small QPs** include DAQP (dual active-set QP), explicitly designed for small-to-medium embedded QPs. It uses a dual active-set approach that works directly with box constraints — exactly the structure that appears in MPC with input limits. Unlike general-purpose solvers, DAQP exploits the fact that MPC constraints are often simple bounds $u_{\min} \leq u_k \leq u_{\max}$.
+**面向小规模 QP 的有效集法**如 DAQP（dual active-set QP），专门为中小规模嵌入式 QP 设计。它使用对偶有效集方法直接处理盒约束 —— 正好是 MPC 中输入限幅产生的那类约束。与通用求解器不同，DAQP 利用了 MPC 约束往往是简单上下界 $u_{\min} \leq u_k \leq u_{\max}$ 这一事实。
 
 ---
 
-## 4. LQR as dynamic optimization
+## 4. LQR 作为动态优化
 
-### 4.1 Brief recap: Bellman → Riccati → u = -Kx
+### 4.1 简要回顾：Bellman → Riccati → u = -Kx
 
-The Linear Quadratic Regulator solves:
+线性二次调节器（Linear Quadratic Regulator）求解：
 
 $$\begin{aligned}
 \min_{u_0, \ldots, u_{N-1}} \quad & x_N^T Q_f x_N + \sum_{k=0}^{N-1} \left( x_k^T Q x_k + u_k^T R u_k \right) \\
 \text{s.t.} \quad & x_{k+1} = A x_k + B u_k
 \end{aligned}$$
 
-This is **dynamic optimization** — the decision variables $(u_0, \ldots, u_{N-1})$ are linked through the dynamics constraint. Each $u_k$ affects not just the cost at step $k$, but all future states $x_{k+1}, x_{k+2}, \ldots$ through the recurrence $x_{k+1} = A x_k + B u_k$.
+这是一个**动态优化** —— 决策变量 $(u_0, \ldots, u_{N-1})$ 通过动力学约束 $x_{k+1} = A x_k + B u_k$ 耦合在一起。每个 $u_k$ 不仅影响第 $k$ 步的代价，还通过递推关系影响所有未来状态 $x_{k+1}, x_{k+2}, \ldots$。
 
-Bellman's principle of optimality decomposes this into a backwards recursion, yielding the Riccati equation and the linear feedback law $u_k = -K_k x_k$. For the infinite-horizon case, $K$ is constant and computed once. (See `bellman_to_lqr.md` for the full derivation.)
+Bellman 的最优性原理把它分解为反向递推，导出 Riccati 方程和线性反馈律 $u_k = -K_k x_k$。对无限时域情形，$K$ 是常矩阵，一次求解即可。（完整推导见 `bellman_to_lqr.md`。）
 
-### 4.2 The unconstrained assumption
+### 4.2 无约束假定
 
-The LQR derivation has no inequality constraints. The optimal $u_k = -K_k x_k$ can be any real number. If $K$ demands 100V from a 12V amplifier, LQR doesn't care — it gives you the mathematically optimal answer for the *unconstrained* problem.
+LQR 推导中没有不等式约束。最优的 $u_k = -K_k x_k$ 可以是任意实数。如果 $K$ 要求 12V 的功放给出 100V，LQR 毫不关心 —— 它给你的是*无约束*问题的数学最优解。
 
-There is no term in the Riccati equation for $u_{\min}$ or $u_{\max}$. The cost function $J = \sum (x^T Q x + u^T R u)$ is purely quadratic; the minimization over $u$ is unconstrained and solved by setting a gradient to zero. Constraints break this closed-form solution.
-
----
-
-## 5. Why $u = -Kx$ is rarely used directly in practice
-
-### 5.1 Constraints are everywhere
-
-Every physical system has limits:
-
-| Limit | What it constrains |
-|-------|-------------------|
-| Amplifier saturation | $u_{\min} \leq u_k \leq u_{\max}$ |
-| Slew rate | $|u_{k+1} - u_k| \leq \Delta u_{\max}$ |
-| Current limit | $|i| \leq i_{\max}$ (state constraint) |
-| Position limits | $\theta_{\min} \leq \theta_k \leq \theta_{\max}$ |
-| Thermal limits | $\sum |u_k|^2 \leq P_{\text{thermal}}$ |
-
-LQR ignores all of them. The gain matrix $K$ is computed assuming the control can take any value. When it can't, the closed-loop behavior degrades — sometimes catastrophically.
-
-The naive fix is saturation: compute $u = -Kx$, then clip it to $[u_{\min}, u_{\max}]$. But this has two problems:
-
-1. **Windup:** The integrator (in LQI) keeps accumulating error during saturation, then overshoots when the actuator comes out of saturation.
-2. **The controller doesn't know it's saturated.** It computes $u$ as if unlimited authority exists, so it doesn't plan around the constraint. The result is overshoot and oscillation — as demonstrated in `servo_qp_mpc.py`.
-
-### 5.2 Model accuracy is never perfect
-
-$A$ and $B$ are models, not reality. The motor has cogging torque, friction nonlinearities, temperature-dependent resistance, and unmodeled dynamics. The LQR gain $K$ is optimal for the model — but on the real hardware, it may perform worse than a hand-tuned PID that was adjusted empirically.
-
-This gap between model and reality is why adaptive and robust control exist. But it also motivates MPC: **by re-solving the optimization at every time step using the latest measurement, MPC can compensate for model error.** The receding-horizon feedback provides a degree of robustness that the open-loop optimal $u = -Kx$ lacks.
-
-### 5.3 Infinite vs. finite horizon
-
-The "textbook" LQR — $u = -Kx$ with constant $K$ — is infinite-horizon. It assumes the cost is accumulated over $t \in [0, \infty)$. This is mathematically elegant but practically limiting:
-
-- Real tasks have finite duration (move to this position in 1 second).
-- Real references change (the motor doesn't just regulate to zero).
-- Real objectives change (tracking vs. regulation vs. path following).
-
-Finite-horizon LQR with time-varying $K_k$ is what's actually needed. And finite-horizon LQR is exactly what MPC solves — with the addition of constraints.
+Riccati 方程中没有 $u_{\min}$ 或 $u_{\max}$ 的位置。代价函数 $J = \sum (x^T Q x + u^T R u)$ 是纯二次的；对 $u$ 的最小化是无约束的，直接令梯度为零即得。约束一旦出现，这个闭式解立刻失效。
 
 ---
 
-## 6. From LQR to QP: Condensing
+## 5. 为什么实践中几乎没人直接用 $u = -Kx$
 
-### 6.1 The key insight
+### 5.1 约束无处不在
 
-Consider the discrete-time finite-horizon LQR problem with $N$ steps:
+每个物理系统都有极限：
+
+| 极限 | 约束的内容 |
+|------|-----------|
+| 功放饱和 | $u_{\min} \leq u_k \leq u_{\max}$ |
+| 摆率限制 | $|u_{k+1} - u_k| \leq \Delta u_{\max}$ |
+| 电流限制 | $|i| \leq i_{\max}$（状态约束） |
+| 位置限制 | $\theta_{\min} \leq \theta_k \leq \theta_{\max}$ |
+| 热限制 | $\sum |u_k|^2 \leq P_{\text{热}}$ |
+
+LQR 全都不管。增益矩阵 $K$ 是在假设控制量可以取任意值的前提下算出来的。当它不行时，闭环行为会恶化 —— 有时是灾难性的。
+
+朴素的补救是饱和：算出 $u = -Kx$，再削到 $[u_{\min}, u_{\max}]$。但这有两个问题：
+
+1. **积分饱和（windup）：** 积分器（LQI 中的）在饱和期间持续累积误差，然后在退出饱和时大幅超调。
+2. **控制器不知道自己被饱和了。** 它计算 $u$ 时就当自己有无限的输出能力，因此不会为约束而做规划。结果是超调和振荡 —— 正如 `servo_qp_mpc.py` 所演示的那样。
+
+### 5.2 模型精度永远不够
+
+$A$ 和 $B$ 是模型，不是现实。电机有齿槽转矩、摩擦非线性、随温度变化的电阻，以及众多未建模的动力学。LQR 增益 $K$ 对*模型*是最优的 —— 但在真实硬件上，可能还不如一个凭经验手调的 PID。
+
+这条模型与现实的鸿沟，正是自适应控制和鲁棒控制存在的原因。但它也促使了 MPC 的诞生：**通过在每一步用最新测量重新求解优化，MPC 可以部分补偿模型误差。** 滚动时域的反馈提供了纯开环最优 $u = -Kx$ 所不具备的一定程度的鲁棒性。
+
+### 5.3 无限时域 vs. 有限时域
+
+教科书上的 LQR —— $u = -Kx$ 搭配常值 $K$ —— 是无限时域的。它假设代价累积于 $t \in [0, \infty)$。这数学上很优雅，但实践中有限制：
+
+- 真实任务有有限的时长（在 1 秒内转到目标位置）。
+- 真实参考输入会变（电机不只是调节到零）。
+- 真实目标会变（跟踪 vs. 调节 vs. 路径跟踪）。
+
+真正需要的是带时变增益 $K_k$ 的有限时域 LQR。而有限时域 LQR 正是 MPC 所求解的东西 —— 再加上约束。
+
+---
+
+## 6. 从 LQR 到 QP：压缩（Condensing）
+
+### 6.1 核心洞见
+
+考虑有 $N$ 步的离散时间有限时域 LQR 问题：
 
 $$\begin{aligned}
 \min_{u_0, \ldots, u_{N-1}} \quad & x_N^T P x_N + \sum_{k=0}^{N-1} \left( x_k^T Q x_k + u_k^T R u_k \right) \\
 \text{s.t.} \quad & x_{k+1} = A x_k + B u_k
 \end{aligned}$$
 
-The decision variables are $(u_0, \ldots, u_{N-1})$ — because, given $x_0$ and the controls, the states are fully determined by the dynamics. We can **eliminate the state variables** and express the entire cost purely as a quadratic function of the control sequence.
+决策变量是 $(u_0, \ldots, u_{N-1})$ —— 因为，给定了 $x_0$ 和控制序列，所有状态都完全被动力学决定。我们可以**消去状态变量**，把整个代价表达为纯粹关于控制序列的二次函数。
 
-This is called **condensing.** It converts the dynamic optimization into a static QP in $N \cdot m$ variables (where $m$ is the number of control inputs).
+这就叫**压缩（condensing）。** 它把动态优化转成了一个 $N \cdot m$ 变量（$m$ 是控制输入维数）的静态 QP。
 
-### 6.2 The math: state prediction over the horizon
+### 6.2 数学：沿时域的状态预测
 
-Given initial state $x_0$ and control sequence $U = [u_0^T, u_1^T, \ldots, u_{N-1}^T]^T$, we can write the state at every future step:
+给定了初始状态 $x_0$ 和控制序列 $U = [u_0^T, u_1^T, \ldots, u_{N-1}^T]^T$，我们可以写出每一步未来的状态：
 
 $$\begin{aligned}
 x_1 &= A x_0 + B u_0 \\
@@ -400,11 +418,11 @@ x_3 &= A^3 x_0 + A^2 B u_0 + A B u_1 + B u_2 \\
 x_N &= A^N x_0 + A^{N-1} B u_0 + \cdots + B u_{N-1}
 \end{aligned}$$
 
-Stack all predicted states into $\mathbf{X} = [x_1^T, \ldots, x_N^T]^T$. In matrix form:
+把所有预测状态堆成 $\mathbf{X} = [x_1^T, \ldots, x_N^T]^T$。用矩阵形式：
 
 $$\mathbf{X} = \mathcal{A} x_0 + \mathcal{B} U$$
 
-where $\mathcal{A} \in \mathbb{R}^{N n \times n}$ and $\mathcal{B} \in \mathbb{R}^{N n \times N m}$ are the **condensed prediction matrices:**
+其中 $\mathcal{A} \in \mathbb{R}^{N n \times n}$ 和 $\mathcal{B} \in \mathbb{R}^{N n \times N m}$ 是**压缩预测矩阵：**
 
 $$\mathcal{A} = \begin{bmatrix} A \\ A^2 \\ \vdots \\ A^N \end{bmatrix}, \qquad
 \mathcal{B} = \begin{bmatrix}
@@ -414,113 +432,115 @@ A B & B & \cdots & 0 \\
 A^{N-1} B & A^{N-2} B & \cdots & B
 \end{bmatrix}$$
 
-$\mathcal{B}$ is block lower-triangular — causality in matrix form. $u_k$ only affects states $x_{k+1}$ and later, never earlier states.
+$\mathcal{B}$ 是块下三角的 —— 用矩阵形式表达因果性：$u_k$ 只能影响 $x_{k+1}$ 及以后的状态，绝不回馈到过去。
 
-### 6.3 Substituting into the cost
+注意 $\mathcal{B}$ 和控制论中能控性矩阵 $\mathcal{C} = [B, AB, \ldots, A^{n-1}B]$ 共用同一组脉冲响应序列 $\{B, AB, A^2B, \ldots\}$ 作为积木，但它们是不同的矩阵。能控性矩阵把这些块水平拼接，测试状态空间的能达性；$\mathcal{B}$ 则把它们织成块 Toeplitz 结构，强制因果性。
 
-The cost function in terms of $\mathbf{X}$ and $U$:
+### 6.3 代入代价函数
+
+用 $\mathbf{X}$ 和 $U$ 表达的代价函数：
 
 $$J = x_0^T Q x_0 + \mathbf{X}^T \bar{Q} \mathbf{X} + U^T \bar{R} U$$
 
-where $\bar{Q} = \text{blkdiag}(Q, Q, \ldots, Q, P)$ and $\bar{R} = \text{blkdiag}(R, R, \ldots, R)$ are block-diagonal matrices repeating the stage cost matrices $N$ times, with terminal cost $P$ in the last block of $\bar{Q}$.
+其中 $\bar{Q} = \text{blkdiag}(Q, Q, \ldots, Q, P)$ 和 $\bar{R} = \text{blkdiag}(R, R, \ldots, R)$ 是块对角矩阵，将阶段代价矩阵重复 $N$ 次，终端代价 $P$ 在 $\bar{Q}$ 的最后一块。
 
-Substitute $\mathbf{X} = \mathcal{A} x_0 + \mathcal{B} U$:
+代入 $\mathbf{X} = \mathcal{A} x_0 + \mathcal{B} U$：
 
 $$\begin{aligned}
 J &= x_0^T Q x_0 + (\mathcal{A} x_0 + \mathcal{B} U)^T \bar{Q} (\mathcal{A} x_0 + \mathcal{B} U) + U^T \bar{R} U \\
 &= x_0^T Q x_0 + x_0^T \mathcal{A}^T \bar{Q} \mathcal{A} x_0 + 2 x_0^T \mathcal{A}^T \bar{Q} \mathcal{B} U + U^T (\mathcal{B}^T \bar{Q} \mathcal{B} + \bar{R}) U
 \end{aligned}$$
 
-The terms $x_0^T Q x_0$ and $x_0^T \mathcal{A}^T \bar{Q} \mathcal{A} x_0$ don't depend on $U$, so they can be dropped from the minimization. We get:
+$x_0^T Q x_0$ 和 $x_0^T \mathcal{A}^T \bar{Q} \mathcal{A} x_0$ 不依赖于 $U$，可以从最小化中丢掉。得到：
 
 $$\min_U \quad \frac{1}{2} U^T H U + (F^T x_0)^T U$$
 
-where:
+其中：
 
 $$H = 2 (\mathcal{B}^T \bar{Q} \mathcal{B} + \bar{R}), \qquad F = 2 \mathcal{B}^T \bar{Q} \mathcal{A}$$
 
-This is a **standard QP** in $N \cdot m$ variables. The Hessian $H$ is $N m \times N m$ and positive definite (since $R \succ 0$). The linear term $F^T x_0$ encodes the initial state — as $x_0$ changes at each time step, only the linear term changes, not $H$.
+这是一个 $N \cdot m$ 变量的**标准 QP**。Hessian 矩阵 $H$ 是 $N m \times N m$ 正定的（因为 $R \succ 0$）。线性项 $F^T x_0$ 编码了初始状态 —— 每个时间步只有线性项改变，$H$ 不变。
 
-### 6.4 Adding constraints
+### 6.4 加入约束
 
-Now the crucial step: adding box constraints on the controls:
+现在迈出关键一步：加入控制的盒约束：
 
 $$u_{\min} \leq u_k \leq u_{\max}, \quad k = 0, \ldots, N-1$$
 
-These are just linear inequality constraints on $U$. The full QP becomes:
+这些就是 $U$ 上的线性不等式约束。完整的 QP 变成：
 
 $$\begin{aligned}
 \min_U \quad & \frac{1}{2} U^T H U + (F^T x_0)^T U \\
 \text{s.t.} \quad & u_{\min} \leq u_k \leq u_{\max}, \quad k = 0, \ldots, N-1
 \end{aligned}$$
 
-This is what the QP solver actually solves at each MPC step. When no constraints are active, the solution is $U^* = -H^{-1} F^T x_0$, and $u_0^*$ exactly matches the LQR gain $u_0 = -K_0 x_0$. When constraints become active, the solver finds the constrained optimum — the best you can do within the limits.
+这就是 QP 求解器在每一步 MPC 中实际求解的问题。当没有约束活动时，解为 $U^* = -H^{-1} F^T x_0$，其中 $u_0^*$ 精确匹配 LQR 增益 $u_0 = -K_0 x_0$。当约束变为活动时，求解器找到带约束的最优 —— 在限制范围内你能做到的最好结果。
 
-You can also add state constraints ($x_{\min} \leq x_k \leq x_{\max}$) and rate constraints ($|u_{k+1} - u_k| \leq \Delta u_{\max}$), all as linear inequalities on $U$.
+你还可以加入状态约束（$x_{\min} \leq x_k \leq x_{\max}$）和变化率约束（$|u_{k+1} - u_k| \leq \Delta u_{\max}$），全都表达为 $U$ 上的线性不等式。
 
-### 6.5 Condensing in code
+### 6.5 压缩在代码中
 
-The Python implementation in `servo_qp_mpc.py:118-138` does exactly this:
+`servo_qp_mpc.py:118-138` 的 Python 实现做的就是这件事：
 
 ```python
-# Prediction matrices (condensed)
-A_aug = [A; A^2; ...; A^N]          # stacked vertically
-B_aug = lower-triangular as above    # N blocks × N blocks
+# 预测矩阵（压缩后的）
+A_aug = [A; A^2; ...; A^N]          # 竖直堆叠
+B_aug = 如上所述的块下三角矩阵     # N 块 × N 块
 
-# Block-diagonal cost matrices
-Qbar = blkdiag(Q, Q, ..., Q, P)      # terminal P in last block
+# 块对角代价矩阵
+Qbar = blkdiag(Q, Q, ..., Q, P)     # 最后一块为终端 P
 Rbar = blkdiag(R, R, ..., R)
 
-# QP matrices
+# QP 矩阵
 H = B_aug.T @ Qbar @ B_aug + Rbar
-H = 0.5 * (H + H.T)                  # ensure symmetry
-F = A_aug.T @ Qbar @ B_aug           # maps x0 into linear cost term
+H = 0.5 * (H + H.T)                 # 确保对称性
+F = A_aug.T @ Qbar @ B_aug          # 将 x0 映射为线性代价项
 
-# At each time step, solve:
+# 每个时间步求解：
 #   min  0.5 * U^T H U + (F^T x0)^T U
 #   s.t. u_min <= U <= u_max
 ```
 
-$H$ is computed once (it doesn't depend on $x_0$). Each time step, only the linear term $F^T x_0$ changes. This is the key efficiency: the QP's Hessian is fixed, so solvers can factorize $H$ once and reuse the factorization.
+$H$ 只计算一次（它不依赖 $x_0$）。每个时间步只有线性项 $F^T x_0$ 改变。这是关键效率所在：QP 的 Hessian 是固定的，求解器可以分解 $H$ 一次，然后重用分解。
 
-### 6.6 This is MPC
+### 6.6 这就是 MPC
 
-The condensed QP is the computational engine of **Model Predictive Control:**
+压缩后的 QP 是**模型预测控制（Model Predictive Control）**的计算引擎：
 
 ```
-At each time step k:
-  1. Measure (or estimate) current state x_k
-  2. Solve the condensed QP:  min ½U^T H U + (F^T x_k)^T U
-                               s.t. constraints
-  3. Apply only u*_0 (the first control in the optimal sequence)
-  4. k ← k+1, go to step 1
+每个时间步 k：
+  1. 测量（或估计）当前状态 x_k
+  2. 求解压缩 QP：  min ½U^T H U + (F^T x_k)^T U
+                      s.t. 约束
+  3. 只执行 u*_0（最优序列的第一个控制量）
+  4. k ← k+1，回到步骤 1
 ```
 
-This is **receding-horizon control.** You plan a full $N$-step trajectory, but you only execute the first step. Then you re-measure, re-optimize, and re-apply. The feedback from re-measuring provides robustness to model error. The re-optimization ensures the control policy adapts to the actual state, not the predicted one.
+这就是**滚动时域控制（receding-horizon control）。** 你规划了一条完整的 $N$ 步轨迹，但只执行第一步。然后你重新测量、重新优化、重新执行。通过重新测量引入的反馈为模型误差提供了鲁棒性。重新优化确保控制策略适应的是实际状态，而非预测状态。
 
-Without constraints, MPC exactly reproduces LQR. With constraints, MPC extends LQR into the physically realistic regime where limits exist.
+没有约束时，MPC 精确还原 LQR。有了约束，MPC 将 LQR 扩展到极限存在的物理现实中。
 
 ---
 
-## 7. QP in robot inverse kinematics
+## 7. 机器人逆运动学中的 QP
 
-### 7.1 The IK problem as optimization
+### 7.1 IK 问题作为优化
 
-A robot arm with $n$ joints has configuration $q \in \mathbb{R}^n$. The forward kinematics map joint angles to end-effector pose: $p = f(q)$ where $p \in \mathbb{R}^6$ (position + orientation).
+一条 $n$ 关节的机械臂，构型为 $q \in \mathbb{R}^n$。正运动学将关节角度映射到末端执行器位姿：$p = f(q)$，其中 $p \in \mathbb{R}^6$（位置 + 姿态）。
 
-**Inverse kinematics (IK)** asks: given a desired end-effector pose $p^*$, find joint angles $q$ such that $f(q) = p^*$.
+**逆运动学（Inverse Kinematics, IK）**的问题是：给定期望末端位姿 $p^*$，求关节角度 $q$ 使得 $f(q) = p^*$。
 
-For redundant manipulators ($n > 6$), there are infinitely many solutions. You need to pick one — and this is where QP enters.
+对冗余机械臂（$n > 6$），有无限多解。你需要从中选一个 —— 这就是 QP 的用武之地。
 
-### 7.2 Formulating IK as a QP
+### 7.2 将 IK 表述为 QP
 
-Linearize the forward kinematics around the current configuration $q_0$:
+在当前构型 $q_0$ 处线性化正运动学：
 
 $$f(q) \approx f(q_0) + J(q_0) \cdot \Delta q$$
 
-where $J = \frac{\partial f}{\partial q}$ is the $6 \times n$ Jacobian. The IK problem becomes: find $\Delta q$ such that $J \Delta q = p^* - f(q_0)$.
+其中 $J = \frac{\partial f}{\partial q}$ 是 $6 \times n$ 的 Jacobian。IK 问题变成：找 $\Delta q$ 使得 $J \Delta q = p^* - f(q_0)$。
 
-This is an underdetermined linear system (more variables than equations). The QP formulation:
+这是一个欠定线性系统（变量多于方程）。QP 表述为：
 
 $$\begin{aligned}
 \min_{\Delta q} \quad & \frac{1}{2} \Delta q^T W \Delta q \\
@@ -528,84 +548,84 @@ $$\begin{aligned}
 & q_{\min} - q_0 \leq \Delta q \leq q_{\max} - q_0
 \end{aligned}$$
 
-where $W$ is a weighting matrix (often diagonal — heavier joints move less) and the box constraints enforce joint limits. This is a **convex QP** — and it's structurally identical to the MPC problem, just with a different $H$ and constraints.
+其中 $W$ 是权重矩阵（通常为对角 —— 越重的关节越不爱动），盒约束强制了关节限位。这是一个**凸 QP** —— 在结构上与 MPC 问题完全相同，只是 $H$ 和约束编码的内容不同。
 
-### 7.3 Mink and DAQP
+### 7.3 Mink 与 DAQP
 
-[Mink](https://github.com/kevinzakka/mink) is a Python library for inverse kinematics that formulates IK as a constrained optimization problem. Its default solver is **DAQP** (Dual Active-set Quadratic Programming) — a specialized QP solver for small-to-medium problems with simple constraints.
+[Mink](https://github.com/kevinzakka/mink) 是一个 Python 逆运动学库，将 IK 表述为带约束的优化问题。它的默认求解器是 **DAQP**（Dual Active-set Quadratic Programming） —— 一个面向中小规模简单约束问题的专用 QP 求解器。
 
-DAQP is well-suited to IK because:
+DAQP 很适合 IK，因为：
 
-- **IK QPs are small.** A 7-DOF arm has 7 variables. The Jacobian is $6 \times 7$. The QP is tiny by optimization standards.
-- **Constraints are mostly bounds.** Joint limits are box constraints $q_{\min} \leq q \leq q_{\max}$. These are the simplest possible QP constraints and can be handled very efficiently by dual active-set methods.
-- **Warm-starting is critical.** At each control cycle (often 100 Hz–1 kHz), the QP is solved from the previous solution. The active set changes slowly. DAQP exploits this.
+- **IK 的 QP 很小。** 7 自由度臂只有 7 个变量。Jacobian 是 $6 \times 7$。以优化标准来看这个 QP 很小。
+- **约束大多是上下界。** 关节限位是盒约束 $q_{\min} \leq q \leq q_{\max}$。这是最简单的一类 QP 约束，对偶有效集方法处理起来效率极高。
+- **热启动至关重要。** 每个控制周期（通常 100 Hz–1 kHz），QP 都从前一个解出发求解。活动集变化缓慢。DAQP 充分利用了这一点。
 
-The connection to MPC is direct: both solve a convex QP with box constraints at each time step, both use warm-starting from the previous solution, and both need microsecond-level solve times for real-time operation.
-
----
-
-## 8. The big picture
-
-### 8.1 A unified view
-
-| Class | Objective | Constraints | Time | Solution lies at |
-|-------|-----------|-------------|------|-----------------|
-| **LP** | Linear | Linear | Static | A vertex |
-| **QP** | Quadratic + Linear | Linear | Static | Anywhere in feasible set |
-| **LQR** (infinite-horizon) | Quadratic (dynamic) | None | Dynamic (solved once) | $u = -Kx$, linear feedback |
-| **MPC** (condensed QP) | Quadratic (dynamic) | Linear (box/inequality) | Dynamic (solved each step) | Receding-horizon constrained optimum |
-
-The progression is one of increasing generality:
-
-- **LP → QP:** The objective gains curvature, allowing "small moves preferred" regularization. Solutions are no longer forced to vertices.
-- **Static QP → LQR:** The optimization spans a time horizon. The decision is no longer a single vector but a sequence linked by dynamics. Eliminating the states gives a static QP (condensing).
-- **LQR → MPC:** The optimization becomes online and constrained. At each time step, a condensed QP is solved. Constraints are handled explicitly, not patched around.
-
-### 8.2 LP and QP are the workhorses of static optimization
-
-Nearly every resource allocation, scheduling, portfolio optimization, or network flow problem is an LP or QP. LPs are solved by simplex or interior-point methods. QPs add the quadratic term that encodes cost-of-adjustment — essential whenever you want smooth, distributed solutions rather than bang-bang extremes.
-
-### 8.3 LQR and MPC are QP applied to dynamic systems
-
-The finite-horizon LQR is a QP in $N \cdot m$ variables — you just don't see it in that form because the Riccati recursion solves it more elegantly for the unconstrained case. But the Riccati approach cannot handle inequality constraints, which is why MPC solves the QP directly.
-
-**LQR is the special case of MPC when constraints are inactive.** This is easy to verify: run an unconstrained QP-MPC and compare $u_0^*$ to $-K_0 x_0$. They are identical.
-
-### 8.4 Why this matters
-
-If you understand LP and QP, you understand the computational engine of modern control. MPC is not a fundamentally new mathematical object — it's a QP, solved online, with the dynamics folded into the Hessian through condensing. The "magic" of MPC is not the optimization (which is standard) but the architecture: model, predict, optimize with constraints, recede.
-
-Similarly, if you understand QP, you understand modern robot IK. The only difference is what $H$, $F$, and the constraints encode — end-effector error vs. state regulation, joint limits vs. voltage limits. The solver doesn't care.
+与 MPC 的联系是直接的：两者都在每个时间步求解带盒约束的凸 QP，两者都使用前一个解的热启动，两者都需要微秒级的求解时间才能实现实时运行。
 
 ---
 
-## 9. References
+## 8. 全景图
 
-1. **Dantzig, G.B. (1947).** "Maximization of a linear function of variables subject to linear inequalities." Chapter XXI in *Activity Analysis of Production and Allocation* (T.C. Koopmans, ed.). — The original simplex method.
+### 8.1 统一视角
 
-2. **Karmarkar, N. (1984).** "A New Polynomial-Time Algorithm for Linear Programming." *Combinatorica.* — The paper that launched interior-point methods.
+| 类别 | 目标 | 约束 | 时间 | 解的位置 |
+|------|------|------|------|---------|
+| **LP** | 线性 | 线性 | 静态 | 顶点 |
+| **QP** | 二次 + 线性 | 线性 | 静态 | 可行集内任意位置 |
+| **LQR**（无限时域） | 二次（动态） | 无 | 动态（一次求解） | $u = -Kx$，线性反馈 |
+| **MPC**（压缩 QP） | 二次（动态） | 线性（盒/不等式） | 动态（每步求解） | 滚动时域带约束最优 |
 
-3. **Wright, S.J. (1997).** *Primal-Dual Interior-Point Methods.* SIAM. — The definitive reference on interior-point algorithms for LP and QP.
+这一递进是表达能力不断增强的过程：
 
-4. **Nocedal, J. & Wright, S.J. (2006).** *Numerical Optimization.* Springer. — Comprehensive coverage of optimization algorithms, including QP methods.
+- **LP → QP：** 目标获得了曲率，允许"偏好小步移动"的正则化。解不再被逼到顶点。
+- **静态 QP → LQR：** 优化跨过一个时域。决策不再是单个向量，而是被动力学链接的序列。消去状态得到一个静态 QP（压缩）。
+- **LQR → MPC：** 优化变成在线、带约束的。每个时间步求解一个压缩 QP。约束被显式处理，而非打补丁。
 
-5. **Boyd, S. & Vandenberghe, L. (2004).** *Convex Optimization.* Cambridge University Press. — The modern foundation for convex optimization, including LP and QP.
+### 8.2 LP 和 QP 是静态优化的两大主力
 
-6. **Maciejowski, J.M. (2002).** *Predictive Control with Constraints.* Prentice Hall. — The standard MPC textbook; covers condensing and constrained QP formulation.
+几乎每个资源分配、排程、投资组合优化或网络流问题都是 LP 或 QP。LP 用单纯形法或内点法求解。QP 加入了编码"调整代价"的二次项 —— 在你需要平滑、分散的解而不是 bang-bang 极端时必不可少。
 
-7. **Stellato, B., Banjac, G., Goulart, P., Bemporad, A., & Boyd, S. (2020).** "OSQP: An Operator Splitting Solver for Quadratic Programs." *Mathematical Programming Computation.* — The OSQP solver, widely used in embedded MPC.
+### 8.3 LQR 和 MPC 是施加到动态系统上的 QP
 
-8. **Arnström, D., Bemporad, A., & Axehill, D. (2022).** "A Dual Active-Set Solver for Embedded Quadratic Programming." *arXiv:2203.02599.* — The DAQP solver used in Mink and other embedded applications.
+有限时域 LQR 就是一个 $N \cdot m$ 变量的 QP —— 你没看出来只是因为在无约束情况下，Riccati 递推解得比它更优雅。但 Riccati 方法处理不了不等式约束，这就是为什么 MPC 直接解 QP。
 
-9. **Zakka, K. et al. (2024).** "Mink: A Python Library for Inverse Kinematics." *GitHub: kevinzakka/mink.* — IK via constrained QP; see in particular the DAQP integration.
+**LQR 是 MPC 在约束全部不活动时的特例。** 这很容易验证：跑一个无约束 QP-MPC，比较 $u_0^*$ 和 $-K_0 x_0$。它们完全相同。
 
-10. **Bertsekas, D.P. (2012).** *Dynamic Programming and Optimal Control, Vol. I.* Athena Scientific. — Connects the dots from Bellman through LQR to constrained optimal control.
+### 8.4 这为什么重要
 
-11. **Borrelli, F., Bemporad, A., & Morari, M. (2017).** *Predictive Control for Linear and Hybrid Systems.* Cambridge University Press. — Modern MPC, including explicit MPC and hybrid systems.
+如果你理解了 LP 和 QP，你就理解了现代控制的计算引擎。MPC 不是一个根本性的新数学对象 —— 它是一个 QP，在线求解，动力学通过压缩折叠进了 Hessian。MPC 的"魔法"不在于优化（那是标准操作），而在于架构：建模、预测、带约束优化、滚动。
+
+同理，如果你理解了 QP，你就理解了现代机器人 IK。唯一的区别是 $H$、$F$ 和约束编码了什么 —— 末端误差 vs. 状态调节，关节限位 vs. 电压限幅。求解器不在乎。
 
 ---
 
-*This document is part of the `Controllers-from-PID-to-QP_MPC` repository. For the LQR derivation from Bellman's principle, see `bellman_to_lqr.md`. For the interactive simulators, open `lqr_explorer.html` (unconstrained LQR) and `servo_qp_mpc.html` (constrained QP-MPC). The Python demo `servo_qp_mpc.py` shows the condensing implementation and benchmarks OSQP vs. DAQP.*
+## 9. 参考文献
+
+1. **Dantzig, G.B. (1947).** "Maximization of a linear function of variables subject to linear inequalities." Chapter XXI in *Activity Analysis of Production and Allocation* (T.C. Koopmans, ed.). —— 原始的单纯形法。
+
+2. **Karmarkar, N. (1984).** "A New Polynomial-Time Algorithm for Linear Programming." *Combinatorica.* —— 掀起内点法革命的论文。
+
+3. **Wright, S.J. (1997).** *Primal-Dual Interior-Point Methods.* SIAM. —— 关于 LP 和 QP 内点算法的权威参考。
+
+4. **Nocedal, J. & Wright, S.J. (2006).** *Numerical Optimization.* Springer. —— 优化算法的全面覆盖，含 QP 方法。
+
+5. **Boyd, S. & Vandenberghe, L. (2004).** *Convex Optimization.* Cambridge University Press. —— 凸优化的现代基石，含 LP 和 QP。
+
+6. **Maciejowski, J.M. (2002).** *Predictive Control with Constraints.* Prentice Hall. —— 标准 MPC 教材，涵盖了压缩和带约束 QP 表述。
+
+7. **Stellato, B., Banjac, G., Goulart, P., Bemporad, A., & Boyd, S. (2020).** "OSQP: An Operator Splitting Solver for Quadratic Programs." *Mathematical Programming Computation.* —— OSQP 求解器，广泛用于嵌入式 MPC。
+
+8. **Arnström, D., Bemporad, A., & Axehill, D. (2022).** "A Dual Active-Set Solver for Embedded Quadratic Programming." *arXiv:2203.02599.* —— DAQP 求解器，用于 Mink 和其他嵌入式应用。
+
+9. **Zakka, K. et al. (2024).** "Mink: A Python Library for Inverse Kinematics." *GitHub: kevinzakka/mink.* —— 通过带约束 QP 做 IK；尤其参见 DAQP 集成。
+
+10. **Bertsekas, D.P. (2012).** *Dynamic Programming and Optimal Control, Vol. I.* Athena Scientific. —— 串起从 Bellman 到 LQR 到带约束最优控制的线。
+
+11. **Borrelli, F., Bemporad, A., & Morari, M. (2017).** *Predictive Control for Linear and Hybrid Systems.* Cambridge University Press. —— 现代 MPC，含显式 MPC 和混合系统。
+
+---
+
+*本文档是 `Controllers-from-PID-to-QP_MPC` 仓库的一部分。从 Bellman 原理到 LQR 的推导，见 `bellman_to_lqr.md`。交互式仿真器：打开 `lqr_explorer.html`（无约束 LQR）和 `servo_qp_mpc.html`（带约束 QP-MPC）。Python 演示 `servo_qp_mpc.py` 展示了压缩实现及 OSQP vs. DAQP 的对比。*
 
 </script>
 
@@ -635,6 +655,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

@@ -1,320 +1,320 @@
-# Gain Scheduling: The Practical Way to Handle Nonlinearity That Actually Ships
+# 增益调度：处理实际交付的非线性的实用方法
 
-**You have a nonlinear plant. You know how to design linear controllers. The textbooks tell you this is a hard problem — Lyapunov functions, nonlinear observers, backstepping, the works. But industry has been shipping gain-scheduled controllers for decades, and the idea is disarmingly simple: design a linear controller at many operating points, then interpolate. This is gain scheduling. It has no stability guarantee in general. It can fail in ugly ways. And yet it flies aircraft, controls chemical reactors, and steers missiles — because when the scheduling variable moves slowly enough, it works beautifully. This document explains when, why, and how.**
+**您有一个非线性 被控对象。您知道如何设计线性控制器。教科书告诉你这是一个难题——Lyapunov 函数、非线性 观测器、backstepping，这些都是可行的。但业界几十年来一直在生产增益调度控制器，其想法非常简单：在多个工作点设计一个线性控制器，然后进行插值。这就是增益调度。一般来说，它没有稳定性保证。它可能会以丑陋的方式失败。但它还能驾驶飞机、控制化学反应堆、操纵导弹——因为当调度变量移动得足够慢时，它就能完美地工作。本文档解释了何时、为何以及如何。**
 
 ---
 
-## 1. The fundamental mismatch
+## 1. 根本性的不匹配
 
-You design a linear controller for the plant
+您为 被控对象 设计线性控制器
 
 $$\dot{x} = A x + B u, \qquad y = C x$$
 
-The design is rigorous. You place poles. You solve an LQR problem. You get a gain matrix $K$ such that $u = -Kx$ stabilizes the closed loop. The margins are healthy. The step response is textbook.
+设计严谨。你放置杆子。您解决了 LQR 问题。您将获得增益矩阵 $K$，使得 $u = -Kx$ 稳定闭环。利润率健康。阶跃响应是教科书式的。
 
-Then you implement it on the real plant, and at some operating condition the actuator saturates, or the response goes limp, or — worse — it oscillates. What happened?
+然后，您在真实的 被控对象 上实现它，在某些操作条件下，执行器会饱和，或者响应变得无力，或者更糟糕的是，它会振荡。发生了什么？
 
-The real plant isn't linear. It's
+The real 被控对象 isn't linear.它是
 
 $$\dot{x} = f(x, u), \qquad y = h(x)$$
 
-The matrix $A$ you used in your design is really $\partial f / \partial x$ evaluated at a single point. That $A$ changes as the operating point moves. The linear controller designed at one $A$ may not stabilize the system at a different $A$, let alone perform well.
+您在设计中使用的矩阵 $A$ 实际上是在单点评估的 $\partial f / \partial x$。 $A$ 随着工作点的移动而变化。在一个 $A$ 上设计的线性控制器可能无法在不同的 $A$ 上稳定系统，更不用说表现良好了。
 
-This is the fundamental tension of control theory: **we have a complete, beautiful theory for linear systems, and the real world is nonlinear.** Gain scheduling is the pragmatic bridge: instead of one linear controller, design many, each valid near a different operating point, and switch between them.
+这是控制理论的基本张力：**我们有一个完整、优美的线性系统理论，而现实世界是非线性的。**增益调度是实用的桥梁：设计多个线性控制器，而不是一个线性控制器，每个控制器在不同的工作点附近有效，并在它们之间切换。
 
 ---
 
-## 2. The method
+## 2、方法
 
-### 2.1 Pick a scheduling variable
+### 2.1 选择调度变量
 
-The first step is choosing a **scheduling variable** $\rho$ — a measurable quantity that parameterizes the operating point. Common choices:
+第一步是选择一个**调度变量** $\rho$ - 一个参数化操作点的可测量量。常见选择：
 
-| Domain | Scheduling variable | Why |
+|领域|调度变量|为什么|
 |--------|-------------------|-----|
-| Aircraft pitch control | Airspeed / dynamic pressure | Aerodynamic coefficients vary with $V$ |
-| Chemical reactor | Temperature or concentration | Reaction rates are Arrhenius — exponential in $T$ |
-| Robot arm | Joint angle | Inertia matrix depends on configuration |
-| Automotive engine | RPM + manifold pressure | Engine dynamics shift across the torque curve |
-| pH control | pH itself (the titration curve) | Process gain varies by orders of magnitude near neutrality |
+|飞机俯仰控制|空速/动压|空气动力系数随$V$变化|
+|化学反应釜|温度或浓度|反应率是阿伦尼乌斯 — $T$ 中的指数|
+|机械臂|关节角度|惯性矩阵取决于配置|
+|汽车发动机|转速+歧管压力|发动机动力在扭矩曲线上变化|
+|pH值控制|pH 本身（滴定曲线）|过程增益变化接近中性的数量级|
 
-The scheduling variable must be **measurable in real time**. If you can't measure it, you can't schedule on it.
+调度变量必须**可实时测量**。如果你无法衡量它，你就无法安排它。
 
-### 2.2 Design controllers at grid points
+### 2.2 网格点控制器设计
 
-Choose a grid of operating points $\rho_1, \rho_2, \ldots, \rho_N$. At each $\rho_i$, linearize the plant:
+选择操作点 $\rho_1, \rho_2, \ldots, \rho_N$ 的网格。在每个 $\rho_i$ 处，线性化 被控对象：
 
 $$A_i = \left.\frac{\partial f}{\partial x}\right|_{\rho_i}, \qquad B_i = \left.\frac{\partial f}{\partial u}\right|_{\rho_i}$$
 
-Design a linear controller $K_i$ at each point. You can use any method — LQR, pole placement, H∞, PID tuning — as long as each $K_i$ stabilizes the linearized plant at $\rho_i$ and meets specifications.
+在每个点设计一个线性控制器 $K_i$。您可以使用任何方法 — LQR、极点配置、H∞、PID 调节 — 只要每个 $K_i$ 将线性化 被控对象 稳定在 $\rho_i$ 并满足规格。
 
-If you use state feedback, $K_i$ is a gain matrix: $u = -K_i\,x$. If you use an observer-based controller, you get a dynamic controller with states $x_c$ and matrices $A_{c,i}, B_{c,i}, C_{c,i}, D_{c,i}$.
+如果使用状态反馈，则$K_i$是增益矩阵：$u = -K_i\,x$。如果您使用基于 观测器 的控制器，您将获得一个具有状态 $x_c$ 和矩阵 $A_{c,i}, B_{c,i}, C_{c,i}, D_{c,i}$ 的动态控制器。
 
-### 2.3 Interpolate
+### 2.3 插值
 
-At runtime, measure $\rho$, and obtain the controller as a function of $\rho$:
+在运行时，测量 $\rho$，并获得作为 $\rho$ 函数的控制器：
 
 $$K(\rho) = \sum_{i=1}^{N} w_i(\rho) \, K_i$$
 
-where $w_i(\rho)$ are interpolation weights — typically piecewise linear between neighboring grid points, or a smooth function like a Gaussian radial basis. The controller updates as $\rho$ changes: the gains are now functions of the operating point.
+其中 $w_i(\rho)$ 是插值权重 - 通常是相邻网格点之间的分段线性，或像高斯径向基这样的平滑函数。控制器随着 $\rho$ 的变化而更新：增益现在是工作点的函数。
 
-That's it. That's gain scheduling. Design linear controllers at points, interpolate, deploy.
+就是这样。这就是增益调度。设计点线性控制器、插值、部署。
 
-### 2.4 Engineering examples — what this looks like in real products
+### 2.4 工程示例——实际产品中的情况
 
-**ODrive tension wheel control (asymmetric load).** The ODrive motor controller uses gain scheduling for tension wheels — rollers that apply controlled tension to belts, filaments, or webs. The problem: the load torque on the motor depends on whether it's pulling *with* or *against* gravity and belt tension. In one direction, the motor works against the tension; in the other, the tension *assists* the motor. The effective plant gain — how much torque is needed to produce a given acceleration — is direction-dependent. A single set of PID gains tuned for the "pulling up" case will overshoot or oscillate when "pulling down," because the same control signal produces a larger acceleration when tension is helping.
+**ODrive 张紧轮控制（不对称负载）。** ODrive 电机控制器使用张紧轮增益调度，张紧轮是向皮带、细丝或纤网施加受控张力的辊。问题是：电机上的负载扭矩取决于它是通过重力还是皮带张力来拉动。在一个方向上，电机抵抗张力工作；在一个方向上，电机抵抗张力。另一方面，张力“辅助”电机。有效的 被控对象 增益（产生给定加速度需要多少扭矩）与方向相关。针对“上拉”情况调整的一组 PID 增益在“下拉”时会出现过冲或振荡，因为当张力起作用时，相同的控制信号会产生更大的加速度。
 
-The ODrive fix: two sets of gains, scheduled on the sign of the velocity command (or the measured load torque). When the motor reverses direction, the controller swaps gain sets. This is the simplest possible gain schedule — a binary switch with exactly two operating points. No interpolation, just a clean transition with bumpless transfer logic. The same pattern appears in any application where load is asymmetric: a hoist lifting vs. lowering, a robot joint working with gravity vs. against it, a cable-driven mechanism where tension stiffens the plant in one direction.
+ODrive 修复：两组增益，根据速度命令（或测量的负载扭矩）的符号进行安排。当电机反转方向时，控制器交换增益设置。这是最简单的增益方案——具有两个工作点的二进制开关。没有插值，只是具有无扰动传输逻辑的干净过渡。同样的模式出现在负载不对称的任何应用中：起重机提升与降低、机器人关节在重力作用与重力作用下工作、电缆驱动机构（其中张力使 被控对象 在一个方向上变硬）。
 
-**Aircraft pitch control (the classic example).** An aircraft's pitch dynamics depend on airspeed $V$ and altitude (air density $\rho_{\text{air}}$). The aerodynamic coefficients in the short-period mode vary by a factor of 3–5× across the flight envelope. At low speed and high altitude, the control surfaces have little authority; at high speed and low altitude, they bite hard. A single pitch-rate feedback gain would be either dangerously aggressive at high speed or dangerously sluggish at low speed. The standard solution — used in every fly-by-wire aircraft — is a gain schedule on dynamic pressure $\bar{q} = \frac{1}{2}\rho_{\text{air}} V^2$ and Mach number. The scheduling variable is measured directly by the pitot-static system, the grid spans the entire flight envelope, and the interpolation is piecewise-linear between Mach-altitude breakpoints. The F-16's flight control system, for example, schedules over 50 grid points.
+**飞机俯仰控制（经典示例）。** 飞机的俯仰动力学取决于空速 $V$ 和高度（空气密度 $\rho_{\text{air}}$）。短周期模式下的空气动力系数在整个飞行包线内变化 3-5 倍。低速、高空时，操纵面权限较小；在高速和低空时，它们咬得很厉害。单个俯仰率反馈增益要么在高速时变得危险地激进，要么在低速时危险地缓慢。每架电传飞行器都使用的标准解决方案是动态压力 $\bar{q} = \frac{1}{2}\rho_{\text{air}} V^2$ 和马赫数的增益表。调度变量由皮托静压系统直接测量，网格跨越整个飞行包线，马赫高度断点之间的插值是分段线性的。例如，F-16 的飞行控制系统安排了 50 多个网格点。
 
-**Robot arm across joint angles.** A robot arm's effective inertia at each joint depends on the configuration of all the *other* joints. When the arm is stretched out, the elbow motor sees a large reflected inertia; when tucked in, the same motor sees a small inertia. A PID loop tuned at the stretched configuration will oscillate when the arm tucks in (the plant gain effectively increases — less inertia for the same torque). Gain scheduling on joint angles solves this: at each configuration, the inertia matrix is computed (or measured during calibration), and the controller gains are functions of the joint-angle vector. For a 6-axis arm, this means a 6-dimensional scheduling variable — impractical to grid fully. In practice, only 1–2 dominant joint angles are scheduled.
+**机器人手臂跨关节角度。** 机器人手臂每个关节的有效惯性取决于所有*其他*关节的配置。当手臂伸出时，肘部电机会出现较大的反射惯性；当塞入时，同一电机的惯性很小。当手臂收拢时，在拉伸配置下调整的 PID 环路将发生振荡（被控对象 增益有效增加 - 相同扭矩的惯性较小）。关节角度的增益调度解决了这个问题：在每种配置下，都会计算（或在校准期间测量）惯性矩阵，并且控制器增益是关节角度矢量的函数。对于 6 轴手臂，这意味着 6 维调度变量——完全网格化是不切实际的。实际上，仅安排 1-2 个主要关节角度。
 
-**pH neutralisation (extreme gain variation).** The pH of a solution as a function of added reagent follows a titration curve that is nearly flat far from neutrality and nearly vertical near pH 7. The *process gain* — the change in pH per unit of reagent added — can vary by a factor of 100–1000× across a small pH range. A PID controller tuned at pH 6 will be 100× too aggressive at pH 7 (massive overshoot) and 100× too sluggish at pH 5 (will never reach the setpoint). Gain scheduling on the measured pH itself (or on the slope of the titration curve, estimated online) is the only way to get acceptable control across the full range. This is the extreme case: the scheduling variable is the controlled variable itself, gain variation is orders of magnitude, and the wrong gains produce either wild oscillation or complete inaction.
+**pH 中和（极端增益变化）。** 溶液的 pH 值作为添加试剂的函数，遵循一条滴定曲线，远离中性时几乎平坦，而在 pH 7 附近几乎垂直。*过程增益*（添加每单位试剂的 pH 值变化）可以在较小的 pH 范围内变化 100-1000 倍。在 pH 6 处调节的 PID 控制器在 pH 7 处将过于激进 100 倍（大量超调），而在 pH 5 处将过于迟缓 100 倍（永远不会达到设定点）。根据测量的 pH 值本身（或滴定曲线的斜率，在线估计）进行增益调度是在整个范围内获得可接受的控制的唯一方法。这是极端情况：调度变量是受控变量本身，增益变化是数量级的，错误的增益要么产生剧烈振荡，要么完全不动作。
 
-**Automotive engine management.** An internal combustion engine's air-fuel ratio dynamics depend strongly on RPM and manifold pressure. The engine control unit (ECU) contains a 2D gain schedule — a table of PID gains indexed by (RPM, manifold pressure) — with 16×16 or 32×32 grid points. This table is populated during calibration on a dynamometer: an engineer sweeps RPM and load, tunes a PI(D) controller at each operating point, and writes the gains into the ECU's memory. No interpolation formula, no gain-scheduling theory — just a lookup table built by a calibration engineer with a laptop. It's the crudest form of gain scheduling, and it's in every car on the road.
+**汽车发动机管理。** 内燃机的空燃比动态很大程度上取决于转速和歧管压力。发动机控制单元 (ECU) 包含一个 2D 增益表 - 一个按（RPM、歧管压力）索引的 PID 增益表 - 具有 16×16 或 32×32 网格点。该表是在测功机校准期间填充的：工程师扫描 RPM 和负载，在每个工作点调整 PI(D) 控制器，并将增益写入 ECU 的内存。没有插值公式，没有增益调度理论——只是校准工程师用笔记本电脑构建的查找表。这是增益调度的最原始形式，并且存在于道路上的每辆车中。
 
-| Application | Scheduling variable | Grid | Gain variation | How it fails if you don't schedule |
+|应用|调度变量|网格|增益变化|如果你不安排时间，它会如何失败|
 |------------|-------------------|------|---------------|-------------------------------------|
-| ODrive tension wheel | Velocity sign (2 states) | 2 points | ~2–5× | Oscillation in one direction, sluggish in the other |
-| Aircraft pitch | Dynamic pressure + Mach | ~50 points | ~3–5× | Aggressive at high speed, unresponsive at low speed |
-| Robot arm | Joint angles (1–2 dominant) | ~5–10 points | ~3–10× | Oscillation when tucked, slow when stretched |
-| pH control | Measured pH | ~10–20 points | **100–1000×** | Either wild oscillation or no response at all |
-| Engine ECU | RPM + manifold pressure | 16×16 grid | ~2–5× | Poor idle, hesitation, emissions compliance failure |
+|ODrive张紧轮|速度标志（2 种状态）|2分| ~2–5× |一个方向振荡，另一个方向迟缓|
+|飞机俯仰角|动压+马赫数|〜50分| ~3–5× |高速时有攻击性，低速时反应迟钝|
+|机械臂|关节角度（1-2 主导）|~5–10 分| ~3–10× |收起时振动，拉伸时缓慢|
+|pH值控制|测量的 pH 值|~10–20 分| **100–1000×** |要么剧烈振荡，要么根本没有响应|
+|发动机ECU|转速+歧管压力|16×16格| ~2–5× |怠速不良、犹豫不决、排放达标失败|
 
 ---
 
-## 3. When it works
+## 3.何时发挥作用
 
-Gain scheduling works when a specific condition holds: **the scheduling variable varies slowly relative to the closed-loop bandwidth.**
+当满足特定条件时，增益调度起作用：**调度变量相对于 闭环 带宽变化缓慢。**
 
-Why? Because the "linear time-invariant" assumption is the foundation of every linear design method. When $\rho$ changes slowly, the plant parameters drift slowly, and at each instant the controller designed for the current $\rho$ sees a plant that looks approximately LTI. The frozen-parameter analysis — treat $\rho$ as constant, design, then let it vary — is valid.
+为什么？因为“线性时不变”假设是每种线性设计方法的基础。当 $\rho$ 缓慢变化时，被控对象 参数缓慢漂移，并且在每个瞬间，为当前 $\rho$ 设计的控制器都会看到看起来近似于 LTI 的 被控对象。冻结参数分析——将 $\rho$ 视为常数，进行设计，然后让它变化——是有效的。
 
-This "slow variation" condition is formalized as the **time-scale separation principle**:
+这种“缓慢变化”条件被形式化为**时间尺度分离原理**：
 
 $$\dot{\rho} \ll \omega_c \, \Delta\rho$$
 
-where $\omega_c$ is the closed-loop bandwidth and $\Delta\rho$ is the range over which the plant dynamics change appreciably. In words: the scheduling variable should change little over the time scale of the closed-loop dynamics.
+其中 $\omega_c$ 是 闭环 带宽，$\Delta\rho$ 是 被控对象 动态发生明显变化的范围。换句话说：调度变量在 闭环 动态的时间尺度上变化应该很小。
 
-In practice, this means:
+在实践中，这意味着：
 
-- **Aircraft flight control**: altitude changes over tens of seconds; the pitch loop bandwidth is ~5 rad/s. Works.
-- **Chemical reactor temperature control**: thermal dynamics are slow (minutes); scheduling on slowly-varying concentration. Works.
-- **Missile pitch-axis control during a rapid dive**: dynamic pressure can change 4× in two seconds. The frozen-parameter assumption breaks. You need something stronger.
+- **飞机飞行控制**：数十秒的高度变化；俯仰环带宽约为 5 rad/s。作品。
+- **化学反应器温度控制**：热动力学缓慢（分钟）；缓慢变化的浓度安排。作品。
+- **快速俯冲期间的导弹俯仰轴控制**：动压可在两秒内改变 4 倍。冻结参数假设不成立。你需要更强大的东西。
 
-### The heuristic checklist
+### 启发式清单
 
-Before deploying gain scheduling, ask:
+在部署增益调度之前，询问：
 
-1. Can I measure the scheduling variable accurately and without delay?
-2. Does the scheduling variable capture the main source of nonlinearity?
-3. Does it vary slowly compared to my closed-loop dynamics?
-4. Have I designed controllers at enough grid points to cover the operating envelope?
+1. 我可以准确无延迟地测量调度变量吗？
+2. 调度变量是否捕获了非线性的主要来源？
+3. 与我的 闭环 动态相比，它的变化是否缓慢？
+4. 我是否在足够的网格点上设计了控制器来覆盖操作范围？
 
-If the answer to all four is yes, gain scheduling will probably work.
+如果这四个问题的答案都是肯定的，那么增益调度可能会起作用。
 
 ---
 
-## 4. When it fails
+## 4.失败时
 
-Gain scheduling has two well-understood failure modes, and knowing them is the difference between a system that ships and one that never leaves the lab.
+增益调度有两种众所周知的故障模式，了解它们是交付的系统和从未离开实验室的系统之间的区别。
 
-### 4.1 Fast variation: the frozen-parameter assumption breaks
+### 4.1 快速变化：冻结参数假设失效
 
-When $\rho$ changes quickly, the plant at time $t$ is not well-approximated by the linearization at $\rho(t)$. The closed-loop eigenvalues migrate in real time, and stability of each frozen design point says nothing about stability of the time-varying system.
+当 $\rho$ 快速变化时，$t$ 时刻的 被控对象 不能很好地通过 $\rho(t)$ 处的线性化来近似。 闭环 特征值实时迁移，每个冻结设计点的稳定性与时变系统的稳定性无关。
 
-The classic counterexample: take two stable linear systems $A_1$ and $A_2$. Switch between them fast enough, and the switched system can be unstable. This is the **switched systems** problem, and it's why gain scheduling is not stability-guaranteed.
+经典反例：取两个稳定线性系统$A_1$和$A_2$。它们之间的切换速度足够快，并且切换后的系统可能不稳定。这是**切换系统**问题，也是增益调度无法保证稳定性的原因。
 
-**Example**: A robot arm swinging a heavy payload. As the payload rotates, the effective inertia at each joint changes. If the arm moves slowly, gain scheduling on joint angles works. If the arm moves at high speed, the inertia change during one control cycle is significant, and the controller designed for the "old" inertia is applying wrong gains to the "new" plant. The result: tracking error spikes, overshoot, potential instability.
+**示例**：摆动重物的机器人手臂。当有效负载旋转时，每个关节的有效惯性会发生变化。如果手臂移动缓慢，则关节角度的增益调度起作用。如果手臂高速移动，则一个控制周期内的惯性变化很大，并且为“旧”惯性设计的控制器正在将错误的增益应用于“新”被控对象。结果：跟踪误差尖峰、超调、潜在的不稳定。
 
-### 4.2 Hidden coupling terms: the "linearization is not the system" problem
+### 4.2 隐藏耦合项：“线性化不是系统”问题
 
-When you linearize $\dot{x} = f(x, u)$, you get $\dot{x} = A x + B u$. But the real system also contains terms that are **linear in the scheduling variable variation** — terms that coupling introduces between the scheduling dynamics and the plant dynamics.
+当您线性化 $\dot{x} = f(x, u)$ 时，您会得到 $\dot{x} = A x + B u$。但实际系统还包含**调度变量变化**的项——调度动态和 被控对象 动态之间耦合引入的项。
 
-Concretely: suppose the plant depends on $\rho$, and $\rho$ itself has dynamics $\dot{\rho} = g(x, \rho)$. Linearizing around an operating point gives:
+具体来说：假设被控对象依赖于$\rho$，并且$\rho$本身具有动态$\dot{\rho} = g(x, \rho)$。围绕工作点进行线性化可得出：
 
 $$\begin{bmatrix} \dot{\tilde{x}} \\ \dot{\tilde{\rho}} \end{bmatrix} = \begin{bmatrix} A & A_{x\rho} \\ A_{\rho x} & A_{\rho} \end{bmatrix} \begin{bmatrix} \tilde{x} \\ \tilde{\rho} \end{bmatrix} + \begin{bmatrix} B \\ 0 \end{bmatrix} \tilde{u}$$
 
-The standard gain-scheduling design ignores the off-diagonal blocks $A_{x\rho}$ and $A_{\rho x}$. It designs controllers for the frozen $\rho$ values as if $A$ is the whole story. Those off-diagonal terms represent **hidden coupling** — feedback paths that exist in the true nonlinear system but are invisible to the frozen-parameter design.
+标准增益调度设计忽略非对角块 $A_{x\rho}$ 和 $A_{\rho x}$。它为冻结的 $\rho$ 值设计控制器，就好像 $A$ 就是整个故事一样。这些非对角项代表**隐藏耦合**——存在于真实非线性系统中但对于冻结参数设计不可见的反馈路径。
 
-When these couplings are significant, the closed loop can oscillate or go unstable even when $\rho$ varies slowly. The frozen-parameter design sees a stable system; the real coupled system sees a different eigenvalue structure entirely.
+当这些耦合很显着时，即使 $\rho$ 变化缓慢，闭环也会振荡或变得不稳定。冻结参数设计使系统稳定；真实的耦合系统会看到完全不同的特征值结构。
 
 ---
 
-## 5. Hidden coupling: why you can't just interpolate the gains
+## 5. 隐藏耦合：为什么不能直接插值增益
 
-Here is the most common mistake in gain scheduling, and it's subtle enough that papers are still written about it.
+这是增益调度中最常见的错误，而且它非常微妙，以至于至今仍有论文讨论它。
 
-Suppose you design a dynamic output-feedback controller at each grid point:
+假设您在每个网格点设计一个动态输出反馈控制器：
 
 $$\dot{x}_c = A_{c,i}\, x_c + B_{c,i}\, y, \qquad u = C_{c,i}\, x_c + D_{c,i}\, y$$
 
-At runtime, you measure $\rho$, and you need the "controller at $\rho$." The natural (and wrong) thing to do is:
+在运行时，您测量 $\rho$，并且需要“$\rho$ 处的控制器”。自然（也是错误）的做法是：
 
 $$u = C_c(\rho)\, x_c + D_c(\rho)\, y$$
 
-where $C_c(\rho)$ and $D_c(\rho)$ are interpolated from the grid. This is wrong because **the controller state $x_c$ was produced by the old $\rho$'s dynamics.** The state $x_c$ has meaning only within the controller that produced it. When you change $\dot{x}_c = A_{c}(\rho)\,x_c + B_c(\rho)\,y$, the old $x_c$ is now feeding into a different dynamical system.
+其中 $C_c(\rho)$ 和 $D_c(\rho)$ 是从网格插值的。这是错误的，因为**控制器状态 $x_c$ 是由旧 $\rho$ 的动力学产生的。**状态 $x_c$ 仅在产生它的控制器内才有意义。当您更改 $\dot{x}_c = A_{c}(\rho)\,x_c + B_c(\rho)\,y$ 时，旧的 $x_c$ 现在正在输入不同的动力系统。
 
-The mathematically correct approach: a gain-scheduled controller is a **parameter-varying dynamical system**, and you interpolate all four matrices:
+数学上正确的方法：增益调度控制器是一个**参数变化的动态系统**，并且您对所有四个矩阵进行插值：
 
 $$\dot{x}_c = A_c(\rho)\, x_c + B_c(\rho)\, y$$
 $$u = C_c(\rho)\, x_c + D_c(\rho)\, y$$
 
-But even this has a problem: when $\rho$ changes discontinuously (or rapidly), $x_c$ was evolved under the *old* $A_c$, and now it's being driven by the *new* $A_c$. The controller state is inconsistent. This is the **controller state mismatch** problem.
+但即使这样也有一个问题：当 $\rho$ 不连续（或快速）变化时，$x_c$ 是在“旧”$A_c$ 下演化的，现在它是由“新”$A_c$ 驱动的。控制器状态不一致。这是**控制器状态不匹配**问题。
 
-### The right fix: interpolate the controller, not just the gains
+### 正确的解决方法：对控制器进行插值，而不仅仅是增益
 
-Modern practice (Apkarian & Gahinet, 1995) formulates the controller directly as an LPV system: design $A_c(\rho), B_c(\rho), C_c(\rho), D_c(\rho)$ as smooth functions of $\rho$ from the start. The controller is not "design at points, then interpolate" — it is "design the functions directly." This brings us to LPV control, which we'll discuss shortly.
+现代实践（Apkarian & Gahinet，1995）将控制器直接制定为 LPV 系统：从一开始就将 $A_c(\rho), B_c(\rho), C_c(\rho), D_c(\rho)$ 设计为 $\rho$ 的平滑函数。控制器不是“先设计点，然后插值”——而是“直接设计功能”。这就引出了 LPV 控制，我们很快就会讨论这一点。
 
-For static state feedback ($u = -K(\rho)\,x$), the problem doesn't arise because there is no controller state to mismatch. This is one reason state feedback is the most common form of gain scheduling — it sidesteps the entire controller-state interpolation headache.
+对于静态 状态反馈 ($u = -K(\rho)\,x$)，不会出现问题，因为不存在不匹配的控制器状态。这就是 状态反馈 成为最常见的增益调度形式的原因之一——它回避了整个控制器状态插值问题。
 
 ---
 
-## 6. LPV control: the theoretical upgrade
+## 6.LPV控制：理论升级
 
-Linear Parameter-Varying (LPV) control is what gain scheduling wants to be when it grows up. The idea, formulated in the 1990s by Apkarian, Gahinet, Becker, and Packard, is to treat the scheduling variable $\rho$ as a **measured parameter** that enters the plant description linearly:
+线性参数变化（LPV）控制是增益调度在成长过程中所希望的。 Apkarian、Gahinet、Becker 和 Packard 在 20 世纪 90 年代提出的想法是将调度变量 $\rho$ 视为线性进入 被控对象 描述的 **测量参数**：
 
 $$\dot{x} = A(\rho)\,x + B(\rho)\,u, \qquad y = C(\rho)\,x + D(\rho)\,u$$
 
-where $A(\rho), B(\rho), C(\rho), D(\rho)$ are **affine** (or rational) functions of $\rho$, and $\rho(t)$ is measured in real time but its future trajectory is unknown. The controller sought is also parameter-dependent:
+其中$A(\rho), B(\rho), C(\rho), D(\rho)$是$\rho$的**仿射**（或有理）函数，而$\rho(t)$是实时测量的，但其未来轨迹未知。寻求的控制器也依赖于参数：
 
 $$\dot{x}_c = A_c(\rho)\,x_c + B_c(\rho)\,y, \qquad u = C_c(\rho)\,x_c + D_c(\rho)\,y$$
 
-The synthesis problem: find $A_c(\rho), B_c(\rho), C_c(\rho), D_c(\rho)$ such that the closed loop is quadratically stable and meets an $H_\infty$ performance bound for all admissible trajectories of $\rho(t)$.
+综合问题：找到 $A_c(\rho), B_c(\rho), C_c(\rho), D_c(\rho)$，使得闭环二次稳定并且满足 $\rho(t)$ 所有允许轨迹的 $H_\infty$ 性能界限。
 
-The key result: under mild conditions (affine dependence, bounded $\dot{\rho}$), this problem reduces to solving a finite set of **Linear Matrix Inequalities (LMIs)** — convex optimization problems that can be solved efficiently. The solution is a *guaranteed stable, guaranteed performance* gain-scheduled controller.
+关键结果：在温和的条件下（仿射依赖，有界 $\dot{\rho}$），这个问题简化为求解一组有限的 **线性矩阵不等式 (LMI)** — 可以有效解决的凸优化问题。该解决方案是一个*稳定、有保证的性能*增益调度控制器。
 
-### LPV vs. classical gain scheduling
+### LPV 与经典增益调度
 
-| Classical gain scheduling | LPV control |
+|经典增益调度|LPV控制|
 |--------------------------|-------------|
-| Design at discrete points | Design the whole parameter-dependent controller at once |
-| Interpolate after design | Controller is smooth in $\rho$ from the start |
-| No stability guarantee between points | Quadratic stability guaranteed over the entire parameter range |
-| No guarantee on $\dot{\rho}$ | Rate bounds on $\dot{\rho}$ can be incorporated |
-| Easy to implement, easy to explain | Requires LMI solvers and convex optimization expertise |
-| Ships in most industrial applications | Increasingly used in aerospace (e.g., F-16, missile autopilots) |
+|离散点设计|立即设计整个参数相关控制器|
+|设计后插值|$\rho$ 中的控制器从一开始就很流畅|
+|点间无稳定性保证|在整个参数范围内保证二次稳定性|
+|$\dot{\rho}$ 不提供任何保证|可以纳入 $\dot{\rho}$ 的利率限制|
+|易于实施，易于解释|需要 LMI 求解器和凸优化专业知识|
+|适用于大多数工业应用|越来越多地用于航空航天（例如 F-16、导弹自动驾驶仪）|
 
-The LPV formulation also addresses the hidden coupling problem directly: the synthesis accounts for the full parameter-dependent closed-loop dynamics, off-diagonal blocks and all. The rate-bound parameter $\nu$ constraining $|\dot{\rho}| \leq \nu$ makes the time-scale separation condition quantitative rather than hand-wavy.
+LPV 公式还直接解决了隐藏的耦合问题：综合考虑了完全依赖于参数的 闭环 动力学、非对角线块等。速率绑定参数 $\nu$ 约束 $|\点{\rho}|\leq \nu$ 使时间尺度分离条件定量而不是手摇。
 
 ---
 
-## 7. Bumpless transfer: switching without transients
+## 7. 无扰动转换：无瞬态切换
 
-Even when gain scheduling works in steady state, **the moment of switching** between controllers can inject transients. If the new controller's output differs significantly from the old controller's output at the instant of switchover, the plant sees a step — and steps excite dynamics.
+即使增益调度在稳定状态下工作，控制器之间的**切换时刻也可能会注入瞬变。如果新控制器的输出在切换时与旧控制器的输出显着不同，则 被控对象 会看到一个阶跃，并且阶跃会激发动态。
 
-### 7.1 The problem
+### 7.1 问题
 
-Consider two controllers, $K_1$ and $K_2$, both in feedback:
+考虑两个控制器，$K_1$ 和 $K_2$，两者都在反馈中：
 
 $$u_1 = K_1(s) \cdot e, \qquad u_2 = K_2(s) \cdot e$$
 
-At the switching instant $t_s$, the control signal jumps from $u_1(t_s)$ to $u_2(t_s)$. If $K_1$ and $K_2$ produce different outputs for the same error, the plant sees a discontinuity. For a system with lightly-damped modes, this can trigger oscillations that take seconds to settle.
+在开关瞬间$t_s$，控制信号从$u_1(t_s)$跳到$u_2(t_s)$。如果 $K_1$ 和 $K_2$ 对于同一错误产生不同的输出，则 被控对象 会出现不连续性。对于具有轻阻尼模式的系统，这可能会触发需要几秒钟才能稳定的振荡。
 
-This is the **bumpless transfer** problem, and it's not unique to gain scheduling — it affects any controller-switching scheme (manual↔auto transitions, redundant controller failover, etc.).
+这是**无扰传输**问题，并且它并不是增益调度所独有的 - 它会影响任何控制器切换方案（手动↔自动转换、冗余控制器故障转移等）。
 
-### 7.2 The solution: track the inactive controller
+### 7.2 解决方案：跟踪非活动控制器
 
-The standard solution is to keep all controllers running, but only one's output is routed to the plant. Each inactive controller receives the same error signal as the active one. Rather than letting the inactive controller's state drift, you **force its output to track the active controller's output**:
+标准解决方案是保持所有控制器运行，但只有一个控制器的输出路由到 被控对象。每个非活动控制器接收与活动控制器相同的错误信号。您不要让非活动控制器的状态漂移，而是**强制其输出跟踪活动控制器的输出**：
 
-For a controller with integral action, the simplest approach:
+对于具有 积分作用 的控制器，最简单的方法：
 
-- The active controller $K_i$ drives the plant: $u = u_i$
-- The inactive controller $K_j$ runs its dynamics normally, but its integrator state is **reset or adjusted** so that its output $u_j$ equals $u_i$
-- When switching to $K_j$, there is no jump: $u_j$ already equals the current $u$
+- 主动控制器 $K_i$ 驱动 被控对象：$u = u_i$
+- 非活动控制器 $K_j$ 正常运行其动态，但其 积分器 状态被**重置或调整**，以便其输出 $u_j$ 等于 $u_i$
+- 切换到$K_j$时，没有跳转：$u_j$已经等于当前的$u$
 
-Implementation for a state-space controller with integrator:
+使用 积分器 实现状态空间控制器：
 
 $$\dot{x}_c = A_c x_c + B_c y, \qquad u = C_c x_c + D_c y$$
 
-The tracking mode for an inactive controller replaces the integrator update:
+非活动控制器的跟踪模式取代了 积分器 更新：
 
 $$\dot{x}_{c,\text{int}} = K_{\text{track}} \, (u_{\text{active}} - u_{\text{inactive}})$$
 
-where $K_{\text{track}}$ is a tracking gain (typically 5–10× the dominant closed-loop pole). This drives the inactive controller's output toward the active one without manual state reset.
+其中 $K_{\text{track}}$ 是跟踪增益（通常是 闭环 主导极点的 5-10 倍）。这会将非活动控制器的输出驱动至活动控制器，而无需手动状态重置。
 
-### 7.3 Conditioning the reference
+### 7.3 调节参考值
 
-An alternative (and more elegant) approach: **condition the reference signal** rather than the controller state. Feed the active controller's output back as a pseudo-reference to the inactive controller:
+另一种（更优雅的）方法：**调节参考信号**而不是控制器状态。将活动控制器的输出作为伪参考反馈回非活动控制器：
 
 $$r_{\text{inactive}} = y + \frac{u_{\text{active}}}{K_{\text{DC}}}$$
 
-where $K_{\text{DC}}$ is the DC gain from error to control. The inactive controller "sees" a reference that explains the current control signal, so its output naturally matches. This is the approach used in many commercial PID blocks (the "tracking mode" or "PV tracking" feature).
+其中 $K_{\text{DC}}$ 是从误差到控制的直流增益。不活动的控制器“看到”解释当前控制信号的参考，因此其输出自然匹配。这是许多商业 PID 块中使用的方法（“跟踪模式”或“PV 跟踪”功能）。
 
 ---
 
-## 8. Gain scheduling vs. MPC vs. Nonlinear MPC
+## 8. 增益调度 vs. MPC vs. 非线性 MPC
 
-Gain scheduling, linear MPC, and nonlinear MPC form a hierarchy of sophistication — and implementation cost:
+增益调度、线性 MPC 和非线性 MPC 形成了复杂程度和实施成本的层次结构：
 
-| Feature | Gain scheduling | Linear MPC | Nonlinear MPC |
+|特征|增益调度|线性MPC|非线性MPC|
 |---------|----------------|------------|---------------|
-| Plant model | Linearizations at points | Single linear model | Full nonlinear $f(x,u)$ |
-| Controller | Interpolated linear gains | Online QP solve | Online nonlinear optimization |
-| Stability guarantee | None (heuristic) | Yes (terminal cost + constraints) | Yes (same structure, harder to verify) |
-| Handles constraints | No | Yes (input + state bounds) | Yes (nonlinear constraints) |
-| Computational cost | Table lookup + multiply | QP (~ms) | NLP (~10–100 ms) |
-| Handles fast dynamics | Yes (no online solve) | Depends on QP speed | Usually too slow |
-| Handles preview (future reference) | No | Yes | Yes |
+|被控对象模型|点处的线性化|单线性模型|全非线性 $f(x,u)$|
+|控制器|插值线性增益|在线QP解决|在线非线性优化|
+|稳定保障|无（启发式）|是（终端成本+限制）|是（结构相同，难以验证）|
+|处理约束|不|是（输入+状态边界）|是（非线性约束）|
+|计算成本|查表+乘法|QP (~毫秒)|NLP（~10–100 毫秒）|
+|处理快速动态|是的（没有在线解决）|取决于 QP 速度|通常太慢|
+|手柄预览（将来参考）|不|是的|是的|
 
-### The core distinction
+### 核心区别
 
-**Gain scheduling is memoryless across time.** At each instant, it asks "what is $\rho$?" and looks up the gains. It does not look ahead. It does not plan.
+**增益调度在时间上是无记忆的。**在每个瞬间，它都会询问“$\rho$ 是什么？”并查找收益。它不向前看。它没有计划。
 
-**MPC is predictive.** At each instant, it solves a finite-horizon optimization using a model. It plans a trajectory of future controls, implements the first one, and repeats.
+**MPC 具有预测性。** 在每个时刻，它都会使用模型解决有限范围优化问题。它规划未来控制的轨迹，实施第一个控制，然后重复。
 
-**Gain scheduling and linear MPC can be combined:** use gain scheduling to handle plant nonlinearity, and MPC to handle constraints and preview. The scheduled model $A(\rho), B(\rho)$ is used inside the MPC prediction — this is called **LPV-MPC** or **scheduled MPC**.
+**增益调度和线性MPC可以组合：**使用增益调度来处理被控对象非线性，并使用MPC来处理约束和预览。预定模型 $A(\rho), B(\rho)$ 用于 MPC 预测 - 这称为 **LPV-MPC** 或 **预定 MPC**。
 
-**Nonlinear MPC** uses the full nonlinear model $f(x,u)$ directly, solving a non-convex optimization at each step. It replaces gain scheduling entirely — the nonlinearity is handled by the model, not by interpolation. The price: computational cost, and the non-convex optimization can converge to local minima.
+**非线性 MPC** 直接使用完全非线性模型 $f(x,u)$，在每一步求解非凸优化。它完全取代了增益调度——非线性由模型处理，而不是插值。代价：计算成本，并且非凸优化可以收敛到局部极小值。
 
-When should you use gain scheduling vs. NMPC?
+何时应使用增益调度与 NMPC？
 
-| Situation | Recommendation |
+|情况|推荐|
 |-----------|---------------|
-| Plant nonlinearity is mild, predictable from measured $\rho$ | Gain scheduling |
-| Nonlinearity is strong but the scheduling variable varies slowly | Gain scheduling (+ bumpless transfer) |
-| Fast dynamics + constraints on inputs/states | Linear MPC with gain-scheduled model |
-| True nonlinear behavior that can't be captured by interpolation | NMPC (if you have the compute budget) |
-| Safety-critical, must prove stability | LPV control (LMIs) or NMPC with rigorous stability analysis |
+|被控对象 非线性程度较低，可根据测量的 $\rho$ 进行预测|增益调度|
+|非线性较强但调度变量变化缓慢|增益调度（+无扰动传输）|
+|快速动态+输入/状态约束|具有增益调度模型的线性 MPC|
+|无法通过插值捕获的真实非线性行为|NMPC（如果您有计算预算）|
+|安全至关重要，必须证明稳定性|LPV 控制 (LMI) 或 NMPC 具有严格的稳定性分析|
 
-The practical reality: **gain scheduling ships in far more products than NMPC ever will.** It's simple, predictable, and doesn't require an online optimizer. For 90% of nonlinear control problems in industry, gain scheduling is the right answer — not because it's theoretically superior, but because it works and it ships.
+实际情况：**增益调度所提供的产品远多于 NMPC。**它简单、可预测，并且不需要在线优化器。对于工业中 90% 的非线性控制问题，增益调度是正确的答案 - 不是因为它在理论上优越，而是因为它有效并且可以交付。
 
 ---
 
-## 9. Connection to this project
+## 9. 与本项目的连接
 
-| Doc | The gain scheduling connection |
+|医生|增益调度连接|
 |-----|------------------------------|
-| `nonlinear_mpc.md` | NMPC handles nonlinearity through the model directly. Gain scheduling handles it by interpolation. The trade-off: NMPC requires online nonlinear optimization; gain scheduling requires only table lookup. NMPC replaces the scheduling entirely — if you can afford the compute. |
-| `core_problems_controller_design.md` | Problem #5 (nonlinearity) is what gain scheduling addresses. Problems #1 (pure delay), #3 (saturation), and #4 (uncertainty) interact with gain scheduling — dealing with them simultaneously is where LPV-MPC lives. |
-| `servo_motor_pid.html` | A servo motor's torque constant and friction vary with temperature and speed. Gain scheduling on temperature or velocity can keep PID performance flat across the operating range. This is the simplest form: a PID gain table indexed by the scheduling variable. |
-| `lqr_explorer.html` | Each design point in a gain-scheduled LQR uses exactly the LQR machinery: solve the Riccati equation at each $\rho_i$, get $K_i$, interpolate. The LQR explorer shows what happens at one operating point; gain scheduling strings many points together. |
-| `lead_lag_compensator_design.md` | Lead-lag compensators can be gain-scheduled too — the lead center frequency $\omega_{\max}$ and lag zero/pole ratio can be functions of the scheduling variable. This is especially common in power electronics where the converter's crossover frequency depends on line and load. |
-| `from_lp_to_qp_to_lqr.md` | The QP inside MPC can use a scheduled prediction model $A(\rho), B(\rho)$, resulting in scheduled MPC. The LP → QP → LQR progression is about constraint handling at one operating point; gain scheduling extends this across the operating envelope. |
+|ZZToken0ZZ|NMPC 直接通过模型处理非线性。增益调度通过插值来处理它。权衡：NMPC 需要在线非线性优化；增益调度仅需要查表。 NMPC 完全取代了调度——如果你能负担得起计算费用的话。|
+|ZZToken0ZZ|问题#5（非线性）是增益调度要解决的问题。问题#1（纯延迟）、#3（饱和）和#4（不确定性）与增益调度相互作用——同时处理它们是 LPV-MPC 的所在。|
+|ZZToken0ZZ|伺服电机的扭矩常数和摩擦力随温度和速度而变化。根据温度或速度进行增益调度可以使 PID 性能在整个工作范围内保持平稳。这是最简单的形式：由调度变量索引的 PID 增益表。|
+|ZZToken0ZZ|增益调度 LQR 中的每个设计点都完全使用 LQR 机制：在每个 $\rho_i$ 处求解 Riccati 方程，得到 $K_i$，然后进行插值。 LQR 浏览器显示在一个操作点发生的情况；增益调度将许多点串在一起。|
+|ZZToken0ZZ|超前-滞后补偿器也可以进行增益调度——超前中心频率 $\omega_{\max}$ 和滞后零/极点比可以是调度变量的函数。这在电力电子设备中尤其常见，其中转换器的交叉频率取决于线路和负载。|
+|ZZToken0ZZ|MPC内部的QP可以使用预定的预测模型$A(\rho), B(\rho)$，从而产生预定的MPC。 LP → QP → LQR 级数是关于一个操作点的约束处理；增益调度将其扩展到整个操作范围。|
 
 ---
 
-## 10. Further reading
+## 10. 进一步阅读
 
-**Start here — the definitive survey:**
-- Rugh, W.J. & Shamma, J.S. (2000). "Research on gain scheduling." *Automatica*, 36(10), 1401–1425. — The canonical survey. Covers the history, the hidden coupling problem, the frozen-parameter analysis, and the LPV connection. If you read one paper on gain scheduling, read this one.
+**从这里开始——权威调查：**
+- 鲁夫，W.J. 和沙玛，J.S. （2000）。 “增益调度研究”。 *自动机*，36(10)，1401–1425。 ——规范调查。涵盖历史、隐藏的耦合问题、冻结参数分析和 LPV 连接。如果您阅读了一篇有关增益调度的论文，请阅读这篇文章。
 
-**The LPV synthesis reference:**
-- Apkarian, P. & Gahinet, P. (1995). "A convex characterization of gain-scheduled H∞ controllers." *IEEE Trans. Automatic Control*, 40(5), 853–864. — The paper that made LPV synthesis practical. Shows that H∞ gain scheduling reduces to a finite set of LMIs.
-- Apkarian, P., Gahinet, P., & Becker, G. (1995). "Self-scheduled H∞ control of linear parameter-varying systems: a design example." *Automatica*, 31(9), 1251–1261. — The missile autopilot design example. Shows the method working on a realistic aerospace problem.
+**LPV合成参考：**
+- Apkarian, P. 和 Gahinet, P. (1995)。 “增益调度 H∞ 控制器的凸特征。” *IEEE 传输。自动控制*，40(5)，853–864。 — 使 LPV 合成变得实用的论文。表明 H∞ 增益调度可简化为 LMI 的有限集合。
+- Apkarian, P.、Gahinet, P. 和 Becker, G. (1995)。 “线性参数变化系统的自调度 H∞ 控制：设计示例。” *自动机*，31(9)，1251–1261。 — 导弹自动驾驶仪设计实例。展示了解决实际航空航天问题的方法。
 
-**The bumpless transfer problem:**
-- Graebe, S.F. & Ahlen, A. (1996). "Dynamic transfer among alternative controllers and its relation to antiwindup." *IEEE Trans. Control Systems Technology*, 4(1), 92–99. — The connection between bumpless transfer, anti-windup, and controller state management.
-- Hanus, R., Kinnaert, M., & Henrotte, J.L. (1987). "Conditioning technique, a general anti-windup and bumpless transfer method." *Automatica*, 23(6), 729–739. — The original "conditioning technique" paper; the foundation of tracking-mode implementations.
+**无扰动传输问题：**
+- 格雷布，S.F. ＆阿伦，A.（1996）。 “替代控制器之间的动态传输及其与 anti积分饱和 的关系。” *IEEE 传输。控制系统技术*, 4(1), 92–99。 — 无扰动传输、抗积分饱和 和控制器状态管理之间的连接。
+- Hanus, R.、Kinnaert, M. 和 Henrotte, J.L. (1987)。 “调节技术，一般的抗积分饱和和无扰动传输方法。” *自动机*，23(6)，729–739。 ——原创《调理技术》论文；跟踪模式实现的基础。
 
-**Aerospace applications (where gain scheduling was born):**
-- Stevens, B.L., Lewis, F.L., & Johnson, E.N. (2015). *Aircraft Control and Simulation*, 3rd ed. Wiley. — Chapters 4–5 on aircraft dynamics and autopilot design. Gain scheduling on dynamic pressure and Mach number is the standard approach for flight control across the flight envelope.
-- Nichols, R.A., Reichert, R.T., & Rugh, W.J. (1993). "Gain scheduling for H-infinity controllers: a flight control example." *IEEE Trans. Control Systems Technology*, 1(2), 69–79. — Early demonstration of combining H∞ design with gain scheduling.
+**航空航天应用（增益调度诞生的地方）：**
+- 史蒂文斯，B.L.、刘易斯，F.L. 和约翰逊，E.N. （2015）。 *飞机控制和模拟*，第三版。威利。 — 第 4-5 章介绍飞机动力学和自动驾驶仪设计。动态压力和马赫数的增益调度是整个飞行包线飞行控制的标准方法。
+- Nichols, R.A.、Reichert, R.T. 和 Rugh, W.J. (1993)。 “H-infinity 控制器的增益调度：飞行控制示例。” *IEEE 传输。控制系统技术*，1(2)，69–79。 — H∞设计与增益调度相结合的早期演示。
 
-**The switched systems counterexample (why guarantees are hard):**
-- Liberzon, D. (2003). *Switching in Systems and Control.* Birkhäuser. — Chapter 2: two stable systems can produce an unstable switched system. Essential reading for understanding the limitations of gain scheduling.
-- Skafidas, E., Evans, R.J., Savkin, A.V., & Petersen, I.R. (1999). "Stability results for switched controller systems." *Automatica*, 35(4), 553–564. — When switching between stable controllers preserves stability.
+**切换系统反例（为什么保证很难）：**
+- 利伯宗，D.（2003）。 *系统和控制切换。* Birkhäuser。 — 第 2 章：两个稳定的系统可以产生一个不稳定的切换系统。了解增益调度的局限性的必备读物。
+- Skafidas, E.、Evans, R.J.、Savkin, A.V. 和 Petersen, I.R. （1999）。 “切换控制器系统的稳定性结果。” *自动机*，35(4)，553–564。 — 在稳定控制器之间切换时保持稳定性。
 
-**Modern LPV toolbox reference:**
-- MATLAB Robust Control Toolbox: `systune` and `looptune` — automated tuning of gain-scheduled controllers. Supports multi-model, multi-objective optimization. The modern engineer's gain scheduling workflow.
-- MATLAB LPVTools (open-source): Hjartarson, A., Seiler, P., & Packard, A. (2015). "LPVTools: A toolbox for modeling, analysis, and synthesis of parameter varying control systems." *IFAC-PapersOnLine*, 48(26), 139–145. — The open-source companion to the LPV literature; implements grid-based and LFT-based LPV synthesis.
+**现代LPV工具箱参考：**
+- MATLAB 鲁棒控制工具箱：`systune` 和 `looptune` — 增益调度控制器的自动调节。支持多模型、多目标优化。现代工程师的增益调度工作流程。
+- MATLAB LPVTools（开源）：Hjartarson, A.、Seiler, P. 和 Packard, A. (2015)。 “LPVTools：用于参数变化控制系统建模、分析和综合的工具箱。” *IFAC-PapersOnLine*, 48(26), 139–145。 — LPV 文献的开源伴侣；实现基于网格和基于LFT的LPV合成。

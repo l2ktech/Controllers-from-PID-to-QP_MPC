@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Root Locus Explorer</title>
+<title>根轨迹 探索器</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -97,13 +97,20 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .insight { font-size: 14px; padding: 12px 16px; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>放置极点/零点后缓慢提高 K，观察闭环极点路径。它把增益变化与稳定性联系起来，适用于单参数线性反馈；多变量与硬约束需转向状态空间和优化方法。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 
 <div class="app">
   <div class="header">
-    <div class="dot"></div>Root Locus Explorer
-    <span class="warning-badge" id="warnBadge">UNSTABLE</span>
+    <div class="dot"></div>根轨迹 探索器
+    <span class="warning-badge" id="warnBadge">不稳定</span>
   </div>
 
   <div class="sidebar">
@@ -111,12 +118,12 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     <div class="param-group">
       <div class="section-title">Placement Mode — Click on s‑plane</div>
       <div class="mode-row">
-        <button class="mode-btn active" id="modePole" data-mode="pole">Place Poles &#10005;</button>
-        <button class="mode-btn" id="modeZero" data-mode="zero">Place Zeros &#9675;</button>
+        <button class="mode-btn active" id="modePole" data-mode="pole">配置极点 &#10005;</button>
+        <button class="mode-btn" id="modeZero" data-mode="zero">配置零点 &#9675;</button>
       </div>
       <div class="action-row" style="margin-top:8px;">
-        <button class="action-btn danger" id="btnClear">Clear All</button>
-        <button class="action-btn" id="btnUndo">Undo Last</button>
+        <button class="action-btn danger" id="btnClear">全部清除</button>
+        <button class="action-btn" id="btnUndo">撤销上一步</button>
       </div>
       <div class="cursor-hint" id="cursorHint">Click on the s‑plane to place an open‑loop pole</div>
     </div>
@@ -136,9 +143,9 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       </div>
     </div>
 
-    <!-- Presets -->
+    <!-- 预设 -->
     <div class="param-group">
-      <div class="section-title">Presets</div>
+      <div class="section-title">预设</div>
       <div class="preset-row" id="presetRow">
         <button class="preset-btn" data-preset="twoPole">2 Poles</button>
         <button class="preset-btn" data-preset="threePole">3 Poles</button>
@@ -148,9 +155,9 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       </div>
     </div>
 
-    <!-- Closed-Loop Pole Readout -->
+    <!-- 闭环 Pole Readout -->
     <div class="param-group">
-      <div class="section-title">Closed-Loop Poles at Current K</div>
+      <div class="section-title">闭环 Poles at 电流 K</div>
       <div class="readout-grid" id="clPoleReadout">
         <div class="readout-item"><div class="rv">—</div><div class="rl">Pole 1</div></div>
         <div class="readout-item"><div class="rv">—</div><div class="rl">Pole 2</div></div>
@@ -161,7 +168,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 
     <!-- Help -->
     <div class="param-group">
-      <div class="help-toggle" id="helpToggle">&#9654; What is a Root Locus?</div>
+      <div class="help-toggle" id="helpToggle">&#9654; What is a 根轨迹?</div>
       <div class="help-body" id="helpBody">
         <p>The <strong style="color:var(--accent);">root locus</strong> shows how the closed-loop poles of a feedback system move in the s‑plane as a single gain <code>K</code> varies from 0 to &#8734;.</p>
         <p><strong>Why it matters:</strong> Closed-loop pole locations determine stability (must be in LHP), speed (further left = faster), and oscillatory behavior (further from real axis = more oscillation).</p>
@@ -181,15 +188,15 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   </div>
 
   <div class="plot-rl" id="plotRL">
-    <div class="plot-label">Root Locus — s‑Plane</div>
+    <div class="plot-label">根轨迹 — s‑Plane</div>
     <div class="metrics" id="metricsRL"></div>
     <canvas id="canvasRL"></canvas>
   </div>
 
-  <div class="plot-step" id="plotStep">
-    <div class="plot-label">Step Response at Current K</div>
-    <div class="metrics" id="metricsStep"></div>
-    <canvas id="canvasStep"></canvas>
+  <div class="plot-step" id="plot阶跃">
+    <div class="plot-label">阶跃 Response at 电流 K</div>
+    <div class="metrics" id="metrics阶跃"></div>
+    <canvas id="canvas阶跃"></canvas>
   </div>
 
   <div class="insight" id="insightBar">
@@ -202,8 +209,8 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
    DOM REFERENCES
    ═══════════════════════════════════════════════════════════════════════ */
 const $ = id => document.getElementById(id);
-const canvasRL = $('canvasRL'), canvasStep = $('canvasStep');
-const ctxRL = canvasRL.getContext('2d'), ctxStep = canvasStep.getContext('2d');
+const canvasRL = $('canvasRL'), canvas阶跃 = $('canvas阶跃');
+const ctxRL = canvasRL.getContext('2d'), ctx阶跃 = canvas阶跃.getContext('2d');
 
 /* ═══════════════════════════════════════════════════════════════════════
    STATE
@@ -307,7 +314,7 @@ function durandKerner(coeffs, initGuesses, maxIters, tol) {
   if (initGuesses && initGuesses.length === n) {
     roots = initGuesses.map(r => C(r.re, r.im));
   } else {
-    // Start with points on a circle
+    // 开始 with points on a circle
     // Estimate radius using Cauchy's bound
     let maxMag = 0;
     for (let i = 0; i < n; i++) {
@@ -464,7 +471,7 @@ function computeCLPolesAtK(poles, zeros, K) {
      T(s) = K·N(s) / (D(s) + K·N(s))
    Simulate step input with RK4.
    ═══════════════════════════════════════════════════════════════════════ */
-function simulateCLStep(poles, zeros, K, tMax, nPts) {
+function simulateCL阶跃(poles, zeros, K, tMax, nPts) {
   if (poles.length === 0) {
     // No poles — return trivial
     const t = new Array(nPts), y = new Array(nPts);
@@ -641,11 +648,11 @@ function drawRootLocus() {
 
   // Grid
   ctx.strokeStyle = '#21262d'; ctx.lineWidth = 0.5;
-  const gridStep = span >= 20 ? 4 : span >= 10 ? 2 : 1;
-  for (let v = -Math.floor(span / gridStep) * gridStep; v <= span; v += gridStep) {
+  const grid阶跃 = span >= 20 ? 4 : span >= 10 ? 2 : 1;
+  for (let v = -Math.floor(span / grid阶跃) * grid阶跃; v <= span; v += grid阶跃) {
     // Vertical grid lines
     ctx.beginPath(); ctx.moveTo(sx(v), 8); ctx.lineTo(sx(v), h - 8); ctx.stroke();
-    // Horizontal grid lines
+    // 预测时域tal grid lines
     if (v !== 0) {
       ctx.beginPath(); ctx.moveTo(8, sy(v)); ctx.lineTo(w - 8, sy(v)); ctx.stroke();
     }
@@ -670,12 +677,12 @@ function drawRootLocus() {
   // Axis labels
   ctx.fillStyle = '#8b949e'; ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
   ctx.textAlign = 'center';
-  const labelStep = gridStep >= 4 ? gridStep : gridStep * 2;
-  for (let v = -Math.floor(span / labelStep) * labelStep; v <= span; v += labelStep) {
+  const label阶跃 = grid阶跃 >= 4 ? grid阶跃 : grid阶跃 * 2;
+  for (let v = -Math.floor(span / label阶跃) * label阶跃; v <= span; v += label阶跃) {
     if (v !== 0) ctx.fillText(v, sx(v), cy + 15);
   }
   ctx.textAlign = 'right';
-  for (let v = -Math.floor(span / labelStep) * labelStep; v <= span; v += labelStep) {
+  for (let v = -Math.floor(span / label阶跃) * label阶跃; v <= span; v += label阶跃) {
     if (v !== 0) ctx.fillText(v, cx - 6, sy(v) + 4);
   }
   ctx.fillText('Re', w - 14, cy + 15);
@@ -720,7 +727,7 @@ function drawRootLocus() {
     ctx.stroke();
   }
 
-  // Current K marker on branches: interpolate to find CL pole positions
+  // 电流 K marker on branches: interpolate to find CL pole positions
   // Highlight current CL poles
   const clPoles = currentCLPoles;
   if (clPoles.length > 0) {
@@ -796,10 +803,10 @@ function drawRootLocus() {
 /* ═══════════════════════════════════════════════════════════════════════
    DRAW STEP RESPONSE
    ═══════════════════════════════════════════════════════════════════════ */
-function drawStepResponse() {
-  const container = $('plotStep');
-  const { w, h, dpr } = resizeCanvas(canvasStep, container);
-  const ctx = ctxStep;
+function draw阶跃Response() {
+  const container = $('plot阶跃');
+  const { w, h, dpr } = resizeCanvas(canvas阶跃, container);
+  const ctx = ctx阶跃;
   ctx.save(); ctx.scale(dpr, dpr);
 
   const margin = { top: 30, right: 20, bottom: 38, left: 50 };
@@ -821,10 +828,10 @@ function drawStepResponse() {
   // Simulate
   let res;
   if (olPoles.length > 0 && kGain > 0) {
-    res = simulateCLStep(olPoles, olZeros, kGain, tMax, 600);
+    res = simulateCL阶跃(olPoles, olZeros, kGain, tMax, 600);
   } else if (olPoles.length > 0) {
     // K=0: simulate open-loop
-    res = simulateCLStep(olPoles, olZeros, 1e-10, tMax, 600);
+    res = simulateCL阶跃(olPoles, olZeros, 1e-10, tMax, 600);
   } else {
     // No plant: flat line
     const nPts = 600;
@@ -854,8 +861,8 @@ function drawStepResponse() {
   for (let i = 0; i <= tMax; i += Math.max(1, Math.ceil(tMax / 6))) {
     ctx.beginPath(); ctx.moveTo(tx(i), margin.top); ctx.lineTo(tx(i), margin.top + ph); ctx.stroke();
   }
-  const yStep = (yMax - yMin) > 5 ? 1 : 0.5;
-  for (let yv = Math.ceil(yMin / yStep) * yStep; yv <= yMax; yv += yStep) {
+  const y阶跃 = (yMax - yMin) > 5 ? 1 : 0.5;
+  for (let yv = Math.ceil(yMin / y阶跃) * y阶跃; yv <= yMax; yv += y阶跃) {
     if (Math.abs(yv - 1) < 0.001) continue;
     ctx.beginPath(); ctx.moveTo(margin.left, tY(yv)); ctx.lineTo(margin.left + pw, tY(yv)); ctx.stroke();
   }
@@ -877,14 +884,14 @@ function drawStepResponse() {
   }
   ctx.fillText('Time [s]', margin.left + pw / 2, margin.top + ph + 34);
   ctx.textAlign = 'right';
-  for (let yv = Math.ceil(yMin / yStep) * yStep; yv <= yMax; yv += yStep) {
-    ctx.fillText(yv.toFixed(yStep < 0.5 ? 2 : 1), margin.left - 8, tY(yv) + 4);
+  for (let yv = Math.ceil(yMin / y阶跃) * y阶跃; yv <= yMax; yv += y阶跃) {
+    ctx.fillText(yv.toFixed(y阶跃 < 0.5 ? 2 : 1), margin.left - 8, tY(yv) + 4);
   }
   ctx.save();
   ctx.translate(14, margin.top + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Output', 0, 0);
   ctx.restore();
 
-  // Step response trace
+  // 阶跃 response trace
   const hasUnstable = currentCLPoles.some(p => p.re > 0.01);
   const traceColor = hasUnstable ? '#f85149' : '#58a6ff';
   ctx.strokeStyle = traceColor; ctx.lineWidth = 2.5;
@@ -902,8 +909,8 @@ function drawStepResponse() {
   if (metrics.ssErr > 0.5) mHtml += '<span class="metric" style="color:var(--orange);">SS err ' + metrics.ssErr.toFixed(1) + '%</span>';
   if (metrics.tr !== null) mHtml += '<span class="metric">t\u1D63 ' + metrics.tr.toFixed(2) + 's</span>';
   if (metrics.ts !== null) mHtml += '<span class="metric">t\u209B ' + metrics.ts.toFixed(2) + 's</span>';
-  if (hasUnstable) mHtml += '<span class="metric" style="color:var(--warn);">UNSTABLE</span>';
-  $('metricsStep').innerHTML = mHtml;
+  if (hasUnstable) mHtml += '<span class="metric" style="color:var(--warn);">不稳定</span>';
+  $('metrics阶跃').innerHTML = mHtml;
 
   ctx.restore();
   return metrics;
@@ -952,10 +959,10 @@ function updateAll(fullRecompute) {
   }
 
   // Compute closed-loop poles at current K
-  // Fast path: interpolate from precomputed branches (O(n)) vs Durand-Kerner (O(n·iters))
+  // 快 path: interpolate from precomputed branches (O(n)) vs Durand-Kerner (O(n·iters))
   currentCLPoles = interpolateCLPoles(kGain);
   drawRootLocus();
-  const metrics = drawStepResponse();
+  const metrics = draw阶跃Response();
 
   // Update readout
   updateCLPoleReadout();
@@ -1005,7 +1012,7 @@ function updateInsight(metrics) {
 
   if (hasUnstable) {
     $('warnBadge').classList.add('show');
-    msgs.push('RHP poles detected — system is UNSTABLE at this gain. Reduce K or add compensation.');
+    msgs.push('RHP poles detected — system is 不稳定 at this gain. Reduce K or add compensation.');
   } else {
     $('warnBadge').classList.remove('show');
   }
@@ -1239,10 +1246,10 @@ $('helpToggle').addEventListener('click', () => {
   const toggle = $('helpToggle');
   if (body.classList.contains('show')) {
     body.classList.remove('show');
-    toggle.innerHTML = '&#9654; What is a Root Locus?';
+    toggle.innerHTML = '&#9654; What is a 根轨迹?';
   } else {
     body.classList.add('show');
-    toggle.innerHTML = '&#9660; What is a Root Locus?';
+    toggle.innerHTML = '&#9660; What is a 根轨迹?';
   }
 });
 

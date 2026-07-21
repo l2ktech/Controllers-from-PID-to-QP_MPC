@@ -1,372 +1,386 @@
-# Servo Motor Controllers: From PID, LQR to QP-MPC
+# 伺服电机控制器：从 PID、LQR 到 QP-MPC
 
-**A podcast transcript — tracing the century-long evolution of feedback control through the lens of a DC motor servo.**
-
----
-
-## Episode Outline
-
-| Slide | Section |
-|-------|---------|
-| 0 | Prologue — A field guide to this project |
-| 1 | Title Card — The servo motor problem |
-| 2 | Act I: PID (1910s–1940s) — Intuition becomes mathematics |
-| 3 | Interlude — Poles, Zeros & ODEs: the math that bridges intuition to optimality |
-| 4 | Act II: State-Space & LQR (1958–1960) — The Space Race rewrites control theory |
-| 5 | Act III: MPC & QP-MPC (1970s–1990s) — Constraints break optimality, and computers fix it |
-| 6 | Beyond Linearity — Nonlinear MPC and the current frontier |
-| 7 | Epilogue — The motor on your desk |
-| 8 | Appendix — One motor, five ways to control it |
-| 9 | References & Further Reading |
+**B站播客稿 —— 用一个直流电机伺服系统，串起一个世纪的控制理论演化史。**
 
 ---
 
-## Slide 0 — Prologue: A Field Guide to This Project
+## 分集大纲
 
-**Visual:** A grid of cards — the welcome page of the project. Five simulators fade in: PID Explorer, Servo Motor PID, LQR Explorer, QP-MPC Explorer, Zero-Effect Explorer. Then a "Deep Dives" shelf slides in: Poles/Zeros & ODEs, Trajectory Tracking, Nonlinear MPC. Finally the two podcast covers: "Servo Motor Controllers" and "The Century of Feedback."
-
-![Slide 0 — Prologue](assets/servo-motor-controllers-slides/slide-01-welcome-grid.png)
-
----
-
-**NARRATOR:**
-
-Before we start the story, a word about what you're looking at.
-
-This repository started as three simulators — one for PID, one for LQR, one for QP-MPC — and a podcast script to accompany them. It has since grown into something closer to a small control-theory curriculum.
-
-The simulators are still at the center:
-- **PID Explorer** — a 2nd-order plant where you drag Kp, Kd, Ki and watch the pole-zero map update in real time. Build intuition before touching real motors.
-- **Servo Motor PID** — the same PID, now on a brushed DC motor with real parameters: resistance, inductance, torque constant, inertia, friction. Voltage saturation, anti-windup, disturbance torque injection.
-- **LQR Explorer** — tune cost weights Q and R instead of gains. The CARE solver returns the mathematically optimal state-feedback matrix. Overlay PID to see how classical tuning compares to optimal control.
-- **QP-MPC Explorer** — hard constraints enter the optimization. A QP solver finds the best control sequence that respects voltage and current limits, and a parallel LQR simulation proves the constrained optimum is structurally different from simply saturating LQR.
-- **Zero-Effect Explorer** — deep-dive into why derivative action speeds things up, why RHP zeros impose hard bandwidth limits, and how multiple zeros compound.
-
-Surrounding the simulators are **Deep Dives** — markdown explainers that go deeper than any simulator can:
-- *Poles, Zeros & Differential Equations* — every transfer function is a differential equation in disguise. Learn why a pole at −σ + jω means oscillation at ω rad/s with decay envelope e^(−σt).
-- *Trajectory Tracking with LQR & MPC* — regulation asks "push to zero"; tracking asks "follow this moving target." The feedback gain doesn't change at all.
-- *Beyond Linearity: Nonlinear MPC* — what happens when x_{k+1} = f(x_k, u_k) instead of Ax_k + Bu_k. DDP, SQP, and the tools that replace Riccati equations.
-
-And there are two podcast scripts:
-- This one — *Servo Motor Controllers: From PID, LQR to QP-MPC* — tracing the century of feedback through one motor.
-- *The Century of Feedback* — a 50-minute deep-dive into the 250-year history, from James Watt's flyballs to SpaceX's rocket-landing QP-MPC.
-
-Everything in this project is self-contained. Every simulator is a single HTML file — no build step, no server, no framework. Open any `.html` in a browser and it runs. The idea is that you shouldn't need to install anything to understand control theory.
-
-This script traces the central story. The rest is there when you're ready to go deeper.
+| 镜头 | 章节 |
+|------|------|
+| 0 | 序幕 — 这个项目的使用指南 |
+| 1 | 片头 — 那个伺服电机的问题 |
+| 2 | 第一幕：PID（1910s–1940s）— 直觉变成数学 |
+| 3 | 间奏 — 极点、零点与微分方程：连接直觉与最优性的数学桥梁 |
+| 4 | 第二幕：状态空间与 LQR（1958–1960）— 太空竞赛重写控制理论 |
+| 5 | 第三幕：MPC 与 QP-MPC（1970s–1990s）— 约束打破最优性，计算机来救场 |
+| 6 | 超越线性 — 非线性 MPC 与当前的前沿 |
+| 7 | 尾声 — 你桌上的那个电机 |
+| 8 | 附录 — 一个电机，五种控制方式 |
+| 9 | 参考文献与延伸阅读 |
 
 ---
 
-## Slide 1 — Title Card
+## 镜头 0 — 序幕：这个项目的使用指南
 
-**Visual:** A brushed DC motor spinning. Three labels appear beside it — *PID*, *LQR*, *QP-MPC* — each fading into the next. Subtitle: "One motor. One tuning problem. A hundred years of ideas."
+**画面：** 项目的欢迎页面——一张卡片网格。五个仿真器依次浮现：PID Explorer、Servo Motor PID、LQR Explorer、QP-MPC Explorer、Zero-Effect Explorer。然后一个"深度探索"书架滑入：极点/零点与常微分方程、轨迹跟踪、非线性MPC。最后两张播客封面："伺服电机控制器"和"反馈的世纪"。
 
-![Slide 1 — Title Card](assets/servo-motor-controllers-slides/slide-02-dc-motor-control-evolution.png)
-
----
-
-**NARRATOR:**
-
-If you want to make a DC motor turn to a specific angle and hold it there — a servo — you have to answer one question: given where the shaft is now and where you want it to be, what voltage should you apply?
-
-It sounds simple. But answering that question well has driven a century of control theory. Three generations of engineers looked at the same motor and came up with three radically different answers — not because the motor changed, but because *what they had available* changed. The math they knew. The computers they could touch. The problems they were actually being paid to solve.
-
-This is the story of those three answers. PID. LQR. QP-MPC. And the historical currents that carried each one ashore.
+![Slide 0 — 序幕](assets/servo-motor-controllers-slides/slide-01-welcome-grid.png)
 
 ---
 
-## Slide 2 — Act I: PID (1910s–1940s)
+**旁白：**
 
-### Intuition becomes mathematics
+在故事开始之前，先说一句你现在看的是什么。
 
-**Visual:** A ship's steering engine, circa 1910. Then a pneumatic PID controller from a 1930s refinery. Overlay: the three-term equation `u = Kp·e + Ki·∫e dt + Kd·de/dt`.
+这个仓库最初只有三个仿真器——PID、LQR、QP-MPC 各一个——外加一份配套的播客稿。现在它已经长成了一个接近小型控制理论课程的东西。
 
-![Slide 2 — Act I: PID](assets/servo-motor-controllers-slides/slide-03-pid-history.png)
+仿真器依然在中心位置：
+- **PID Explorer**——一个二阶对象，你拖动 Kp、Kd、Ki，看零极点图实时更新。在碰真实电机之前先建立直觉。
+- **Servo Motor PID**——同一个 PID，现在用在一台真实参数的直流有刷电机上：电阻、电感、转矩常数、转动惯量、摩擦。带电压饱和、抗积分饱和、扰动转矩注入。
+- **LQR Explorer**——调节代价权重 Q 和 R，而非增益。CARE 求解器返回数学上最优的状态反馈矩阵。叠加 PID 响应，直观对比经典调参与最优控制。
+- **QP-MPC Explorer**——硬约束进入优化。QP 求解器找出尊重电压和电流限制的最优控制序列，并行的 LQR 仿真证明约束最优解在结构上不同于简单地把 LQR 饱和掉。
+- **Zero-Effect Explorer**——深度学习零点：为什么微分作用会加速响应，为什么右半平面零点施加硬性带宽限制，多个零点如何叠加。
 
----
+仿真器周围是**深度探索文章**——比任何仿真器都更深入：
+- *极点、零点与微分方程*——每个传递函数都是一个伪装的微分方程。理解为什么 −σ + jω 处的极点意味着频率为 ω rad/s、衰减包络为 e^(−σt) 的振荡。
+- *LQR 与 MPC 的轨迹跟踪*——调节问的是"推到零"，跟踪问的是"跟着这个移动目标走"。反馈增益完全不变。
+- *超越线性：非线性 MPC*——当 x_{k+1} = f(x_k, u_k) 而非 Ax_k + Bu_k 时会发生什么。DDP、SQP，以及替代 Riccati 方程的工具。
 
-**NARRATOR:**
+还有两份播客稿：
+- 这一份——*伺服电机控制器：从 PID、LQR 到 QP-MPC*——通过一台电机追溯一个世纪的反馈控制。
+- *反馈的世纪*——50 分钟的深度探索，250 年的历史，从瓦特的飞球到 SpaceX 的火箭着陆 QP-MPC。
 
-The earliest feedback controllers weren't designed — they were *discovered*. A nineteenth-century millwright would adjust a float valve and notice that too much gain made the water level oscillate. He didn't know why. He just backed off the screw until it stopped.
+这个项目里的所有内容都是自包含的。每个仿真器都是一个单独的 HTML 文件——没有构建步骤，不需要服务器，不需要框架。在任何浏览器中打开 `.html` 文件就能运行。我们的理念是：理解控制理论不应该要求你先装一堆东西。
 
-The first systematic analysis came from observing ships. In the 1860s, James Clerk Maxwell — yes, that Maxwell — wrote a paper called "On Governors." He showed that a mechanical feedback loop could be described by differential equations, and that stability was about where the roots of those equations landed. This was radical: *feedback had a mathematics.*
-
-But the three-term controller we now call PID didn't crystallize until the 1910s and 1920s. The driving force was **marine autopilots**. Ships needed to hold a course for hours. A human helmsman could do it, but he fatigued. The Sperry Gyroscope Company built mechanical autopilots that implemented what we'd now recognize as proportional and derivative action — responding to both heading error and rate of turn. Later, integral action was added to correct persistent offsets from wind and current.
-
-The name "PID" and the tuning rules that made it accessible came later still. In 1942, John Ziegler and Nathaniel Nichols — two engineers at Taylor Instrument Companies in Rochester, New York — published their famous tuning paper. Their insight was pragmatic: *most industrial processes can be approximated by a first-order lag plus dead time, and their PID gains can be read off a simple step-response experiment.* No transfer function needed. No differential equation. Just bump the plant, measure the reaction, and look up the numbers in a table.
-
-This was the killer feature of PID. Not optimality. Not mathematical elegance. **Accessibility.** A technician with a stopwatch could tune a controller. And for the overwhelming majority of industrial loops — temperature, pressure, flow, level — it was good enough.
-
-The limitations, though, were baked in from the start:
-
-- **It's single-input, single-output.** PID has no native way to coordinate multiple actuators or balance competing objectives. You can tune for position or you can tune for velocity, but you can't express *both* as explicit design goals.
-- **It's reactive.** The derivative term gives you some anticipation, but PID has no model of the plant's future. It cannot plan ahead.
-- **Constraints are a hack.** If your motor amplifier saturates at ±12V, PID will keep piling up integral error during saturation — the integrator "winds up" — and then overshoot catastrophically when the actuator comes out of saturation. The fix, anti-windup clamping, is an admission that the core algorithm doesn't know the actuator exists.
-
-There's also a deeper question that PID alone can't answer: *why* does derivative action reduce oscillation? *Why* does adding a zero to the controller speed up the response? These are questions about transfer functions and their zeros — and answering them requires going below the surface of PID to the differential equations underneath. The **Zero-Effect Explorer** (`zero_effect_explorer.html`) in this project lets you see exactly this: place zeros in the left or right half-plane and watch how the step response changes. A left-half-plane zero pulls the response faster (it's "derivative-like"), while a right-half-plane zero causes the output to initially move in the *wrong* direction — a non-minimum-phase limitation that no amount of tuning can fix.
-
-By the 1950s, PID was everywhere. And that's exactly when a completely different problem blew the doors off control theory.
+这份稿子追溯的是主线故事。其余的内容，等你准备好深入时随时可用。
 
 ---
 
-## Slide 3 — Interlude: Poles, Zeros & the Differential Equation
+## 镜头 1 — 片头
 
-### The math that bridges intuition to optimality
+**画面：** 一台直流电机缓缓转动。三个标签依次出现在旁边——*PID*、*LQR*、*QP-MPC*——每个淡入后融入下一个。副标题：「同一个电机。同一个控制问题。一百年的思路。」
 
-**Visual:** A transfer function $G(s) = \omega_n^2/(s^2 + 2\zeta\omega_n s + \omega_n^2)$ written on a blackboard. An arrow connects it to the ODE $\ddot{y} + 2\zeta\omega_n\dot{y} + \omega_n^2 y = \omega_n^2 u$. Then the same ODE, but now with PID substituted in — the coefficients change, the poles migrate, the step response reshapes.
-
-![Slide 3 — Interlude: Poles, Zeros & ODEs](assets/servo-motor-controllers-slides/slide-04-transfer-function-to-ode.png)
+![Slide 1 — 片头](assets/servo-motor-controllers-slides/slide-02-dc-motor-control-evolution.png)
 
 ---
 
-**NARRATOR:**
+**旁白：**
 
-Before we leave PID for LQR, we need to face something. The PID Explorer in this project shows you poles moving on a map and step responses changing shape. You can develop real intuition this way — "increasing Kd damps the oscillation" — but intuition without mechanism is fragile. The question *why* has an answer, and it lives in differential equations.
+如果你想让一个直流电机转到指定角度并停在那里——做一个伺服——你需要回答一个问题：已知轴当前的位置和你想要的位置，应该施加多大电压？
 
-Every transfer function is a differential equation in disguise. When you see:
+听起来很简单。但把这个问题答好，整整耗掉了一个世纪的控制理论发展。三代工程师看着同一台电机，给出了三种截然不同的答案——不是因为电机变了，而是因为**他们手里有什么东西**变了。他们懂的数学。他们能摸到的计算机。他们被雇来真正解决的问题。
+
+这就是这三种答案的故事。PID。LQR。QP-MPC。以及把每一种冲上岸的历史浪潮。
+
+> 🎬 B站提示：弹幕可以刷「电机：我都没动，是你们在卷」
+
+---
+
+## 镜头 2 — 第一幕：PID（1910s–1940s）
+
+### 直觉变成数学
+
+**画面：** 1910 年代船用操舵机。1930 年代炼油厂气动 PID 控制器。叠加公式：`u = Kp·e + Ki·∫e dt + Kd·de/dt`。
+
+![Slide 2 — 第一幕：PID](assets/servo-motor-controllers-slides/slide-03-pid-history.png)
+
+---
+
+**旁白：**
+
+最早的反馈控制器不是被"设计"出来的——是被**发现**的。19 世纪的磨坊工人调浮球阀，发现增益太大了水位就振荡。他不知道为什么。他只是把螺丝往回拧，直到不晃为止。
+
+第一个系统性的分析来自对船的观察。1860 年代，詹姆斯·克拉克·麦克斯韦——对，就是那个搞电磁学的麦克斯韦——写了一篇论文叫《论调节器》。他指出机械反馈回路可以用微分方程来描述，稳定性取决于方程根的位置。这在当时是革命性的：**反馈有数学了。**
+
+但我们现在称为 PID 的三项控制器，真正成形是在 1910 到 1920 年代。推动力来自**船用自动驾驶仪**。轮船需要连续数小时保持航向。人类舵手当然可以，但会疲劳。Sperry 陀螺仪公司造出了机械式自动驾驶仪，实现了我们现在称为比例和微分控制的功能——同时响应航向偏差和转向速率。后来加入了积分控制，来纠正风和洋流造成的持续偏航。
+
+"PID"这个名字，以及让普通人也能调的整定规则，来得更晚。1942 年，John Ziegler 和 Nathaniel Nichols——纽约州罗切斯特 Taylor 仪器公司的两位工程师——发表了著名的整定论文。他们的洞见极其务实：**大多数工业过程都可以近似为一阶惯性加纯滞后，其 PID 参数可以直接从简单的阶跃响应实验中查表读出。** 不需要传递函数。不需要微分方程。给对象一个阶跃，量一下响应曲线，查表就行。
+
+这就是 PID 的杀手锏。不是最优性。不是数学优雅。是**可及性。** 一个拿着秒表的技术员就能调控制器。而对于绝大多数工业回路——温度、压力、流量、液位——这已经足够好了。
+
+然而，PID 的局限从一开始就刻在基因里：
+
+- **单输入单输出。** PID 天生没有能力协调多个执行器，也不能在竞争目标之间做权衡。你可以为位置调参，也可以为速度调参，但你不能把*两者*都表达为显式的设计目标。
+- **被动响应。** 微分项让你有那么一点"预判"的意味，但 PID 没有关于对象未来的模型。它不能提前规划。
+- **约束处理靠补丁。** 如果你的电机驱动器在 ±12V 处饱和了，PID 会在饱和期间不断累积积分误差——积分器"wind up"——然后在退出饱和时灾难性地超调。解决办法——抗积分饱和钳位——本质上是承认核心算法不知道执行器的存在。
+
+还有一个更深层的问题，PID 自己回答不了：*为什么*微分作用能减小振荡？*为什么*在控制器中加一个零点会加速响应？这些是关于传递函数及其零点的问题——回答它们需要钻到 PID 的下面，到它底层的微分方程中去。本项目中的 **Zero-Effect Explorer**（`zero_effect_explorer.html`）让你直观看到这一点：在左半平面或右半平面放置零点，观察阶跃响应如何变化。左半平面零点把响应往前拉（"类似微分"的效果），而右半平面零点导致输出一开始朝*反方向*运动——一种非最小相位限制，无论你如何调参都无法消除。
+
+到 1950 年代，PID 已经无处不在。而恰恰在此时，一个完全不同的问题，踹开了控制理论的大门。
+
+> 🎬 B站提示：此时可插入弹幕「所以PID就是一个经验怪」「秒表 + 查表 = 工业革命」「零点：我才是幕后黑手」
+
+---
+
+## 镜头 3 — 间奏：极点、零点与微分方程
+
+### 连接直觉与最优性的数学桥梁
+
+**画面：** 一块黑板上写着传递函数 $G(s) = \omega_n^2/(s^2 + 2\zeta\omega_n s + \omega_n^2)$。一支箭头连接到微分方程 $\ddot{y} + 2\zeta\omega_n\dot{y} + \omega_n^2 y = \omega_n^2 u$。然后同一个ODE，但把PID代入后——系数变了，极点迁移了，阶跃响应换了形状。
+
+![Slide 3 — 间奏：极点、零点与微分方程](assets/servo-motor-controllers-slides/slide-04-transfer-function-to-ode.png)
+
+---
+
+**旁白：**
+
+在离开 PID 走向 LQR 之前，我们需要面对一件事。本项目中的 PID Explorer 向你展示了极点在地图上移动、阶跃响应跟着变形。你可以从中建立真正的直觉——"加大 Kd 就能压制振荡"——但没有机制的直觉是脆弱的。那个"为什么"是有答案的，答案藏在微分方程里。
+
+每个传递函数都是一个伪装的微分方程。当你看到：
 
 $$G(s) = \frac{\omega_n^2}{s^2 + 2\zeta\omega_n s + \omega_n^2}$$
 
-the $s$ is the Laplace-domain stand-in for $d/dt$. Cross-multiply and reverse the transform and you get:
+$s$ 就是 $d/dt$ 在拉普拉斯域的替身。交叉相乘并逆变换，得到：
 
 $$\ddot{y}(t) + 2\zeta\omega_n\,\dot{y}(t) + \omega_n^2\,y(t) = \omega_n^2\,u(t)$$
 
-The poles of $G(s)$ are the roots of the left-hand side's characteristic equation — they determine the homogeneous solution, the natural modes of the system. A pole at $-\sigma$ contributes a mode $e^{-\sigma t}$. A pair at $-\sigma \pm j\omega$ contributes $e^{-\sigma t}\sin(\omega t + \phi)$. **The real part is the decay envelope. The imaginary part is the oscillation frequency.**
+$G(s)$ 的极点就是左边特征方程的根——它们决定了齐次解，也就是系统的自然模态。$-\sigma$ 处的极点贡献模态 $e^{-\sigma t}$。$-\sigma \pm j\omega$ 处的一对极点贡献 $e^{-\sigma t}\sin(\omega t + \phi)$。**实部是衰减包络，虚部是振荡频率。**
 
-The zeros of $G(s)$ are what the right-hand side does to the input. A zero at $-z$ means the forcing term involves $\dot{u} + zu$ — the derivative of the input. Zeros don't create modes; they determine *how strongly each mode is excited*. This is why derivative action speeds things up: it adds zeros that shift energy toward faster-decaying components through impulse-like kicks at $t = 0$.
+$G(s)$ 的零点则是右边对输入做的事情。$-z$ 处的零点意味着强迫项涉及 $\dot{u} + zu$——输入的导数。零点不创造模态，它们决定*每个模态被激发得有多强*。这就是为什么微分作用加快响应：它添加了零点，通过 $t=0$ 时刻的脉冲式踢打，把能量转移到衰减更快的成分上去。
 
-When you drag the $K_p$ slider in the PID Explorer and watch $\zeta_{\text{eff}}$ drop, you are watching the discriminant of the characteristic equation turn negative. The math is:
+当你在 PID Explorer 中拖动 $K_p$ 滑块，看着 $\zeta_{\text{eff}}$ 下降时，你是在看特征方程的判别式变成负数。数学是：
 
 $$\lambda_{1,2} = -(\zeta\omega_n + \tfrac{1}{2}K_d\omega_n^2) \pm \sqrt{(\zeta\omega_n + \tfrac{1}{2}K_d\omega_n^2)^2 - \omega_n^2(1+K_p)}$$
 
-As $K_p$ grows, the term under the square root goes negative, the roots become complex, and oscillation appears. As $K_d$ grows, the real part becomes more negative, the decay accelerates, and oscillation is suppressed. **This is not magic. It is algebra.** A deeper treatment — with all the steps — is in `poles_zeros_ode.md` in this project.
+$K_p$ 增大，根号下的项变负，根变成复数，振荡出现。$K_d$ 增大，实部变得更负，衰减加速，振荡被压制。**这不是魔法，这是代数。** 更深入的处理——包含所有推导步骤——见本项目中的 `poles_zeros_ode.md`。
 
-Why does this matter for our story? Because LQR is about to replace "drag the sliders until it looks right" with "declare what you care about and let the math compute the optimal answer." The mental leap from PID to LQR is exactly the leap from *tuning* to *optimization*. And you can't make that leap unless you first understand that the sliders were always moving the roots of a differential equation.
+为什么这对我们的故事很重要？因为 LQR 即将把"拖动滑块直到看起来差不多"替换为"声明你在意什么，让数学算出最优答案"。从 PID 到 LQR 的思维跳跃，本质上是从*调参*到*优化*的跳跃。而你要迈出这一步，首先得理解：那些滑块，一直在移动一个微分方程的根。
 
----
-
-## Slide 4 — Act II: State-Space & LQR (1958–1960)
-
-### The Space Race rewrites control theory
-
-**Visual:** Sputnik beeping in orbit (1957). A Saturn V on the pad. Kalman at his blackboard. The Riccati equation. Transition to a state-space block diagram: `ẋ = Ax + Bu`, `y = Cx`.
-
-![Slide 4 — Act II: State-Space & LQR](assets/servo-motor-controllers-slides/slide-05-space-age-lqr.png)
+> 🎬 B站提示：弹幕「ODE才是一切的爹」「我拖的不是Kp，是特征方程的判别式」
 
 ---
 
-**NARRATOR:**
+## 镜头 4 — 第二幕：状态空间与 LQR（1958–1960）
 
-On October 4, 1957, the Soviet Union put a radio beacon in orbit. Sputnik didn't *do* much — it beeped — but it meant Soviet rockets could deliver a payload anywhere on Earth. The American response was immediate and well-funded. The problem was that you couldn't guide a rocket to the Moon with PID.
+### 太空竞赛重写控制理论
 
-The fundamental issue was that a rocket is **MIMO** — multiple inputs, multiple outputs — and its dynamics are coupled. You can't tune the pitch channel independently of the yaw channel because they interact through the airframe and through the actuator saturations. And you can't tune them sequentially because the cross-coupling means the second loop destabilizes the first.
+**画面：** 斯普特尼克在轨道上发出哔哔声（1957）。土星五号矗立在发射台上。卡尔曼在黑板上演算。Riccati 方程。过渡到状态空间框图：`ẋ = Ax + Bu`，`y = Cx`。
 
-Worse, the objective wasn't "minimize overshoot." It was something more formal: *given limited fuel and a target trajectory, find the control history that minimizes the integrated squared error.* This is an **optimization problem**, not a tuning problem.
+![Slide 4 — 第二幕：状态空间与 LQR](assets/servo-motor-controllers-slides/slide-05-space-age-lqr.png)
 
-The mathematical foundations dropped fast. Bellman's dynamic programming principle (1957). Pontryagin's maximum principle (1956, translated to English in 1962). And in 1960, Rudolf Kalman published a paper that redefined the field.
+---
 
-Kalman's contribution was twofold. First, he showed that the natural language for control systems is the **state-space representation**: `ẋ = Ax + Bu`, with all the dynamics encoded in the matrices A and B, and all the outputs as linear combinations of the state. This was general. PID was a special case — a 1×1 controller architecture. State-space could describe a rocket with 20 states and 5 actuators just as naturally.
+**旁白：**
 
-Second, he posed the control problem as an explicit cost minimization. Choose the control `u(t)` to minimize a quadratic cost:
+1957 年 10 月 4 日，苏联把一个无线电信号源送入了轨道。斯普特尼克没什么"功能"——它只会哔哔叫——但这意味着苏联火箭可以把载荷送到地球上任何一点。美国的反应是即时的，而且预算管够。问题是：你没法用 PID 把火箭送上月球。
+
+根本性的困境在于：火箭是**多输入多输出（MIMO）**的，其动力学是耦合的。你不能独立地调俯仰通道和偏航通道，因为它们通过机身气动和执行器饱和相互影响。你也不能串行调参，因为交叉耦合意味着调好第二个回路会让第一个失稳。
+
+更糟的是，目标不是"减少超调"。而是更形式化的东西：**给定有限的燃料和一条目标轨迹，找到那条最小化积分平方误差的控制历史。** 这是一个**优化问题**，不是一个调参问题。
+
+数学工具来得非常密集。贝尔曼的动态规划原理（1957）。庞特里亚金的极大值原理（1956 年提出，1962 年英译）。而 1960 年，鲁道夫·卡尔曼发表了一篇重新定义这个领域的论文。
+
+卡尔曼的贡献是双重的。首先，他指出控制系统的自然语言是**状态空间表示**：`ẋ = Ax + Bu`，所有动力学编码在矩阵 A 和 B 中，所有输出都是状态的线性组合。这是通用的。PID 只是一个特例——1×1 的控制器架构。状态空间可以同样自然地描述一个 20 个状态、5 个执行器的火箭。
+
+其次，他把控制问题摆成了一个显式的代价最小化问题。选择控制 `u(t)`，最小化二次代价：
 
 ```
 J = ∫ (xᵀQx + uᵀRu) dt
 ```
 
-where Q penalizes state error and R penalizes control effort. The solution is a linear state feedback **u = −Kx**, where K is computed by solving an algebraic Riccati equation — the CARE. This is the **Linear Quadratic Regulator**.
+其中 Q 惩罚状态误差，R 惩罚控制能耗。解是线性状态反馈 **u = −Kx**，K 通过求解代数 Riccati 方程（CARE）得到。这就是**线性二次型调节器（LQR）**。
 
-The Riccati equation had been known since the 1720s — Count Riccati studied it in the context of differential equations — but Kalman repurposed it as the engine of optimal control. Solving it gives you a gain matrix K that is *provably optimal* for the specified Q and R. There is no tuning in the traditional sense. You declare what you care about — position accuracy, control effort, integrator action — as weights, and the math returns the best possible gains. The resulting closed-loop system has guaranteed stability margins: at least 60° phase margin and infinite gain margin in each channel.
+Riccati 方程早在 1720 年代就为人所知——Riccati 伯爵在研究微分方程时提出的——但卡尔曼把它重新定位为最优控制的引擎。解出它，你就得到增益矩阵 K，对指定的 Q 和 R**可证明最优**。没有传统意义上的"调参"这回事。你声明你在意什么——位置精度、控制能耗、积分作用——作为权重，数学还你一组最优增益。所得闭环系统有保证的稳定裕度：每个通道至少 60° 相位裕度和无穷大幅值裕度。
 
-This is what flew the Apollo missions. The LQR was used for the lunar module's descent and ascent guidance. Not PID. The problem demanded optimality, MIMO coordination, and mathematical guarantees — and LQR delivered all three.
+这就是飞阿波罗任务的东西。LQR 被用于登月舱的下降和上升制导。不是 PID。这个问题要求最优性、MIMO 协调和数学保证——LQR 三者全给。
 
-**A natural extension: trajectory tracking.** Standard LQR solves the *regulation* problem — drive the state to zero. But a motor servo tracks a position command, a drone follows a waypoint path, a robot arm traces a desired trajectory. These are *tracking* problems: given a reference $\{r_0, r_1, \ldots, r_N\}$, find controls that make $x_k \approx r_k$. The good news: the feedback gain $K_k$ is identical to the regulation case. You only add a feedforward term $u_k^{\text{ff}}$ that translates the reference into control space. Define the tracking error $e_k = x_k - r_k$, and the same LQR machinery applies. Tracking adds surprisingly little machinery on top of regulation — but it unlocks almost every real-world application. The explainer `trajectory_tracking_lqr_mpc.md` in this project walks through the derivation step by step.
+**一个自然的扩展：轨迹跟踪。** 标准 LQR 解决的是*调节*问题——把状态推到零。但电机伺服要跟踪位置指令，无人机要跟随航点路径，机械臂要追踪期望的末端轨迹。这些都是*跟踪*问题：给定参考轨迹 $\{r_0, r_1, \ldots, r_N\}$，找到使 $x_k \approx r_k$ 的控制量。好消息：反馈增益 $K_k$ 与调节问题完全相同。你只需要添加一个前馈项 $u_k^{\text{ff}}$，把参考轨迹翻译到控制空间。定义跟踪误差 $e_k = x_k - r_k$，剩下的就交给同样的 LQR 机器。跟踪在调节之上只加了少得惊人的机制——但它解锁了几乎所有真实世界的应用。本项目中的 `trajectory_tracking_lqr_mpc.md` 一步步推导了这个过程。
 
-But LQR has a blind spot, and it's a big one: **constraints.** The formulation `min ∫ (xᵀQx + uᵀRu)` assumes that u can be anything. It can't. Real motors have voltage limits. Real amplifiers saturate. Real currents must stay below thermal limits. LQR gives you the unconstrained optimal gain, and if that gain commands 30V from a 12V supply, the answer is simply wrong.
+但 LQR 有一个盲区，而且很大：**约束。** 公式 `min ∫ (xᵀQx + uᵀRu)` 假设 u 可以是任何值。但它不能。真实的电机有电压上限。真实的驱动器会饱和。真实的电流不能超过热极限。LQR 给出无约束的最优增益，如果那个增益要从 12V 电源中榨出 30V，答案就是错的。
 
-Some extensions — LQI (LQR with integral action), anti-windup heuristics — patch the problem. But they're patches. LQR's mathematical purity cracks when it meets physics. And a whole industry was about to feel that crack acutely.
+一些扩展——LQI（带积分作用的 LQR）、抗饱和启发式——在打补丁。但它们终究是补丁。LQR 的数学纯粹性在碰到物理世界时就裂了。而整个一个行业，正要尖锐地感受到那道裂缝。
 
----
-
-## Slide 4 — Act III: MPC & QP-MPC (1970s–1990s)
-
-### Constraints break optimality, and computers fix it
-
-**Visual:** An oil refinery at night — miles of pipes and distillation columns. A control room filled with CRT monitors. A graph showing a long prediction horizon with constraints drawn as horizontal lines. The QP formulation: `min ½UᵀHU + fᵀU s.t. u_min ≤ u_k ≤ u_max`.
-
-![Slide 5 — Act III: MPC & QP-MPC](assets/servo-motor-controllers-slides/slide-06-refinery-qpmc.png)
+> 🎬 B站提示：弹幕「卡尔曼：我解 Riccati，你们解 PID」「阿波罗：没 LQR 我到不了月球」
 
 ---
 
-**NARRATOR:**
+## 镜头 4 — 第三幕：MPC 与 QP-MPC（1970s–1990s）
 
-While aerospace was busy with LQR, the process industries — oil refineries, chemical plants, paper mills — had a different problem. These plants run continuously. They're slow (time constants of minutes to hours). They're MIMO with strong interactions. And most importantly, **they live on their constraints.**
+### 约束打破最优性，计算机来救场
 
-A refinery makes the most money when it's pushed right up against its physical limits — maximum temperature, maximum pressure, maximum throughput. The economically optimal operating point is almost always at a constraint boundary. If your controller can't explicitly handle constraints, you have to back off to a "safe" operating point, and every degree of backoff is lost profit.
+**画面：** 夜晚的炼油厂——绵延数英里的管道和精馏塔。布满 CRT 显示器的中控室。一张图表显示长长的预测时域，约束画成水平线。QP 公式：`min ½UᵀHU + fᵀU  s.t. u_min ≤ u_k ≤ u_max`。
 
-The academic control theory of the 1960s — elegant, optimal, unconstrained — was useless for this. Plant operators knew it. They kept using PID, tuned conservatively, leaving money on the table.
-
-The breakthrough came from industry, not academia. In 1978, Jacques Richalet published a paper on "Model Predictive Heuristic Control." The name tells you the philosophy: **model** (you use a dynamic model of the plant), **predictive** (you simulate forward over a horizon to see where you're going), **heuristic** (the implementation was pragmatic, not mathematically pristine). Around the same time, Charlie Cutler and Brian Ramaker at Shell Oil developed Dynamic Matrix Control (DMC), which used step-response models (easy to obtain from plant data) and solved a constrained optimization online.
-
-The key insight was this: instead of computing one set of fixed gains (like LQR), **solve an optimization problem at every time step.** Use a model to predict the plant's response over a finite horizon. Find the sequence of control moves that minimizes the cost while respecting all constraints. Apply the first move. Then repeat — re-measure, re-optimize, re-apply. This is **receding-horizon control**, and it's the core of MPC.
-
-Why did this happen in the 1970s and not earlier? Three preconditions converged:
-
-1. **Computers became fast enough.** Solving a constrained quadratic program (QP) online — at every sample time — requires real-time optimization. A 10-step horizon with voltage constraints means solving a 10-variable QP. By the late 1970s, minicomputers could do this for slow processes. By the 1990s, microprocessors could do it for fast electromechanical systems. By the 2010s, you could run MPC on a motor servo at kilohertz rates.
-
-2. **The QP solvers matured.** The constrained QP at the heart of MPC is a convex optimization problem. Efficient algorithms — active-set methods, interior-point methods, and fast gradient projection — were developed through the 1980s and 1990s. Today, tailored solvers like qpOASES and OSQP can solve small QPs in microseconds.
-
-3. **There was money in it.** Shell and other process companies funded MPC development because it directly increased profit margins. Academic interest followed industrial success, not the other way around.
-
-What does MPC give you that LQR doesn't?
-
-- **Hard constraint handling.** You specify `u_min` and `u_max`, and the optimizer guarantees each control move respects them. No saturation, no windup, no patches. If the optimal unconstrained solution would exceed a limit, the controller finds the *constrained optimum* — the best you can do without violating physics.
-
-- **Preview and feedforward.** Because MPC simulates the model forward over the horizon, it can see reference changes coming and start moving *before* the error appears. Feedforward is baked into the formulation, not bolted on.
-
-- **Constraint boundary economics.** When constraints are inactive, QP-MPC reproduces the LQR solution exactly. When a constraint becomes active, the controller shifts to a different optimal trajectory — one that rides the limit — and then smoothly returns to the unconstrained control law when the constraint relaxes. This is automatic. No mode switching. No gain scheduling.
-
-The tradeoff is computational. LQR is a one-time matrix solve — compute K once, apply forever. QP-MPC requires solving a QP at every sample time. For a DC motor servo, the QP is small enough that a modern microcontroller handles it easily. For a process plant with hundreds of variables and constraints, specialized QP solvers running on dedicated hardware are standard.
-
-But QP-MPC — for all its power — still assumes a *linear* model: $x_{k+1} = A x_k + B u_k$. What happens when that assumption breaks? Rocket aerodynamics at high angle of attack. Chemical reactors with Arrhenius kinetics. Walking robots with contact dynamics. These are nonlinear, and the QP formulation — with its fixed Hessian, its convexity guarantee, its one-shot Riccati factorization — no longer applies. The next frontier is nonlinear MPC.
+![Slide 5 — 第三幕：MPC 与 QP-MPC](assets/servo-motor-controllers-slides/slide-06-refinery-qpmc.png)
 
 ---
 
-## Slide 6 — Beyond Linearity: Nonlinear MPC
+**旁白：**
 
-### The current frontier
+就在航空航天沉迷于 LQR 的同时，过程工业——炼油厂、化工厂、造纸厂——面对的是一个不同的问题。这些工厂连续运行。它们很慢（时间常数以分钟甚至小时计）。它们是强耦合 MIMO 的。而最关键的是，**它们活在约束边界上。**
 
-**Visual:** A smooth nonlinear manifold replacing the linear hyperplane. A trajectory snaking through it. DDP iterations visualized — forward rollout, backward Riccati-like sweep (now state-dependent). Labels: DDP, iLQR, SQP, Real-Time Iteration.
+一座炼油厂在紧贴着物理极限运行时最赚钱——最高温度、最高压力、最大处理量。经济最优工况几乎总是在某条约束边界上。如果你的控制器不能显式地处理约束，你就必须退回到一个"安全"工况，而每一度退缩都是利润损失。
 
-![Slide 6 — Beyond Linearity: Nonlinear MPC](assets/servo-motor-controllers-slides/slide-07-nonlinear-mpc-manifold.png)
+1960 年代的学术控制理论——优雅、最优、无约束——对此毫无用处。工厂操作员心知肚明。他们继续用 PID，保守调参，把利润留在桌子上。
 
----
+突破来自工业界，不是学术界。1978 年，Jacques Richalet 发表了"模型预测启发式控制"的论文。这个名字本身就道出了哲学：**model**（你用对象的动态模型），**predictive**（你向前仿真一个时域看未来走向），**heuristic**（实现是务实的，不是数学上无可指摘的）。差不多同时，壳牌石油的 Charlie Cutler 和 Brian Ramaker 开发了动态矩阵控制（DMC），使用阶跃响应模型（容易从工厂数据中获取），并在线上求解带约束的优化问题。
 
-**NARRATOR:**
+核心洞见是：不要计算一组固定的增益（像 LQR 那样），**而是在每个时间步求解一个优化问题。** 用模型在有限时域内预测对象的响应。找到最小化代价且满足所有约束的控制序列。只施加第一个控制动作。然后重复——重新测量，重新优化，重新施加。这就是**滚动时域控制**，MPC 的核心。
 
-Everything so far — PID, LQR, QP-MPC — assumed the plant is linear: $\dot{x} = Ax + Bu$. That assumption bought us a lot. Closed-form Riccati solutions. Convex quadratic programs with guaranteed global optimality. A Hessian matrix independent of the state, factorized once and reused forever.
+为什么这发生在 1970 年代而不是更早？三个先决条件同时成熟了：
 
-Reality is nonlinear. And when $x_{k+1} = f(x_k, u_k)$ with nonlinear $f$, all three pillars collapse:
+1. **计算机够快了。** 在线求解带约束的二次规划（QP）——在每个采样周期内——需要实时优化能力。一个 10 步时域的电压约束 QP 不过 10 个变量。到 1970 年代后期，小型机已经可以为慢速过程做这件事。到 1990 年代，微处理器可以为快速机电系统做了。到 2010 年代，你可以在 kHz 级别对电机伺服跑 MPC。
 
-1. **The cost is no longer quadratic in the control sequence.** With linear dynamics, condensing produced $J = \frac{1}{2}U^T H U + f^T U$. With nonlinear dynamics, the state trajectory becomes a nonlinear function of $U$, and the cost inherits that nonlinearity. No Riccati recursion can decompose it.
+2. **QP 求解器成熟了。** MPC 核心的带约束 QP 是一个凸优化问题。高效算法——有效集法、内点法、快速梯度投影——在 1980 到 1990 年代发展起来。如今，像 qpOASES 和 OSQP 这样的专用求解器可以在微秒级求解小规模 QP。
 
-2. **The QP is no longer convex.** $H \succeq 0$ is not guaranteed. Local minima become possible. The solver can get stuck.
+3. **有利可图。** 壳牌和其他过程公司资助了 MPC 开发，因为它直接提高了利润空间。学术兴趣跟随工业成功，而不是反过来。
 
-3. **The Hessian depends on the state.** You can't factorize it once. Every time step brings a new linearization, a new Hessian, and a new QP — or you abandon QP entirely.
+MPC 比 LQR 多给了你什么？
 
-The field responded with three classes of methods:
+- **硬约束处理。** 你指定 `u_min` 和 `u_max`，优化器保证每个控制动作都满足它们。没有饱和，没有 windup，没有补丁。如果最优无约束解会超限，控制器就找到**约束最优**——在不违反物理规律的前提下你能做到的最好。
 
-**DDP / iLQR (Differential Dynamic Programming / iterative LQR).** Instead of condensing into a single QP, you linearize the dynamics and quadratize the cost *around the current trajectory guess*, then solve the resulting LQR problem backward (the Riccati sweep) and roll forward with a line search. Repeat. Each iteration is an LQR problem, but the A and B matrices are recomputed at each time step along the trajectory. This is the workhorse of modern robotics — Boston Dynamics uses variants of this for their walking controllers.
+- **预瞄和前馈。** 因为 MPC 在时域内向前仿真模型，它能看到参考轨迹的变化即将到来，在误差出现*之前*就开始动作。前馈是内建在公式里的，不是外加的。
 
-**SQP (Sequential Quadratic Programming).** Treat the full nonlinear optimal control problem as a nonlinear program. At each iteration, form a QP approximation — linearize constraints, quadratize the Lagrangian — solve the QP for a step direction, take the step (with merit functions and line search), and repeat. SQP is more general than DDP (it handles arbitrary equality and inequality constraints, not just dynamics), but heavier.
+- **约束边界经济学。** 当约束不活跃时，QP-MPC 精确复现 LQR 的解。当某条约束变得活跃时，控制器切换到一条不同的最优轨迹——紧贴着那条限制走——然后在约束松弛时平滑地回到无约束控制律。这是自动的。没有模式切换。没有增益调度。
 
-**Real-Time Iteration (RTI).** The key insight: in a receding-horizon setting, you don't need to converge fully at each time step. The plant is moving. One or two SQP iterations per sample time, warm-started from the previous solution shifted by one step, are often enough to track a trajectory. RTI trades per-iteration accuracy for temporal consistency — and for fast systems, it's the only option.
+代价是计算量。LQR 是一次性矩阵求解——算一次 K，永远用。QP-MPC 需要每个采样时间求解一个 QP。对于直流电机伺服，QP 足够小，现代微控制器轻松搞定。对于有数百个变量和约束的过程工厂，在专用硬件上跑的专用 QP 求解器是标配。
 
-Nonlinear MPC has landed real hardware. Chemical reactors. Autonomous racing drones that re-plan trajectories at 100 Hz. Rocket landing — SpaceX's Grasshopper and Falcon 9 boosters use nonlinear MPC for the terminal landing phase, where aerodynamics and throttling nonlinearities can't be ignored.
+但 QP-MPC——无论它多强大——仍然假定了一个*线性*模型：$x_{k+1} = A x_k + B u_k$。当这个假设不成立时呢？大攻角下的火箭气动。遵循阿伦尼乌斯动力学的化学反应器。带接触动力学的行走机器人。这些都是非线性的，而 QP 的公式——它的固定 Hessian、它的凸性保证、它的一次性 Riccati 分解——不再适用。下一个前沿是非线性 MPC。
 
-The frontier is moving fast. Learned dynamics (fitting $f$ from data using neural networks). Reinforcement learning as approximate stochastic optimal control. But those are stories for another podcast. The explainer `nonlinear_mpc.md` in this project picks up where this slide leaves off.
-
----
-
-## Slide 7 — Epilogue
-
-### The motor on your desk
-
-**Visual:** The same DC motor from Slide 1. Four controller blocks arranged in a row: PID, LQR, QP-MPC, Nonlinear MPC. Below each: *Trial-and-error tuning*, *Optimal unconstrained gains*, *Constrained online optimization*, *Handling true nonlinear dynamics*. The QP-MPC block lights up. Caption: "Each generation's answer to the same question."
-
-![Slide 7 — Epilogue](assets/servo-motor-controllers-slides/slide-08-controller-comparison.png)
+> 🎬 B站提示：弹幕「壳牌：我需要赚钱，控制理论你看着办」「计算机：MPC 的爸爸是我」「线性：我尽力了，剩下的交给 DDP」
 
 ---
 
-**NARRATOR:**
+## 镜头 6 — 超越线性：非线性 MPC
 
-So why did it take a century to figure out how to control a motor?
+### 当前的前沿
 
-It didn't. The motor was never the hard part. The hard part was knowing what question to ask.
+**画面：** 一个光滑的非线性流形取代了线性超平面。一条轨迹在其间蜿蜒穿行。DDP 迭代可视化——前向 rollout，后向 Riccati 式扫描（现在是状态依赖的）。标签：DDP、iLQR、SQP、Real-Time Iteration。
 
-PID asks: *what error correction feels right?* It's fast, intuitive, and surprisingly robust. It powered the industrial revolution and still controls 90-plus percent of all feedback loops today. If your process is single-loop, well-behaved, and constraints are loose, PID is the right answer.
-
-LQR asks: *what control policy is mathematically optimal?* It emerged from the Space Race because rockets were MIMO, MIMO demanded state-space, and state-space naturally led to optimization. If your system has a good linear model and constraints aren't tight, LQR gives you provable optimality with guaranteed stability margins.
-
-QP-MPC asks: *what is the best I can do within my physical limits?* It emerged from the process industries because oil refineries live on their constraints, and leaving slack costs real money. If your system has hard limits — voltage, current, torque, temperature — QP-MPC explicitly respects them while staying as close to optimal as physics allows.
-
-Nonlinear MPC asks: *what if the physics itself is nonlinear?* When aerodynamics, chemical kinetics, or contact dynamics make $Ax + Bu$ a poor approximation, you need DDP, SQP, or real-time iteration to find a control sequence that respects the true dynamics. It's the current frontier — computationally heavier, but necessary when linearity is the wrong assumption.
-
-Each controller is the right answer for the problem as it was understood in its era. PID was enabled by mechanical feedback and empirical tuning in the age of steam. LQR was enabled by state-space theory and the Cold War's appetite for optimal guidance. QP-MPC was enabled by cheap computation and the process industry's need to operate profitably at constraint boundaries. Nonlinear MPC is enabled by faster solvers, automatic differentiation, and the demands of robots, rockets, and autonomous systems that can't be linearized away.
-
-The motor hasn't changed. But we have. And this project — the simulators, the deep-dives, the podcast you're reading — is meant to be a hands-on path through that entire evolution. Start with `pid_explorer.html`. End with `nonlinear_mpc.md`. In between, you'll have touched every major idea in modern control theory, on one motor, with no installation required.
+![Slide 6 — 超越线性：非线性 MPC](assets/servo-motor-controllers-slides/slide-07-nonlinear-mpc-manifold.png)
 
 ---
 
-## Slide 8 — Appendix: One Motor, Five Ways to Control It
+**旁白：**
 
-**Visual:** A grid of five simulation panels from the project's simulators. Top row: PID Explorer (pole-zero map + step response), Servo Motor PID (3rd-order motor with voltage traces), LQR Explorer (Q/R tuning with CARE solver). Bottom row: QP-MPC Explorer (hard constraint boundaries visible as horizontal limits), Zero-Effect Explorer (step responses under different zero placements). Overlay caption: "Five interactive simulators. One motor. No installation required."
+目前为止的一切——PID、LQR、QP-MPC——都假定了对象是线性的：$\dot{x} = Ax + Bu$。这个假设给我们带来了很多。闭式 Riccati 解。保证全局最优的凸二次规划。与状态无关的 Hessian 矩阵，分解一次，永远复用。
 
-![Slide 8 — Appendix](assets/servo-motor-controllers-slides/slide-09-simulator-grid.png)
+现实是非线性的。而当 $x_{k+1} = f(x_k, u_k)$ 中的 $f$ 是非线性时，三根支柱全部崩塌：
+
+1. **代价函数不再是控制序列的二次型。** 在线性动力学下，condensing 产生了 $J = \frac{1}{2}U^T H U + f^T U$。在非线性动力学下，状态轨迹变为 $U$ 的非线性函数，代价函数继承了这种非线性。没有 Riccati 递归能分解它。
+
+2. **QP 不再是凸的。** $H \succeq 0$ 不再保证。局部极小值成为可能。求解器可能卡住。
+
+3. **Hessian 依赖状态。** 你不能只分解一次。每个时间步都带来新的线性化、新的 Hessian、新的 QP——或者你干脆放弃 QP 框架。
+
+这个领域以三类方法做出回应：
+
+**DDP / iLQR（微分动态规划 / 迭代 LQR）。** 不 condensed 成单个 QP，而是将动力学线性化、代价二次化——*围绕当前的轨迹猜测*——然后沿着轨迹向后求解所得 LQR 问题（Riccati 扫描），再通过线搜索前向 rollout。重复迭代。每次迭代是一个 LQR 问题，但 A 和 B 矩阵在轨迹上的每个时间步都重新计算。这是现代机器人学的主力——Boston Dynamics 的行走控制器就使用了这类方法的变体。
+
+**SQP（序贯二次规划）。** 把整个非线性最优控制问题当作一个非线性规划。每次迭代中，构造一个 QP 近似——线性化约束，二次化拉格朗日函数——求解 QP 得到搜索方向，迈出一步（配合价值函数和线搜索），然后重复。SQP 比 DDP 更通用（它处理任意等式和不等式约束，不仅是动力学），但也更重。
+
+**Real-Time Iteration（RTI）。** 核心洞见：在滚动时域设置中，你不需要每个时间步都完全收敛。对象在动。每个采样时间做一两次 SQP 迭代，用上一时刻的解平移一步做热启动，往往就足够跟踪轨迹。RTI 以每次迭代的精度换取时间上的一致性——对于快速系统，这是唯一的选择。
+
+非线性 MPC 已经落到了真实硬件上。化学反应器。自主竞速无人机以 100 Hz 重新规划轨迹。火箭着陆——SpaceX 的 Grasshopper 和 Falcon 9 助推器在终端着陆阶段使用非线性 MPC，在这一阶段气动和节流的非线性不可忽视。
+
+这个前沿正在快速移动。学习动力学（用神经网络从数据中拟合 $f$）。强化学习作为近似随机最优控制。但那些是另一期播客的故事了。本项目中的 `nonlinear_mpc.md` 从这张幻灯片停下的地方继续讲下去。
 
 ---
 
-### Project File Map
+## 镜头 7 — 尾声
 
-| File | What it is | Open with |
+### 你桌上的那个电机
+
+**画面：** 镜头 1 中那台相同的直流电机。四个控制器模块排成一行：PID、LQR、QP-MPC、非线性MPC。每个下方标注：*试凑调参*、*无约束最优增益*、*带约束在线优化*、*处理真实非线性动力学*。QP-MPC 模块亮起。字幕：「每一代人，对同一个问题给出的不同答案。」
+
+![Slide 7 — 尾声](assets/servo-motor-controllers-slides/slide-08-controller-comparison.png)
+
+---
+
+**旁白：**
+
+所以为什么花了一百年才搞清楚怎么控制一个电机？
+
+其实并没有。电机从来不是难点。难点在于**知道该问什么问题。**
+
+PID 问的是：**什么误差修正感觉对？** 它快、直觉、出奇鲁棒。它驱动了工业革命，至今控制着 90% 以上的反馈回路。如果你的过程是单回路、行为良好、约束宽松，PID 就是正确答案。
+
+LQR 问的是：**什么控制策略在数学上最优？** 它从太空竞赛中脱颖而出，因为火箭是 MIMO 的，MIMO 要求状态空间，状态空间自然导向优化。如果你的系统有好的线性模型，约束不紧，LQR 给你可证明的最优性和有保证的稳定裕度。
+
+QP-MPC 问的是：**在我的物理限制之内，我能做到的最好是什么？** 它从过程工业中涌现，因为炼油厂活在约束边界上，留出裕量就是损失真金白银。如果你的系统有硬限制——电压、电流、扭矩、温度——QP-MPC 显式地尊重它们，同时尽可能接近物理允许的最优。
+
+非线性 MPC 问的是：**如果物理本身是非线性的呢？** 当空气动力学、化学动力学或接触动力学使 $Ax + Bu$ 成为一个糟糕的近似时，你需要 DDP、SQP 或实时迭代来找到尊重真实动力学的控制序列。这是当前的前沿——计算量更大，但当线性是错误假设时，它是必需的。
+
+每一种控制器都是那个年代对它理解的问题的正确答案。PID 由蒸汽时代的机械反馈和经验调参赋予可能。LQR 由冷战对最优制导的胃口和状态空间理论赋予可能。QP-MPC 由廉价算力和过程工业在约束边界上盈利的需要赋予可能。非线性 MPC 由更快的求解器、自动微分以及机器人、火箭和自主系统不能被线性化掉的需求赋予可能。
+
+电机没有变。变的是我们。而本项目——这些仿真器、这些深度文章、你正在读的这份播客稿——被设计成一条穿越整个演化史的动手实践之路。从 `pid_explorer.html` 开始，到 `nonlinear_mpc.md` 结束。在中间，你将亲手触摸现代控制理论的每一个重要概念，在同一台电机上，无需安装任何东西。
+
+> 🎬 B站提示：片尾弹幕建议刷「电机：我躺了一百年」「从查表到解QP，工程师进化史」「非线性：这才是真实世界」
+
+---
+
+## 镜头 8 — 附录：一个电机，五种控制方式
+
+**画面：** 来自项目五个仿真器的方格对比面板。上排：PID Explorer（零极点图 + 阶跃响应）、Servo Motor PID（三阶电机 + 电压轨迹）、LQR Explorer（Q/R 调参 + CARE 求解器）。下排：QP-MPC Explorer（硬约束边界可见为水平限制线）、Zero-Effect Explorer（不同零点布置下的阶跃响应）。叠加字幕：「五个交互式仿真器。一个电机。无需安装。」
+
+![Slide 8 — 附录](assets/servo-motor-controllers-slides/slide-09-simulator-grid.png)
+
+---
+
+### 项目文件地图
+
+| 文件 | 这是什么 | 打开方式 |
 |---|---|---|
-| `index.html` | Landing page — links to everything | Browser |
-| `pid_explorer.html` | PID on 2nd-order plant with pole-zero map | Browser |
-| `servo_motor_pid.html` | PID on DC motor with real physics (R, L, Kt, J, B) | Browser |
-| `lqr_explorer.html` | LQR/LQI optimal control with CARE solver | Browser |
-| `servo_qp_mpc.html` | QP-MPC with hard V/I constraints, LQR comparison | Browser |
-| `zero_effect_explorer.html` | How zeros shape step response (LHP, RHP, multiple) | Browser |
-| `poles_zeros_ode.md` | Poles and zeros explained through differential equations | Text / `mdviewer.html` |
-| `trajectory_tracking_lqr_mpc.md` | Tracking vs. regulation, feedforward design | Text / `mdviewer.html` |
-| `nonlinear_mpc.md` | Beyond linearity: DDP, SQP, real-time iteration | Text / `mdviewer.html` |
-| `The Century of Feedback - A History of Control Theory.md` | 50-min deep-dive into 250 years of feedback control | Text / `mdviewer.html` |
+| `index.html` | 入口页面——链接到所有内容 | 浏览器 |
+| `pid_explorer.html` | 带零极点图的二阶对象 PID | 浏览器 |
+| `servo_motor_pid.html` | 带真实物理参数的直流电机 PID（R, L, Kt, J, B） | 浏览器 |
+| `lqr_explorer.html` | 带 CARE 求解器的 LQR/LQI 最优控制 | 浏览器 |
+| `servo_qp_mpc.html` | 带硬电压/电流约束的 QP-MPC，含 LQR 对比 | 浏览器 |
+| `zero_effect_explorer.html` | 零点如何塑造阶跃响应（LHP、RHP、多个零点） | 浏览器 |
+| `poles_zeros_ode.md` | 通过微分方程理解极点和零点 | 文本 / `mdviewer.html` |
+| `trajectory_tracking_lqr_mpc.md` | 跟踪与调节，前馈设计 | 文本 / `mdviewer.html` |
+| `nonlinear_mpc.md` | 超越线性：DDP、SQP、实时迭代 | 文本 / `mdviewer.html` |
+| `The Century of Feedback - A History of Control Theory-zh.md` | 50 分钟深度探索反馈控制的 250 年历史 | 文本 / `mdviewer.html` |
 
-### Controller Comparison Table
+### 控制器对比表
 
-| | PID | LQR / LQI | QP-MPC | Nonlinear MPC |
+| | PID | LQR / LQI | QP-MPC | 非线性 MPC |
 |---|---|---|---|---|
-| **Era** | 1910s–1940s | 1958–1960 | 1970s–1990s | 1990s–present |
-| **Driven by** | Industrial automation, marine navigation | Space Race, missile guidance | Process industries (oil, chemicals) | Robotics, rocketry, autonomous systems |
-| **Key insight** | Three-term error feedback is good enough for most loops | Optimal control as a quadratic minimization with guaranteed margins | Receding-horizon optimization with explicit constraint handling | Sequential linearization + LQR solves handle nonlinear dynamics |
-| **Math** | Heuristic tuning (Ziegler-Nichols) | Riccati equation (CARE/DARE) | Online quadratic programming | DDP, SQP, real-time iteration |
-| **MIMO?** | No (SISO) | Yes | Yes | Yes |
-| **Constraints?** | Anti-windup patches | Saturation (destroys optimality) | Hard constraints, guaranteed satisfaction | Hard constraints on linearized subproblems |
-| **Model** | None (error only) | Linear state-space | Linear state-space | Nonlinear state-space $x_{k+1}=f(x_k,u_k)$ |
-| **Computation** | Negligible | One-time matrix solve | QP solved every sample time | Multiple QPs + line search every sample time |
-| **Best for** | Simple, well-behaved loops | MIMO systems with loose constraints | Systems operating near physical limits | Systems where linearity is the wrong assumption |
-| **The motor answer** | "Adjust Kp until it looks right" | "Here's the mathematically optimal gain" | "Here's the best I can do given the 12V supply" | "Here's the best trajectory given the true nonlinear physics" |
+| **时代** | 1910s–1940s | 1958–1960 | 1970s–1990s | 1990s–至今 |
+| **驱动来源** | 工业自动化、船舶导航 | 太空竞赛、导弹制导 | 过程工业（石油、化工） | 机器人、火箭、自主系统 |
+| **核心洞见** | 三项误差反馈"够好了" | 最优控制即二次最小化，带保证裕度 | 滚动时域优化 + 显式约束处理 | 序贯线性化 + LQR 求解处理非线性动力学 |
+| **数学工具** | 经验整定（Ziegler-Nichols） | Riccati 方程（CARE/DARE） | 在线二次规划（QP） | DDP、SQP、实时迭代 |
+| **MIMO？** | 否（SISO） | 是 | 是 | 是 |
+| **约束处理？** | 抗饱和补丁 | 饱和（破坏最优性） | 硬约束，保证满足 | 线性化子问题上的硬约束 |
+| **模型** | 无（仅误差） | 线性状态空间 | 线性状态空间 | 非线性状态空间 $x_{k+1}=f(x_k,u_k)$ |
+| **计算量** | 可忽略 | 一次性矩阵求解 | 每个采样周期求解 QP | 每个采样周期多次 QP + 线搜索 |
+| **最适合** | 简单、行为良好的回路 | 约束宽松的 MIMO 系统 | 运行在物理极限附近的系统 | 线性是错误假设的系统 |
+| **给电机的答案** | "调到看起来差不多就行" | "这是数学最优增益" | "这是 12V 电源下我能做到的最好" | "这是基于真实非线性物理的最优轨迹" |
 
 ---
 
-## Slide 9 — References & Further Reading
+## 镜头 9 — 参考文献与延伸阅读
 
-### Foundational papers
+### 基础文献
 
-1. **Ziegler, J.G. & Nichols, N.B. (1942).** "Optimum Settings for Automatic Controllers." *Transactions of the ASME.* — The paper that gave us PID tuning rules.
+1. **Ziegler, J.G. & Nichols, N.B. (1942).** "Optimum Settings for Automatic Controllers." *Transactions of the ASME.* —— 赐予我们 PID 整定法则的经典。
 
-2. **Kalman, R.E. (1960).** "Contributions to the Theory of Optimal Control." *Boletín de la Sociedad Matemática Mexicana.* — The birth of LQR and the Kalman filter, in the same year, by the same author.
+2. **Kalman, R.E. (1960).** "Contributions to the Theory of Optimal Control." *Boletín de la Sociedad Matemática Mexicana.* —— LQR 与卡尔曼滤波器的诞生，同一年，同一作者。
 
-3. **Richalet, J. et al. (1978).** "Model Predictive Heuristic Control: Applications to Industrial Processes." *Automatica.* — The paper that launched MPC as an industrial practice.
+3. **Richalet, J. et al. (1978).** "Model Predictive Heuristic Control: Applications to Industrial Processes." *Automatica.* —— 将 MPC 作为工业实践推出的论文。
 
-4. **Cutler, C.R. & Ramaker, B.L. (1980).** "Dynamic Matrix Control — A Computer Control Algorithm." *Proceedings of the Joint Automatic Control Conference.* — Shell's MPC, the most widely deployed variant in process control.
+4. **Cutler, C.R. & Ramaker, B.L. (1980).** "Dynamic Matrix Control — A Computer Control Algorithm." *Proceedings of the Joint Automatic Control Conference.* —— 壳牌的 DMC，过程控制中部署最广的 MPC 变体。
 
-### MPC and optimization
+### MPC 与优化
 
-5. **Qin, S.J. & Badgwell, T.A. (2003).** "A Survey of Industrial Model Predictive Control Technology." *Control Engineering Practice.* — A comprehensive look at MPC's evolution from research to deployed technology.
+5. **Qin, S.J. & Badgwell, T.A. (2003).** "A Survey of Industrial Model Predictive Control Technology." *Control Engineering Practice.* —— MPC 从研究到部署技术的全景综述。
 
-6. **Maciejowski, J.M. (2002).** *Predictive Control with Constraints.* Prentice Hall. — The standard textbook on MPC theory and implementation.
+6. **Maciejowski, J.M. (2002).** *Predictive Control with Constraints.* Prentice Hall. —— MPC 理论与实现的标准教材。
 
-7. **Boyd, S. & Vandenberghe, L. (2004).** *Convex Optimization.* Cambridge University Press. — The optimization theory that underpins modern QP solvers for MPC.
+7. **Boyd, S. & Vandenberghe, L. (2004).** *凸优化.* 清华大学出版社（中译本）. —— 支撑现代 QP 求解器的优化理论基础。
 
-### Nonlinear MPC and trajectory optimization
+8. **刘豹, 唐万生. (2011).** *现代控制理论.* 机械工业出版社. —— 国内本科自动化专业的经典教材，含状态空间与 LQR 的详细推导。
 
-8. **Mayne, D.Q. et al. (2000).** "Constrained Model Predictive Control: Stability and Optimality." *Automatica.* — The definitive survey establishing stability and optimality guarantees for MPC.
+### 非线性 MPC 与轨迹优化
 
-9. **Tassa, Y., Erez, T. & Todorov, E. (2012).** "Synthesis and Stabilization of Complex Behaviors through Online Trajectory Optimization." *IROS.* — iLQR / DDP for real-time nonlinear control; the approach behind much of modern legged robotics.
+9. **Mayne, D.Q. et al. (2000).** "Constrained Model Predictive Control: Stability and Optimality." *Automatica.* —— 建立 MPC 稳定性与最优性保证的权威综述。
 
-10. **Diehl, M. et al. (2002).** "Real-Time Optimization and Nonlinear Model Predictive Control of Processes Governed by Differential-Algebraic Equations." *Journal of Process Control.* — The real-time iteration (RTI) scheme that makes nonlinear MPC fast enough for online use.
+10. **Tassa, Y., Erez, T. & Todorov, E. (2012).** "Synthesis and Stabilization of Complex Behaviors through Online Trajectory Optimization." *IROS.* —— 实时非线性控制的 iLQR/DDP；支撑了现代足式机器人的大量工作。
 
-11. **Rawlings, J.B., Mayne, D.Q. & Diehl, M. (2017).** *Model Predictive Control: Theory, Computation, and Design.* Nob Hill. — The modern comprehensive MPC textbook, covering linear and nonlinear MPC.
+11. **Diehl, M. et al. (2002).** "Real-Time Optimization and Nonlinear Model Predictive Control of Processes Governed by Differential-Algebraic Equations." *Journal of Process Control.* —— 使非线性 MPC 足够快以在线使用的实时迭代（RTI）方案。
+
+12. **Rawlings, J.B., Mayne, D.Q. & Diehl, M. (2017).** *Model Predictive Control: Theory, Computation, and Design.* Nob Hill. —— 现代 MPC 综合教材，涵盖线性和非线性 MPC。
 
 ---
 
-*This document accompanies the interactive simulators and explainers in the `Controllers-from-PID-to-QP_MPC` repository. Start with `pid_explorer.html`, move to `lqr_explorer.html` and `servo_qp_mpc.html`, and end with `nonlinear_mpc.md`. The historical progression is also the pedagogical one.*
+*本文档配合 `Controllers-from-PID-to-QP_MPC` 仓库中的交互仿真器和深度文章使用。建议按 `pid_explorer.html` → `lqr_explorer.html` → `servo_qp_mpc.html` → `nonlinear_mpc.md` 的顺序体验——历史的顺序也是教学的顺序。*

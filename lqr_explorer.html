@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LQR Explorer — DC Motor Servo</title>
+<title>LQR 探索器 — 直流电机伺服</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/numeric/1.2.6/numeric.min.js"></script>
 <style>
 :root {
@@ -105,7 +105,7 @@ body {
 .readout-item .rv { font-size: 14px; font-weight: 600; color: var(--accent); font-family: var(--mono); }
 .readout-item .rl { font-size: 9px; color: var(--text-dim); text-transform: uppercase; }
 
-/* Presets */
+/* 预设 */
 .preset-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .preset-btn {
   font-size: 10px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px;
@@ -181,23 +181,30 @@ body {
   .metrics-overlay .metric { font-size: 11px; padding: 3px 8px; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>先选“平衡”预设，再调 Q（状态误差代价）与 R（控制量代价），不要直接猜 K。它把多状态权衡写成二次代价，并在模型正确、状态可得、约束不活跃时适用。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 <div class="app">
   <div class="header">
-    <h1>LQR Explorer</h1>
-    <span class="subtitle">DC Motor Servo — Optimal State Feedback</span>
+    <h1>LQR 探索器</h1>
+    <span class="subtitle">直流电机伺服 — Optimal State Feedback</span>
     <div class="badges">
-      <span class="badge unstable" id="warnBadge">UNSTABLE</span>
-      <span class="badge saturated" id="satBadge">SATURATED</span>
+      <span class="badge unstable" id="warnBadge">不稳定</span>
+      <span class="badge saturated" id="satBadge">已饱和</span>
     </div>
   </div>
 
   <div class="sidebar" id="sidebar">
-    <!-- Motor Parameters (collapsible, collapsed by default) -->
+    <!-- 电机参数 (collapsible, collapsed by default) -->
     <div class="param-group collapsed" id="motorGroup">
       <h3 onclick="this.parentElement.classList.toggle('collapsed')">
-        <span class="collapse-icon">▼</span> Motor Parameters
+        <span class="collapse-icon">▼</span> 电机参数
       </h3>
       <div class="param-body">
         <div class="param-row motor-row m-R">
@@ -235,7 +242,7 @@ body {
 
     <!-- LQR Weights -->
     <div class="param-group">
-      <h3>LQR Cost Weights</h3>
+      <h3>LQR 代价权重</h3>
       <div class="param-body">
         <div class="param-row">
           <label class="lqr-lbl">q_θ</label>
@@ -267,7 +274,7 @@ body {
 
     <!-- Computed LQR Gains -->
     <div class="param-group">
-      <h3>Optimal Gains K</h3>
+      <h3>最优增益 K</h3>
       <div class="param-body">
         <div class="gains-grid">
           <div class="gain-item"><span class="gain-label">k_θ</span><span class="gain-val k-theta" id="gvTheta">—</span></div>
@@ -286,14 +293,14 @@ body {
 
     <!-- Readout -->
     <div class="param-group">
-      <h3>Performance</h3>
+      <h3>性能</h3>
       <div class="param-body">
         <div class="readout-grid">
           <div class="readout-item"><div class="rv" id="rvZeta">—</div><div class="rl">ζ_eff</div></div>
           <div class="readout-item"><div class="rv" id="rvWn">—</div><div class="rl">ω_n_eff</div></div>
-          <div class="readout-item"><div class="rv" id="rvOS">—</div><div class="rl">Overshoot %</div></div>
-          <div class="readout-item"><div class="rv" id="rvTs">—</div><div class="rl">Settle [s]</div></div>
-          <div class="readout-item"><div class="rv" id="rvSS">—</div><div class="rl">SS Error %</div></div>
+          <div class="readout-item"><div class="rv" id="rvOS">—</div><div class="rl">超调量 %</div></div>
+          <div class="readout-item"><div class="rv" id="rvTs">—</div><div class="rl">调节时间 [s]</div></div>
+          <div class="readout-item"><div class="rv" id="rvSS">—</div><div class="rl">稳态误差 %</div></div>
           <div class="readout-item"><div class="rv" id="rvEnergy">—</div><div class="rl">∫u²dt</div></div>
         </div>
       </div>
@@ -302,7 +309,7 @@ body {
     <!-- Poles & Zeros Explained -->
     <div class="param-group collapsed" id="pzHelpGroup">
       <h3 onclick="this.parentElement.classList.toggle('collapsed')">
-        <span class="collapse-icon">▼</span> Poles &amp; Zeros Explained
+        <span class="collapse-icon">▼</span> 极点与零点说明
       </h3>
       <div class="param-body" style="font-size:11px;color:var(--text-dim);line-height:1.5;">
         <p style="margin:0 0 6px;"><strong style="color:#06d6a0;">CL poles (×):</strong> eigenvalues of <em>A−BK</em> — where the closed-loop dynamics live. All must be in LHP for stability. Real part = decay speed, imaginary part = oscillation frequency.</p>
@@ -311,30 +318,30 @@ body {
       </div>
     </div>
 
-    <!-- Presets -->
+    <!-- 预设 -->
     <div class="param-group">
-      <h3>Presets</h3>
+      <h3>预设</h3>
       <div class="param-body">
         <div class="preset-row" id="presetRow">
-          <button class="preset-btn active" data-preset="balanced">Balanced</button>
-          <button class="preset-btn" data-preset="cheapCtrl">Cheap Control</button>
-          <button class="preset-btn" data-preset="expensiveCtrl">Expensive Ctrl</button>
-          <button class="preset-btn" data-preset="posFocus">Position Focus</button>
-          <button class="preset-btn" data-preset="heavyDamp">Heavy Damping</button>
-          <button class="preset-btn" data-preset="fastInt">Fast Integrator</button>
+          <button class="preset-btn active" data-preset="balanced">平衡</button>
+          <button class="preset-btn" data-preset="cheapCtrl">低控制代价</button>
+          <button class="preset-btn" data-preset="expensiveCtrl">高控制代价</button>
+          <button class="preset-btn" data-preset="posFocus">重视位置</button>
+          <button class="preset-btn" data-preset="heavyDamp">高阻尼</button>
+          <button class="preset-btn" data-preset="fastInt">快速积分</button>
         </div>
       </div>
     </div>
 
-    <!-- PID Comparison -->
+    <!-- PID 对比 -->
     <div class="param-group">
       <h3>
-        <span style="color:var(--cyan);cursor:default;">PID Comparison</span>
+        <span style="color:var(--cyan);cursor:default;">PID 对比</span>
       </h3>
       <div class="param-body">
         <div class="toggle-row">
           <input type="checkbox" id="pidToggle">
-          <label for="pidToggle">Overlay PID response</label>
+          <label for="pidToggle">叠加显示 PID 响应</label>
         </div>
         <div class="toggle-pid-sliders" id="pidSliders">
           <div class="param-row">
@@ -357,9 +364,9 @@ body {
     </div>
   </div>
 
-  <div class="plot-step" id="plotStep">
-    <canvas id="canvasStep"></canvas>
-    <div class="metrics-overlay" id="metricsStep"></div>
+  <div class="plot-step" id="plot阶跃">
+    <canvas id="canvas阶跃"></canvas>
+    <div class="metrics-overlay" id="metrics阶跃"></div>
   </div>
   <div class="plot-pzmap" id="plotPZ">
     <canvas id="canvasPZ"></canvas>
@@ -866,7 +873,7 @@ function solveCARE(A, B, Q, Rval) {
 // The equivalent compensator from error e = r-θ to control u is approximately:
 //   C(s) = (kω·s² + kθ·s + |k∫|) / s
 // The zeros are at the roots of kω·s² + kθ·s + |k∫| = 0.
-function computeControllerZeros(lqrGains) {
+function compute控制器Zeros(lqrGains) {
   const a = lqrGains.kOmega;
   const b = lqrGains.kTheta;
   const c = Math.abs(lqrGains.kInt); // |k∫| since k∫ < 0 for motor plants
@@ -909,7 +916,7 @@ function computeLQRGains(motor, qTheta, qOmega, qCur, qInt, Rval) {
 }
 
 // Heuristic fallback when CARE fails — approximates LQR gains via PID-equivalent scaling.
-// Reference gains validated against PID {Kp:10, Kd:1, Ki:6} on default motor.
+// 参考输入 gains validated against PID {Kp:10, Kd:1, Ki:6} on default motor.
 function fallbackGains(motor, qTheta, qOmega, qCur, qInt, Rv) {
   // Base: PID-equivalent gains mapped to LQR convention
   // u = -(kθ·θ + kω·ω + kCur·i + kInt·∫e) where kInt < 0 (∫e = ∫(r-θ)dt)
@@ -983,11 +990,11 @@ function simulateLQR(motor, lqrGains, amp, tMax, nPts) {
   const useReduced = tauE < dt;
 
   if (useReduced) {
-    // Reduced-order: [θ, ω, ∫e]. Current computed algebraically.
+    // Reduced-order: [θ, ω, ∫e]. 电流 computed algebraically.
     // Self-consistent: V = -K·x, i = (V - Kt·ω)/R
     // → V = (-kθ·θ - kω·ω + kCur·Kt·ω/R - k∫·∫e) / (1 + kCur/R)
     const x = [0, 0, 0]; // [θ, ω, ∫e]
-    function lqrVoltage(xv) {
+    function lqr电压(xv) {
       const denom = 1 + kCur / Rm_;
       const Vc = (kTheta*(thetaRef - xv[0]) - kOmega*xv[1] + kCur*Kt*xv[1]/Rm_ - kInt*xv[2]) / denom;
       const Va = Math.max(-Vmax, Math.min(Vmax, Vc));
@@ -996,7 +1003,7 @@ function simulateLQR(motor, lqrGains, amp, tMax, nPts) {
     for (let k = 0; k < n; k++) {
       const tk = k * dt;
       t[k] = tk; theta[k] = x[0]; omega[k] = x[1]; intErr[k] = x[2];
-      const { Va, sat } = lqrVoltage(x);
+      const { Va, sat } = lqr电压(x);
       voltage[k] = Va;
       isSat[k] = sat ? 1 : 0;
       current[k] = (Va - Kt*x[1]) / Rm_;
@@ -1004,7 +1011,7 @@ function simulateLQR(motor, lqrGains, amp, tMax, nPts) {
       if (k === n - 1) break;
 
       function g(xv) {
-        const { Va: Va2, sat: sat2 } = lqrVoltage(xv);
+        const { Va: Va2, sat: sat2 } = lqr电压(xv);
         const iInst = (Va2 - Kt*xv[1]) / Rm_;
         const tau = 0;
         return [
@@ -1107,8 +1114,8 @@ function computeMetrics(t, theta, voltage, anySat, thetaRef) {
 /* ═══════════════════════════════════════════════════════════════════════
    CANVAS HELPERS
    ═══════════════════════════════════════════════════════════════════════ */
-const canvasStep = $('canvasStep'), canvasPZ = $('canvasPZ');
-const ctxStep = canvasStep.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
+const canvas阶跃 = $('canvas阶跃'), canvasPZ = $('canvasPZ');
+const ctx阶跃 = canvas阶跃.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
 const FONT = "'Segoe UI', system-ui, -apple-system, sans-serif";
 
 function resizeCanvas(canvas, container) {
@@ -1126,10 +1133,10 @@ function resizeCanvas(canvas, container) {
 /* ═══════════════════════════════════════════════════════════════════════
    STEP RESPONSE PLOT
    ═══════════════════════════════════════════════════════════════════════ */
-function drawStepPlot(motor, amp, lqrResult, pidResult, showPid) {
-  const container = document.getElementById('plotStep');
-  const { w, h, dpr } = resizeCanvas(canvasStep, container);
-  const ctx = ctxStep;
+function draw阶跃Plot(motor, amp, lqrResult, pidResult, showPid) {
+  const container = document.getElementById('plot阶跃');
+  const { w, h, dpr } = resizeCanvas(canvas阶跃, container);
+  const ctx = ctx阶跃;
   ctx.save(); ctx.scale(dpr, dpr);
 
   const { Vmax } = amp;
@@ -1152,8 +1159,8 @@ function drawStepPlot(motor, amp, lqrResult, pidResult, showPid) {
 
   // Grid
   ctx.strokeStyle = '#2a2a48'; ctx.lineWidth = 0.5;
-  const yStep = yMax > 3 ? 0.5 : (yMax > 1.5 ? 0.25 : 0.1);
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep) {
+  const y阶跃 = yMax > 3 ? 0.5 : (yMax > 1.5 ? 0.25 : 0.1);
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃) {
     if (Math.abs(yv) < 1e-10) continue;
     ctx.beginPath(); ctx.moveTo(margin.left, tyTheta(yv)); ctx.lineTo(margin.left+pw, tyTheta(yv)); ctx.stroke();
   }
@@ -1167,7 +1174,7 @@ function drawStepPlot(motor, amp, lqrResult, pidResult, showPid) {
   ctx.beginPath(); ctx.moveTo(margin.left+pw, margin.top); ctx.lineTo(margin.left+pw, margin.top+ph); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(margin.left, margin.top+ph); ctx.lineTo(margin.left+pw, margin.top+ph); ctx.stroke();
 
-  // Reference line at θ=1
+  // 参考输入 line at θ=1
   ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
   ctx.beginPath(); ctx.moveTo(margin.left, tyTheta(1)); ctx.lineTo(margin.left+pw, tyTheta(1)); ctx.stroke();
   ctx.setLineDash([]);
@@ -1180,8 +1187,8 @@ function drawStepPlot(motor, amp, lqrResult, pidResult, showPid) {
 
   // Left axis labels (θ)
   ctx.fillStyle = '#8888aa'; ctx.font = '10px ' + FONT; ctx.textAlign = 'right';
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep)
-    ctx.fillText(yv.toFixed(yStep<0.5?2:1), margin.left-8, tyTheta(yv)+4);
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃)
+    ctx.fillText(yv.toFixed(y阶跃<0.5?2:1), margin.left-8, tyTheta(yv)+4);
   ctx.save();
   ctx.translate(12, margin.top+ph/2); ctx.rotate(-Math.PI/2);
   ctx.fillStyle = '#06d6a0'; ctx.fillText('Angle θ [rad]', 0, 0);
@@ -1189,12 +1196,12 @@ function drawStepPlot(motor, amp, lqrResult, pidResult, showPid) {
 
   // Right axis labels (V)
   ctx.textAlign = 'left'; ctx.fillStyle = '#f77f00';
-  const vStep = Vmax > 24 ? 10 : (Vmax > 12 ? 5 : 3);
-  for (let vv = -Math.floor(Vmax/vStep)*vStep; vv <= Vmax; vv += vStep)
+  const v阶跃 = Vmax > 24 ? 10 : (Vmax > 12 ? 5 : 3);
+  for (let vv = -Math.floor(Vmax/v阶跃)*v阶跃; vv <= Vmax; vv += v阶跃)
     ctx.fillText(vv.toFixed(0), margin.left+pw+8, tyVolt(vv)+4);
   ctx.save();
   ctx.translate(w - 14, margin.top+ph/2); ctx.rotate(-Math.PI/2);
-  ctx.fillText('Voltage [V]', 0, 0);
+  ctx.fillText('电压 [V]', 0, 0);
   ctx.restore();
 
   // Time axis
@@ -1286,8 +1293,8 @@ function drawPZMap(motor, clPoles, clZeros, lqrInfo) {
 
   // Grid
   ctx.strokeStyle = '#2a2a48'; ctx.lineWidth = 0.5;
-  const gridStep = Math.max(1, Math.ceil(span / 6));
-  for (let i = Math.ceil(-span/gridStep)*gridStep; i <= span; i += gridStep) {
+  const grid阶跃 = Math.max(1, Math.ceil(span / 6));
+  for (let i = Math.ceil(-span/grid阶跃)*grid阶跃; i <= span; i += grid阶跃) {
     ctx.beginPath(); ctx.moveTo(px(i), 8); ctx.lineTo(px(i), h-8); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(8, py(i)); ctx.lineTo(w-8, py(i)); ctx.stroke();
   }
@@ -1308,10 +1315,10 @@ function drawPZMap(motor, clPoles, clZeros, lqrInfo) {
 
   // Axis labels
   ctx.fillStyle = '#8888aa'; ctx.font = '10px ' + FONT; ctx.textAlign = 'center';
-  for (let i = Math.ceil(-span/gridStep)*gridStep; i <= span; i += gridStep)
+  for (let i = Math.ceil(-span/grid阶跃)*grid阶跃; i <= span; i += grid阶跃)
     if (i !== 0) ctx.fillText(i, px(i), cy+14);
   ctx.textAlign = 'right';
-  for (let i = -Math.floor(span/gridStep)*gridStep; i <= span; i += gridStep)
+  for (let i = -Math.floor(span/grid阶跃)*grid阶跃; i <= span; i += grid阶跃)
     if (i !== 0) ctx.fillText(i, cx-5, py(i)+4);
   ctx.fillText('Re', w - 16, cy + 14);
   ctx.fillText('Im', cx - 5, 16);
@@ -1360,7 +1367,7 @@ function drawPZMap(motor, clPoles, clZeros, lqrInfo) {
     }
   }
 
-  // Controller zeros (orange ○) — from equivalent PID compensator kω·s² + kθ·s + |k∫| = 0
+  // 控制器 zeros (orange ○) — from equivalent PID compensator kω·s² + kθ·s + |k∫| = 0
   for (const z of clZeros) {
     const sz = 6;
     ctx.strokeStyle = '#f77f00'; ctx.lineWidth = 2;
@@ -1372,7 +1379,7 @@ function drawPZMap(motor, clPoles, clZeros, lqrInfo) {
   ctx.fillText('× CL poles', 16, h - 16);
   ctx.strokeStyle = '#f77f00'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(24, h - 29, 5, 0, 2*Math.PI); ctx.stroke();
-  ctx.fillStyle = '#f77f00'; ctx.fillText('○ Controller zeros', 36, h - 26);
+  ctx.fillStyle = '#f77f00'; ctx.fillText('○ 控制器 zeros', 36, h - 26);
   ctx.fillStyle = 'rgba(85,85,119,0.7)'; ctx.fillText('× OL motor poles', 16, h - 44);
 
   ctx.restore();
@@ -1439,7 +1446,7 @@ function updateInsight(motor, lqrResult, lqrInfo, metrics, showPid) {
     icon = '⚠️'; text = '<strong>CARE solver failed</strong> — try adjusting Q/R weights. The Hamiltonian may be ill-conditioned for these parameters.';
   } else if (metrics.anySat) {
     icon = '🔴';
-    text = '<strong>Voltage saturated!</strong> The LQR controller is commanding voltages beyond ±Vmax. ';
+    text = '<strong>电压 saturated!</strong> The LQR controller is commanding voltages beyond ±Vmax. ';
     text += 'Increase <em>R</em> (penalize control effort) or increase <em>Vmax</em> to give the controller more headroom.';
   } else if (metrics.osPct > 20) {
     icon = '📈';
@@ -1523,7 +1530,7 @@ function updateAll() {
     ({ zetaEff, wnEff } = analyzeDominantPoles(clPoles));
   }
 
-  // Simulation time window
+  // 仿真 time window
   let tMax;
   if (clPoles && zetaEff !== null && wnEff !== null && zetaEff > 0.01) {
     const tsEst = 4 / (zetaEff * wnEff);
@@ -1567,8 +1574,8 @@ function updateAll() {
 
     // Attach zeta/wn to lqrInfo for insight panel
     lqrInfo.zetaEff = zetaEff; lqrInfo.wnEff = wnEff;
-    const ctrlZeros = lqrInfo ? computeControllerZeros(lqrInfo) : [];
-    drawStepPlot(motor, amp, lqrResult, pidResult, showPid);
+    const ctrlZeros = lqrInfo ? compute控制器Zeros(lqrInfo) : [];
+    draw阶跃Plot(motor, amp, lqrResult, pidResult, showPid);
     drawPZMap(motor, clPoles, ctrlZeros, lqrInfo);
     updateInsight(motor, lqrResult, lqrInfo, metrics, showPid);
   } else {
@@ -1577,7 +1584,7 @@ function updateAll() {
     $('rvSS').textContent = '—'; $('rvEnergy').textContent = '—';
     $('warnBadge').style.display = 'none';
     $('satBadge').style.display = 'none';
-    drawStepPlot(motor, amp, lqrResult, null, false);
+    draw阶跃Plot(motor, amp, lqrResult, null, false);
     const { olPoles } = computeMotorPoles(motor.R, motor.L, motor.Kt, motor.J, motor.B);
     drawPZMap(motor, olPoles, [], null);
   }
@@ -1588,8 +1595,8 @@ function updateAll() {
   if (metrics.ssErr > 0.3) mHtml += '<span class="metric" style="color:#f77f00">SS err ' + metrics.ssErr.toFixed(2) + '%</span>';
   if (metrics.tr !== null) mHtml += '<span class="metric">tᵣ ' + metrics.tr.toFixed(3) + 's</span>';
   if (metrics.ts !== null) mHtml += '<span class="metric">tₛ ' + metrics.ts.toFixed(3) + 's</span>';
-  if (lqrResult.anySat) mHtml += '<span class="metric" style="color:#f72585">SATURATED</span>';
-  $('metricsStep').innerHTML = mHtml;
+  if (lqrResult.anySat) mHtml += '<span class="metric" style="color:#f72585">已饱和</span>';
+  $('metrics阶跃').innerHTML = mHtml;
 
   updatePresetHighlight();
 
@@ -1677,7 +1684,7 @@ $('pidToggle').addEventListener('change', function() {
   updateAll();
 });
 ['pidKp','pidKd','pidKi'].forEach(id => $(id).addEventListener('input', updateAll));
-// Presets
+// 预设
 document.querySelectorAll('.preset-btn').forEach(btn => {
   btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
 });
@@ -1692,7 +1699,7 @@ applyPreset('balanced');
 /* ═══════════════════════════════════════════════════════════════════════
    INITIAL INSIGHT
    ═══════════════════════════════════════════════════════════════════════ */
-console.log('LQR Explorer ready — DC Motor Servo with LQI (LQR + Integral Action)');
+console.log('LQR 探索器 ready — 直流电机伺服 with LQI (LQR + Integral Action)');
 console.log('Q = diag(q_θ, q_ω, q_i, q_∫) — position, velocity, current, integral penalties');
 console.log('R — control effort penalty');
 console.log('K = [k_θ, k_ω, k_i, k_∫] — optimal state feedback gains');

@@ -1,292 +1,292 @@
-# Observer Design: Bridging State Feedback to Output Feedback
+# 观测器 设计：将 状态反馈 桥接到输出反馈
 
-**LQR gives you $u = -Kx$. But you never measure $x$. You measure $y = Cx$ through noisy, delayed, incomplete sensors. The observer is not an add-on — it is half the controller.**
-
----
-
-## 1. The lie at the heart of state feedback
-
-Every state-space controller — LQR, pole placement, MPC — begins with the same assumption: **you know the full state vector $x$.** The control law is $u = -Kx$. It's a dot product. It's beautiful, it's optimal, it comes with guarantees (≥60° phase margin for LQR), and it rests on a fiction.
-
-In reality, you never have the full state. The sensor tells you $y$, not $x$:
-
-- **You measure position, not velocity.** A quadrature encoder gives you $\theta$. To get $\dot{\theta}$, you differentiate — which amplifies noise by $\omega$ in the frequency domain. At 10 kHz sampling, encoder quantization noise differentiated into "velocity" is unusable without heavy filtering.
-- **You measure one temperature, not the whole thermal field.** A thermocouple at one point of a reactor tells you nothing about the temperature 10 cm away, or the temperature gradient, or the heat flux. But the thermal PDE has hundreds of states.
-- **You measure acceleration, not attitude.** An IMU gives you accelerometer and gyro readings. Roll and pitch angles are *inferred* by integrating gyro rates and fusing with the gravity vector from the accelerometer — that's an observer.
-
-Using $y$ as if it were $x$ is wrong in two directions. First, $y$ is lower-dimensional — $C$ projects the state down to what the sensors see. Second, $y$ is corrupted — sensor noise, quantization, communication delay. Feeding $u = -Ky$ into your carefully designed LQR gives you a controller that is neither optimal nor, in many cases, stable.
-
-**The observer is the answer.** It reconstructs $\hat{x}$ from $y$ and $u$ using a model of the plant. Then the controller uses $\hat{x}$ as if it were $x$. This is **output feedback**: measure $y$, estimate $x$, control with $\hat{x}$.
+**LQR 为您提供 $u = -Kx$。但你永远不会衡量$x$。您通过嘈杂、延迟、不完整的传感器测量 $y = Cx$。 观测器 不是一个附加组件 — 它是控制器的一半。**
 
 ---
 
-## 2. Open-loop simulation: why you need correction
+## 1.状态反馈核心的谎言
 
-The simplest idea: run a copy of the plant model in software.
+每个状态空间控制器——LQR、极点配置、MPC——都以相同的假设开始：**你知道完整的状态向量 $x$。** 控制律是 $u = -Kx$。这是一个点积。它很漂亮，它是最优的，它有保证（LQR 的相位裕度≥60°），而且它是基于虚构的。
+
+事实上，你永远不会拥有完整的状态。传感器告诉您 $y$，而不是 $x$：
+
+- **您测量位置，而不是速度。**正交编码器为您提供 $\theta$。要获得 $\dot{\theta}$，您需要微分 — 将频域中的噪声放大为 $\omega$。在 10 kHz 采样时，如果不进行严格的滤波，编码器量化噪声将无法被分解为“速度”。
+- **您测量的是一个温度，而不是整个热场。** 反应堆某一点上的热电偶无法告诉您 10 厘米外的温度、温度梯度或热通量。但热偏微分方程有数百种状态。
+- **您测量加速度，而不是姿态。** IMU 为您提供加速度计和陀螺仪读数。滚动角和俯仰角是通过集成陀螺仪速率并与加速度计的重力矢量融合来“推断”的——这就是 观测器。
+
+使用 $y$ 就好像它是 $x$ 在两个方向上都是错误的。首先，$y$ 是低维的——$C$ 将状态投射到传感器所看到的情况。其次，$y$ 被损坏——传感器噪声、量化、通信延迟。将 $u = -Ky$ 馈送到精心设计的 LQR 中，您得到的控制器既不是最优的，在许多情况下也不是稳定的。
+
+**观测器 就是答案。** 它使用 被控对象 的模型从 $y$ 和 $u$ 重建 $\hat{x}$。然后控制器使用 $\hat{x}$，就好像它是 $x$ 一样。这是**输出反馈**：测量$y$，估计$x$，用$\hat{x}$进行控制。
+
+---
+
+## 2. 开环模拟：为什么需要修正
+
+最简单的想法：在软件中运行 被控对象 模型的副本。
 
 $$\hat{x}_{k+1} = A \hat{x}_k + B u_k$$
 
-You know $u_k$ (you computed it). You know $A$ and $B$ (from the model). Start $\hat{x}_0$ at some guess, and let the model run.
+你知道$u_k$（你计算出来的）。您知道 $A$ 和 $B$（从模型中）。根据某种猜测启动 $\hat{x}_0$，并让模型运行。
 
-This works — for about three time steps. Then three things ruin it:
+这有效——大约三个时间步长。然后三件事毁了它：
 
-1. **Unknown initial condition.** The plant starts at some $x_0$ you don't know. If $\hat{x}_0 \neq x_0$, the estimate is wrong from the start, and the error never goes away because there's no correction mechanism.
-2. **Model mismatch.** $A$ and $B$ are approximations. The real motor has friction, cogging torque, parameter drift from heating. These unmodeled dynamics cause $\hat{x}$ to diverge from $x$ over time.
-3. **Disturbances.** An unexpected load torque, a gust of wind, a voltage sag — these change $x$ in ways the open-loop model never sees.
+1. **未知的初始条件。** 被控对象 从您不知道的某个 $x_0$ 开始。如果是 $\hat{x}_0 \neq x_0$，则估计从一开始就是错误的，并且错误永远不会消失，因为没有纠正机制。
+2. **模型不匹配。** $A$ 和 $B$ 是近似值。真实的电机存在摩擦、齿槽扭矩、加热引起的参数漂移。这些未建模的动态导致 $\hat{x}$ 随着时间的推移与 $x$ 产生分歧。
+3. **干扰。** 意外的负载扭矩、一阵风、电压骤降 — 这些都会以 开环 模型从未见过的方式改变 $x$。
 
-An open-loop simulator integrates errors, it doesn't correct them. What we need is a way to **pull the estimate toward the truth** using measurements.
+开环 模拟器会集成错误，但不会纠正错误。我们需要的是一种使用测量来**将估计推向真实情况**的方法。
 
 ---
 
-## 3. The Luenberger observer: run the model, correct with measurements
+## 3. Luenberger 观测器：运行模型，通过测量进行校正
 
-David Luenberger (1964) had the key insight. Run the model, but add a correction term proportional to the **measurement error** — the difference between what you actually measure ($y_k$) and what your model predicts you should measure ($C\hat{x}_k$):
+David Luenberger (1964) 提出了关键的见解。运行模型，但添加与 **测量误差** 成比例的修正项 - 您实际测量的值 ($y_k$) 与模型预测您应该测量的值 ($C\hat{x}_k$) 之间的差异：
 
 $$\hat{x}_{k+1} = \underbrace{A \hat{x}_k + B u_k}_{\text{prediction (open-loop)}} + \underbrace{L\,(y_k - C \hat{x}_k)}_{\text{correction}}$$
 
-The signal $y_k - C\hat{x}_k$ is the **innovation** — the part of the measurement that your model didn't predict. If the model is perfect and $\hat{x} = x$, the innovation is zero (except for measurement noise). If $\hat{x}$ is wrong, the innovation tells you *in what direction* and *by how much*.
+信号 $y_k - C\hat{x}_k$ 是 **创新** - 您的模型未预测的测量部分。如果模型是完美的且 $\hat{x} = x$，则创新为零（测量噪声除外）。如果 $\hat{x}$ 错了，创新会告诉您*朝什么方向*以及*多少*。
 
-$L$ is the **observer gain matrix**. It determines how aggressively you trust the measurement vs. the model:
+$L$ 是 **观测器 增益矩阵**。它决定了您对测量与模型的信任程度：
 
-- $L$ large → trust measurements heavily, converge fast, but amplify sensor noise
-- $L$ small → trust the model, smooth noise, but converge slowly
-- $L = 0$ → open-loop simulation, no correction
+- $L$ 大 → 高度信任测量结果，收敛速度快，但会放大传感器噪声
+- $L$ 小→信任模型，平滑噪声，但收敛速度慢
+- $L = 0$ → 开环 模拟，无修正
 
-The error dynamics tell the story. Define $e_k = x_k - \hat{x}_k$:
+误差动态说明了这一点。定义$e_k = x_k - \hat{x}_k$：
 
 $$e_{k+1} = x_{k+1} - \hat{x}_{k+1} = (A x_k + B u_k) - \big(A \hat{x}_k + B u_k + L(C x_k - C \hat{x}_k)\big)$$
 $$e_{k+1} = (A - LC)\, e_k$$
 
-The observer error evolves according to the matrix $(A - LC)$. If all eigenvalues of $(A - LC)$ lie inside the unit circle (discrete-time), the error converges to zero **regardless of the initial guess**. The observer is stable. The rate of convergence is determined by how far inside the unit circle those eigenvalues are.
+观测器 误差根据矩阵 $(A - LC)$ 演变。如果 $(A - LC)$ 的所有特征值都位于单位圆内（离散时间），则无论初始猜测如何**，误差都会收敛到零。 观测器 稳定。收敛速度取决于这些特征值在单位圆内的距离。
 
-In continuous time, the Luenberger observer is:
+在连续时间内，Luenberger 观测器 为：
 
 $$\dot{\hat{x}} = A \hat{x} + B u + L (y - C \hat{x})$$
 
-and the error dynamics are $\dot{e} = (A - LC) e$. Stability requires all eigenvalues of $(A - LC)$ to have negative real parts.
+误差动态为$\dot{e} = (A - LC) e$。稳定性要求 $(A - LC)$ 的所有特征值都具有负实部。
 
 ---
 
-## 4. Observer pole placement: faster than the controller, but not too fast
+## 4. 观测器 极点配置：比控制器快，但也不会太快
 
-Designing $L$ is a pole placement problem. The eigenvalues of $(A - LC)$ are the **observer poles** — they determine how fast the estimate converges.
+设计 $L$ 是一个极点配置问题。 $(A - LC)$ 的特征值是 **观测器 极点** - 它们决定估计收敛的速度。
 
-The rule of thumb: **place observer poles 2–5× faster than the controller poles.**
+经验法则：**将 观测器 杆放置得比控制器杆快 2-5 倍。**
 
-| If controller poles are at... | Place observer poles at... | Rationale |
+|如果控制器极点位于...|将 观测器 杆放置在...|基本原理|
 |---|---|---|
-| $s = -10$ | $s = -20$ to $-50$ | The observer converges before the controller's transient matters |
-| $s = -2 \pm j3$ | $s = -4 \pm j6$ to $-10 \pm j15$ | The estimation error dies out 2–5× faster than the closed-loop response |
+|ZZToken0ZZ|$s = -20$ 至 $-50$|观测器 在控制器瞬态问题之前收敛|
+|ZZToken0ZZ|$s = -4 \pm j6$ 至 $-10 \pm j15$|估计误差消失的速度比 闭环 响应快 2-5 倍|
 
-Why "faster" is good:
+为什么“更快”是好的：
 
-- The controller acts on $\hat{x}$. If $\hat{x}$ is still converging while the plant is already responding, you're controlling a moving target — the effective dynamics are degraded.
-- During startup, $\hat{x}$ starts wrong. You want it to converge before the reference step arrives, or at least within the first few samples.
-- For LQR, the separation principle (Section 7) guarantees that the closed-loop poles are the **union** of the controller poles (from $A-BK$) and the observer poles (from $A-LC$). If the observer poles are much faster, the closed-loop response is dominated by the controller poles — exactly what you designed $K$ for.
+- 控制器作用于$\hat{x}$。如果 $\hat{x}$ 仍在收敛，而 被控对象 已经响应，则您正在控制移动目标 - 有效动态会降低。
+- 启动过程中，$\hat{x}$启动错误。您希望它在参考步骤到达之前收敛，或者至少在前几个样本内收敛。
+- 对于 LQR，分离原则（第 7 节）保证 闭环 极点是控制器极点（来自 $A-BK$）和 观测器 极点（来自 $A-LC$）的**并**。如果 观测器 极点速度更快，则 闭环 响应将由控制器极点主导——这正是您设计 $K$ 的目的。
 
-Why "too fast" is bad:
+为什么“太快”不好：
 
-- Fast observer poles → large $L$ gains → the correction term $L(y_k - C\hat{x}_k)$ amplifies measurement noise. Sensor noise enters the estimate directly, scaled by $L$.
-- Fast poles → wide bandwidth → the observer tracks high-frequency sensor artifacts, producing a noisy $\hat{x}$ that the controller then acts on. You get jittery control signals, increased actuator wear, and excitation of unmodeled high-frequency plant modes.
-- There's a fundamental trade-off: **convergence speed vs. noise sensitivity.** The Kalman filter (Section 5) resolves this optimally.
+- 快速 观测器 极点 → 大 $L$ 增益 → 校正项 $L(y_k - C\hat{x}_k)$ 放大测量噪声。传感器噪声直接进入估计值，并按 $L$ 缩放。
+- 快速极点 → 宽带宽 → 观测器 跟踪高频传感器伪影，产生噪声 $\hat{x}$，然后控制器对其进行操作。您会得到抖动的控制信号、执行器磨损增加以及未建模的高频 被控对象 模式的激励。
+- 存在一个基本的权衡：**收敛速度与噪声灵敏度。**卡尔曼滤波器（第 5 节）以最佳方式解决了这个问题。
 
-**Computing $L$ by pole placement:**
+**通过极点配置计算$L$：**
 
-The eigenvalues of $(A - LC)$ are the same as the eigenvalues of $(A^T - C^T L^T)$. This is exactly the same form as the controller pole placement problem for $(A^T - C^T K^T)$ — place the poles of $A^T - C^T \tilde{K}$ with $\tilde{K} = L^T$. This is **duality** (Section 6): design $L$ by applying pole placement to the transposed system.
+$(A - LC)$ 的特征值与 $(A^T - C^T L^T)$ 的特征值相同。这与 $(A^T - C^T K^T)$ 的控制器极点放置问题的形式完全相同 - 将 $A^T - C^T \tilde{K}$ 的极点与 $\tilde{K} = L^T$ 放置。这是**对偶性**（第 6 节）：通过将极点布局应用于转置系统来设计 $L$。
 
-In MATLAB: `L = place(A', C', poles)'` — transpose, design a "controller" for the dual system, transpose back.
+MATLAB中：`L = place(A', C', poles)'` — 转置，为双系统设计一个“控制器”，转置回来。
 
 ---
 
-## 5. The Kalman filter: when you know the noise statistics
+## 5. 卡尔曼滤波器：当你知道噪声统计数据时
 
-The Luenberger observer places poles by hand. The Kalman filter (Rudolf Kalman, 1960) chooses $L$ **optimally** by asking a statistical question:
+Luenberger 观测器 手动放置杆。卡尔曼滤波器（Rudolf Kalman，1960）通过询问统计问题来选择“$L$ **最佳**”：
 
-> Given that the plant is driven by random process noise $w_k \sim \mathcal{N}(0, Q)$ and the sensor is corrupted by measurement noise $v_k \sim \mathcal{N}(0, R)$, what gain $L_k$ minimizes the expected squared estimation error $\mathbb{E}[\|x_k - \hat{x}_k\|^2]$ at every time step?
+> 假设 被控对象 由随机过程噪声 $w_k \sim \mathcal{N}(0, Q)$ 驱动，并且传感器被测量噪声 $v_k \sim \mathcal{N}(0, R)$ 损坏，那么什么增益 $L_k$ 可以在每个时间步最小化预期平方估计误差 $\mathbb{E}[\|x_k - \hat{x}_k\|^2]$ ？
 
-The system model:
+系统型号：
 
 $$x_{k+1} = A x_k + B u_k + w_k, \qquad w_k \sim \mathcal{N}(0, Q)$$
 $$y_k = C x_k + v_k, \qquad v_k \sim \mathcal{N}(0, R)$$
 
-$Q$ is the **process noise covariance** — how much you trust the model. Large $Q$ means the model is unreliable (unmodeled dynamics, disturbances); the filter should trust measurements more.
+$Q$ 是**过程噪声协方差** — 您对模型的信任程度。大的 $Q$ 意味着模型不可靠（未建模的动态、干扰）；过滤器应该更信任测量结果。
 
-$R$ is the **measurement noise covariance** — how noisy the sensors are. Large $R$ means the sensors are bad; the filter should trust the model more.
+$R$ 是**测量噪声协方差** — 传感器的噪声大小。 $R$ 大表示传感器坏；过滤器应该更信任模型。
 
-The Kalman filter has the **exact same structure** as the Luenberger observer:
+卡尔曼滤波器与 Luenberger 观测器 具有**完全相同的结构**：
 
 $$\hat{x}_{k+1} = A \hat{x}_k + B u_k + \underbrace{L_k}_{\text{optimal gain}} (y_k - C \hat{x}_k)$$
 
-But $L_k$ is not constant — it's time-varying and computed from a **forward Riccati recursion**:
+但 $L_k$ 不是恒定的 - 它是随时间变化的，并且是根据 **前向 Riccati 递归** 计算得出的：
 
-1. **Predict** the error covariance: $P_{k+1}^- = A P_k A^T + Q$
-2. **Compute** the optimal gain: $L_k = P_k^- C^T (C P_k^- C^T + R)^{-1}$
-3. **Update** the covariance: $P_k = (I - L_k C) P_k^-$
+1. **预测**误差协方差：​​$P_{k+1}^- = A P_k A^T + Q$
+2. **计算**最佳增益：$L_k = P_k^- C^T (C P_k^- C^T + R)^{-1}$
+3. **更新**协方差：$P_k = (I - L_k C) P_k^-$
 
-In steady state, $P_k \to P_\infty$ and $L_k \to L_\infty$, and the filter becomes a steady-state Luenberger observer with the Kalman gain. The steady-state covariance $P_\infty$ solves the **Filter Algebraic Riccati Equation (FARE)**:
+在稳定状态下，$P_k \to P_\infty$ 和 $L_k \to L_\infty$，滤波器变成具有卡尔曼增益的 稳态 Luenberger 观测器。 稳态 协方差 $P_\infty$ 求解 **过滤代数 Riccati 方程 (FARE)**：
 
 $$P = A P A^T - A P C^T (C P C^T + R)^{-1} C P A^T + Q$$
 
-Compare this to the DARE (controller Riccati):
+将此与 DARE（控制器 Riccati）进行比较：
 
-| | Control (LQR) | Estimation (Kalman) |
+| |控制（LQR）|估计（卡尔曼）|
 |---|---|---|
-| **Riccati variable** | $P$ (cost-to-go) | $P$ (error covariance) |
-| **Direction** | Backward in time | Forward in time |
-| **A appears as** | $A^T P A$ | $A P A^T$ |
-| **Weighting** | $Q$ = state cost, $R$ = control cost | $Q$ = process noise, $R$ = measurement noise |
-| **Gain formula** | $K = (R + B^T P B)^{-1} B^T P A$ | $L = A P C^T (C P C^T + R)^{-1}$ |
+|**里卡蒂变量**|$P$（成本到去）|$P$（误差协方差）|
+|**方向**|时间倒退|及时向前推进|
+|**A 显示为**|ZZToken0ZZ|ZZToken0ZZ|
+|**加权**|$Q$ = 状态成本，$R$ = 控制成本|$Q$ = 过程噪声，$R$ = 测量噪声|
+|**增益公式**|ZZToken0ZZ|ZZToken0ZZ|
 
-The Kalman gain $L$ emerges from $Q$ and $R$ the way the LQR gain $K$ emerges from $Q$ and $R$. In both cases, you specify what you care about, and the Riccati equation gives you the optimal gain. The difference: LQR solves *backward* from the terminal cost; Kalman solves *forward* from the initial uncertainty.
+卡尔曼增益 $L$ 从 $Q$ 和 $R$ 中产生，就像 LQR 增益 $K$ 从 $Q$ 和 $R$ 中产生一样。在这两种情况下，您指定您关心的内容，Riccati 方程即可为您提供最佳增益。不同之处：LQR从终端成本上解决“倒退”问题；卡尔曼从最初的不确定性中“向前”求解。
 
-**Tuning the Kalman filter in practice:**
+**在实践中调整卡尔曼滤波器：**
 
-You almost never know $Q$ and $R$ exactly. They become **design knobs**:
+您几乎永远不会确切地知道 $Q$ 和 $R$。它们成为**设计旋钮**：
 
-- $Q/R$ ratio large → trust measurements, faster convergence, noisier estimate
-- $Q/R$ ratio small → trust model, smoother estimate, slower convergence
-- Diagonal $Q$ entries correspond to how much you expect each state to be perturbed by unknown effects. A motor's velocity state gets a larger $Q$ entry than its position state (velocity is affected by load torque; position is just integrated velocity, which the model handles well).
-- Diagonal $R$ entries correspond to sensor noise variance. An encoder with $\pm 1$ count quantization gets $R = 1/12$ (uniform distribution variance). An analog sensor with 10 mV RMS noise gets $R = (0.01)^2$.
+- $Q/R$ 比率大 → 信任测量，收敛速度更快，估计噪声更大
+- $Q/R$比例小→信任模型，估计更平滑，收敛速度更慢
+- 对角线 $Q$ 条目对应于您期望每个状态受到未知影响的干扰程度。电机的速度状态比其位置状态获得更大的 $Q$ 条目（速度受负载扭矩影响；位置只是积分速度，模型处理得很好）。
+- 对角 $R$ 条目对应于传感器噪声方差。具有 $\pm 1$ 计数量化的编码器获得 $R = 1/12$（均匀分布方差）。具有 10 mV RMS 噪声的模拟传感器获得 $R = (0.01)^2$。
 
 ---
 
-## 6. Duality: estimation and control are the same problem, transposed
+## 6. 对偶性：估计和控制是同一个问题，但互换了
 
-There is a deep structural relationship between control and estimation. The mathematics are identical — you just transpose the matrices and swap the direction of time.
+控制和估计之间存在着深刻的结构关系。数学原理是相同的——你只需转置矩阵并交换时间方向即可。
 
-**Primal (control):** Design $K$ so that $(A - BK)$ has eigenvalues inside the unit circle.
+**原始（控制）：** 设计$K$，使得$(A - BK)$ 在单位圆内具有特征值。
 
 $$x_{k+1} = A x_k + B u_k, \qquad u_k = -K x_k$$
 $$x_{k+1} = (A - BK) x_k$$
 
-**Dual (estimation):** Design $L$ so that $(A - LC)$ has eigenvalues inside the unit circle.
+**对偶（估计）：** 设计$L$，使$(A - LC)$ 在单位圆内具有特征值。
 
 $$e_{k+1} = (A - LC) e_k$$
 
-But the eigenvalues of $(A - LC)$ are exactly the eigenvalues of $(A^T - C^T L^T)$. So designing an observer for $(A, C)$ is **exactly** designing a controller for the transposed system $(A^T, C^T)$:
+但 $(A - LC)$ 的特征值正是 $(A^T - C^T L^T)$ 的特征值。因此，为 $(A, C)$ 设计 观测器 正是为转置系统 $(A^T, C^T)$ 设计控制器：
 
-| | Controller for $(A, B)$ | Observer for $(A, C)$ |
+| |$(A, B)$ 控制器|观测器 换 $(A, C)$|
 |---|---|---|
-| **System matrix** | $A$ | $A^T$ |
-| **Input matrix** | $B$ | $C^T$ |
-| **Gain** | $K$ | $L^T$ |
-| **Closed loop** | $A - BK$ | $A^T - C^T L^T$ |
-| **Riccati** | $P = A^T P A - \ldots + Q$ | $P = A P A^T - \ldots + Q$ |
+|**系统矩阵**|ZZToken0ZZ|ZZToken0ZZ|
+|**输入矩阵**|ZZToken0ZZ|ZZToken0ZZ|
+|**获得**|ZZToken0ZZ|ZZToken0ZZ|
+|**闭环**|ZZToken0ZZ|ZZToken0ZZ|
+|**里卡蒂**|ZZToken0ZZ|ZZToken0ZZ|
 
-This duality means:
+这种二元性意味着：
 
-- Any algorithm for controller design (pole placement, LQR, H∞) can be reused for observer design by transposing the system.
-- The MATLAB command `dlqr(A, B, Q, R)` gives you $K$. `dlqr(A', C', Q, R)` gives you $L^T$ — then $L$ is its transpose. The Kalman gain is the LQR gain of the dual system.
-- The separation principle (Section 7) is a direct consequence: the closed-loop eigenvalues of the combined system are the eigenvalues of $(A-BK)$ union the eigenvalues of $(A-LC)$. The controller and observer poles don't interact — they're decoupled by duality.
+- 通过转置系统，任何控制器设计算法（极点配置、LQR、H∞）都可以重复用于 观测器 设计。
+- MATLAB 命令 `dlqr(A, B, Q, R)` 为您提供 $K$。 `dlqr(A', C', Q, R)` 给你 $L^T$ — 那么 $L$ 就是它的转置。卡尔曼增益是对偶系统的LQR增益。
+- 分离原理（第 7 节）是直接结果：组合系统的 闭环 特征值是 $(A-BK)$ 的特征值并结合 $(A-LC)$ 的特征值。控制器和 观测器 极不相互作用——它们通过对偶性解耦。
 
 ---
 
-## 7. The separation principle: design them independently, combine them
+## 7、分离原则：独立设计、组合
 
-The separation principle is the theorem that makes output feedback tractable. It says:
+分离原理是使输出反馈易于处理的定理。它说：
 
-> Design $K$ as if you had full state feedback. Design $L$ as if the controller didn't exist. Then combine them: $u_k = -K \hat{x}_k$, where $\hat{x}$ comes from the observer. The closed-loop system is stable, and its poles are exactly the controller poles (from $A-BK$) plus the observer poles (from $A-LC$).
+> 设计 $K$ 就好像您拥有完整的 状态反馈 一样。设计 $L$ 就好像控制器不存在一样。然后将它们组合起来：$u_k = -K \hat{x}_k$，其中$\hat{x}$来自观测器。 闭环系统是稳定的，其极点正是控制器极点（来自$A-BK$）加上观测器极点（来自$A-LC$）。
 
-**Why this works.** Write the combined state $[x_k; e_k]$ where $e_k = x_k - \hat{x}_k$:
+**为什么会这样。** 写入组合状态 $[x_k; e_k]$，其中 $e_k = x_k - \hat{x}_k$：
 
 $$x_{k+1} = A x_k + B(-K \hat{x}_k) = A x_k - B K (x_k - e_k) = (A - BK) x_k + BK e_k$$
 $$e_{k+1} = (A - LC) e_k$$
 
-In matrix form:
+矩阵形式：
 
 $$\begin{bmatrix} x_{k+1} \\ e_{k+1} \end{bmatrix} = \begin{bmatrix} A - BK & BK \\ 0 & A - LC \end{bmatrix} \begin{bmatrix} x_k \\ e_k \end{bmatrix}$$
 
-The block-triangular structure means the eigenvalues are the union of the eigenvalues of the diagonal blocks: $\text{eig}(A-BK) \cup \text{eig}(A-LC)$. The controller and observer are **decoupled** in the error dynamics. The $BK$ term in the upper-right means the estimation error *does* affect the state — but it doesn't affect stability, because the error itself is stable and decays to zero.
+块三角形结构意味着特征值是对角块的特征值的并集：$\text{eig}(A-BK) \cup \text{eig}(A-LC)$。控制器和 观测器 在误差动态方面**解耦**。右上角的 $BK$ 项意味着估计误差*确实*影响状态 - 但它不会影响稳定性，因为误差本身是稳定的并且衰减到零。
 
-**When it holds (linear case):**
+**当它成立时（线性情况）：**
 
-- Linear time-invariant systems with no constraints: the separation principle is exact and proven.
-- LQG (Linear Quadratic Gaussian): LQR controller + Kalman filter = optimal output feedback for linear systems with Gaussian noise. You design $K$ via DARE, $L$ via FARE, combine them. That's LQG.
+- 无约束的线性时不变系统：分离原理是精确且经过验证的。
+- LQG（线性二次高斯）：LQR 控制器 + 卡尔曼滤波器 = 具有高斯噪声的线性系统的最佳输出反馈。您通过 DARE 设计 $K$，通过 FARE 设计 $L$，然后将它们组合起来。那是LQG。
 
-**When it breaks:**
+**当它破裂时：**
 
-| Scenario | What happens |
+|设想|会发生什么|
 |---|---|
-| **Actuator saturation** | $u_k = \text{sat}(-K \hat{x}_k)$. The actual $u_k$ differs from what the observer assumes. Model mismatch → estimation error does not decay as predicted. Integrator windup and observer windup compound. |
-| **Nonlinear plants** | The error dynamics are no longer $\dot{e} = (A - LC)e$ — they involve higher-order terms in $e$. The separation doesn't hold. Extended Kalman Filters (EKF) linearize at each step, but the separation is only approximate. |
-| **Model mismatch** | If the observer's $(A, B, C)$ differ from the true plant, the error dynamics are driven by the mismatch. The separation principle assumes perfect model knowledge. |
-| **Correlated process and measurement noise** | Kalman's derivation assumes $w_k$ and $v_k$ are independent. If they're correlated (e.g., a vibration source affects both the plant and the sensor), the separation holds for stability but optimality is lost. |
+|**执行器饱和**|$u_k = \text{sat}(-K \hat{x}_k)$。实际的 $u_k$ 与 观测器 的假设不同。模型不匹配 → 估计误差没有按预期衰减。 积分饱和 和 观测器 积分饱和 复合。|
+|**非线性 被控对象s**|误差动态不再是 $\dot{e} = (A - LC)e$——它们涉及 $e$ 中的高阶项。分离是站不住脚的。扩展卡尔曼滤波器 (EKF) 在每一步都进行线性化，但分离只是近似的。|
+|**型号不匹配**|如果 观测器 的 $(A, B, C)$ 与真实的 被控对象 不同，则误差动态是由不匹配驱动的。分离原理假设有完美的模型知识。|
+|**相关的过程和测量噪声**|卡尔曼推导假设 $w_k$ 和 $v_k$ 是独立的。如果它们是相关的（例如，振动源同时影响 被控对象 和传感器），则分离可以保持稳定性，但会失去最佳性。|
 
-**The practical takeaway:** for linear systems far from saturation, the separation principle works and you can treat controller design and observer design as independent tasks. This is why LQR + Luenberger is the standard architecture in motion control, aerospace, and process control. For nonlinear systems or systems that saturate, you need more sophisticated combinations (moving horizon estimation + nonlinear MPC, for instance).
+**实用要点：**对于远离 饱和 的线性系统，分离原理有效，您可以将控制器设计和 观测器 设计视为独立的任务。这就是为什么 LQR + Luenberger 成为运动控制、航空航天和过程控制领域的标准架构。对于非线性系统或饱和系统，您需要更复杂的组合（例如，移动水平估计 + 非线性 MPC）。
 
 ---
 
-## 8. The observer in practice: what the textbook doesn't tell you
+## 8. 观测器 的实践：教科书没有告诉你的事情
 
-### 8.1 The model is always wrong
+### 8.1 模型总是错误的
 
-The observer runs a model in parallel. If $A$ and $B$ are wrong, the prediction step produces garbage. The correction term $L(y - C\hat{x})$ can compensate — but only within the bandwidth of the observer. Slow parameter drift (motor heating) the observer can track. Unmodeled nonlinearities (static friction, backlash) it cannot — they produce persistent innovation that the observer tries to correct, resulting in a biased estimate.
+观测器 并行运行模型。如果 $A$ 和 $B$ 错误，则预测步骤会产生垃圾。校正项 $L(y - C\hat{x})$ 可以进行补偿，但仅限于 观测器 的带宽内。 观测器 可以跟踪缓慢的参数漂移（电机发热）。未建模的非线性（静摩擦、间隙）无法实现——它们会产生持续的创新，而 观测器 试图纠​​正这些创新，从而导致估计有偏差。
 
-**Remedy:** treat parameter uncertainty as process noise. Increase the corresponding diagonal entries in $Q$ (Kalman) or slow down the observer poles (Luenberger). You'll get a smoother estimate that lags reality — a better trade-off than a fast, wrong estimate.
+**补救措施：** 将参数不确定性视为过程噪声。增加 $Q$ (卡尔曼) 中相应的对角线条目或减慢 观测器 极点 (Luenberger)。您将得到一个滞后于现实的更平滑的估计——比快速、错误的估计更好的权衡。
 
-### 8.2 Sensor bias
+### 8.2 传感器偏差
 
-Most sensors have DC offsets. A gyro has a bias that drifts with temperature. An accelerometer has a gravity component that depends on mounting alignment. An encoder has an unknown zero position.
+大多数传感器都有直流偏移。陀螺仪具有随温度漂移的偏差。加速度计具有取决于安装对齐的重力分量。编码器具有未知的零位置。
 
-The innovation $y_k - C\hat{x}_k$ contains a persistent bias term. The observer cannot distinguish sensor bias from a genuine state error — both produce the same innovation signature. The result: the estimate converges to a biased value.
+创新 $y_k - C\hat{x}_k$ 包含持续偏差项。 观测器 无法区分传感器偏差和真正的状态错误——两者都会产生相同的创新签名。结果：估计收敛到一个有偏差的值。
 
-**Remedy: augment the state.** Add the bias as an unknown constant state:
+**补救措施：增强状态。** 将偏差添加为未知的常量状态：
 
 $$x_{\text{aug}} = \begin{bmatrix} x \\ b \end{bmatrix}, \qquad b_{k+1} = b_k$$
 
-The observer now estimates both the plant state and the sensor bias simultaneously. This is **bias estimation** and it's the standard approach in attitude estimation (estimating gyro bias along with attitude quaternion) and GPS/INS integration.
+观测器 现在同时估计 被控对象 状态和传感器偏置。这是**偏差估计**，它是姿态估计（估计陀螺仪偏差以及姿态四元数）和 GPS/INS 集成的标准方法。
 
-### 8.3 Missing measurements
+### 8.3 缺失测量值
 
-Sensors fail. GPS drops out in tunnels. Encoders skip counts. Cameras are occluded. The observer must handle periods with no measurement.
+传感器失效。 GPS 在隧道中失效。编码器跳过计数。相机被遮挡。 观测器 必须处理没有测量的周期。
 
-During a measurement dropout, the observer runs open-loop: $\hat{x}_{k+1} = A\hat{x}_k + Bu_k$ (set $L = 0$ for that sample). The error grows as $e_{k+1} = A e_k$. If $A$ is stable (the plant itself is stable), the error is bounded. If $A$ is unstable (inverted pendulum, rocket), the error grows without bound — you need backup sensors or a different strategy.
+在测量丢失期间，观测器 运行 开环: $\hat{x}_{k+1} = A\hat{x}_k + Bu_k$（为该样本设置 $L = 0$）。错误增长为 $e_{k+1} = A e_k$。如果 $A$ 稳定（被控对象 本身稳定），则误差是有限的。如果 $A$ 不稳定（倒立摆、火箭），误差就会无限增大——您需要备用传感器或不同的策略。
 
-**Multi-rate Kalman filters** handle measurements arriving at different rates. GPS at 1 Hz, IMU at 100 Hz, camera at 30 Hz. The filter predicts at the IMU rate (100 Hz) and only applies the correction step when a measurement arrives. Each sensor gets its own $C$ matrix and $R$ covariance. This is the architecture of every drone flight controller.
+**多速率卡尔曼滤波器**处理以不同速率到达的测量结果。 GPS 频率为 1 Hz，IMU 频率为 100 Hz，相机频率为 30 Hz。滤波器以 IMU 速率 (100 Hz) 进行预测，并且仅在测量到达时应用校正步骤。每个传感器都有自己的 $C$ 矩阵和 $R$ 协方差。这是每个无人机飞行控制器的架构。
 
-### 8.4 Observer windup
+### 8.4 观测器 积分饱和
 
-When the actuator saturates, the actual $u_k$ is less than commanded. The observer runs with the commanded $u_k$ — but the plant received less. The innovation spikes. The observer overcorrects. The estimate diverges.
+当执行器饱和时，实际的 $u_k$ 小于命令值。 观测器 与命令的 $u_k$ 一起运行 - 但 被控对象 收到的信息较少。创新激增。 观测器 矫枉过正。估计存在分歧。
 
-**Remedy:** feed the **actual** (saturated) $u_k$ to the observer, not the commanded $u_k$. This is observer anti-windup and it's as important as integrator anti-windup. Any system with saturation must do this.
+**补救措施：**将**实际**（饱和）$u_k$ 馈送到 观测器，而不是命令的 $u_k$。这是观测器 抗积分饱和，它与积分器 抗积分饱和一样重要。任何具有 饱和 的系统都必须这样做。
 
 ---
 
-## 9. Connection to this project
+## 9. 与本项目的连接
 
-| Doc | The observer connection |
+|医生|观测器 连接|
 |---|---|
-| `lqr_explorer.html` | Assumes full state feedback — $u = -Kx$ with both position and velocity "measured." This is pedagogically clean but physically impossible. To make the LQR explorer work on real hardware, you'd add a Luenberger observer between the encoder reading and the LQR gain, estimating velocity from position. |
-| `servo_motor_pid.html` | PID uses $y$ (position) directly. Derivative action approximates velocity by differencing — which is a trivial observer (model = zero-order hold of position). The noise amplification you see when increasing $K_d$ is the observer problem in miniature: poor noise model, ad-hoc filtering. |
-| `servo_qp_mpc.html` | The MPC uses full state in its prediction model. A real MPC deployment runs a Kalman filter upstream — the MPC's initial condition is $\hat{x}_{k \mid k}$ from the estimator, not $x_k$ (which is unknown). |
-| `core_problems_controller_design.md` | Problem #1 (Measurement) — the observer is the solution. The table in that doc maps the entire measurement problem space: Kalman, Luenberger, Smith predictor. This doc dives deep into the first two. |
-| `care_vs_dare.md` | The DARE solves for $K$ in LQR. The FARE (Filter ARE) solves for $P$ in the Kalman filter — same algebraic structure, transposed. The DARE-to-FARE duality is one of the most elegant results in control. |
-| `trajectory_tracking_lqr_mpc.md` | Tracking requires knowing the current state to compute the error from the reference trajectory. An observer provides that state from measurements. Without it, trajectory tracking is open-loop prediction. |
-| `bellman_to_lqr.md` | The DP recursion that produces LQR starts from full-state knowledge. The observer is the missing piece that makes DP-based control realizable from partial measurements. |
-| `kalman_filter_basics.md` | (planned) The Kalman filter as a standalone topic: derivation from Bayes' rule, the update equations, the information form. This doc provides the structural context — why Kalman filters exist in the first place. |
+|ZZToken0ZZ|假设完整的 状态反馈 — $u = -Kx$ 位置和速度均已“测量”。这在教学上是干净的，但在物理上是不可能的。为了使 LQR 浏览器在真实硬件上工作，您需要在编码器读数和 LQR 增益之间添加 Luenberger 观测器，从而根据位置估计速度。|
+|ZZToken0ZZ|PID直接使用$y$（位置）。微分作用通过差分来近似速度——这是一个简单的 观测器（模型 = 零阶位置保持）。增加 $K_d$ 时看到的噪声放大是 观测器 问题的缩影：较差的噪声模型、临时过滤。|
+|ZZToken0ZZ|MPC 在其预测模型中使用完整状态。真正的 MPC 部署在上游运行卡尔曼滤波器 - MPC 的初始条件是来自估计器的 $\hat{x}_{k \mid k}$，而不是 $x_k$（未知）。|
+|ZZToken0ZZ|问题#1（测量）——观测器 是解决方案。该文档中的表格映射了整个测量问题空间：卡尔曼、伦伯格、史密斯预测器。本文档深入探讨了前两个。|
+|ZZToken0ZZ|DARE 在 LQR 中求解 $K$。 FARE（滤波器 ARE）在卡尔曼滤波器中求解 $P$ — 相同的代数结构，转置。 DARE 到 FARE 的二元性是控制中最优雅的结果之一。|
+|ZZToken0ZZ|跟踪需要了解当前状态才能计算参考轨迹的误差。 观测器 通过测量提供该状态。没有它，轨迹跟踪就是 开环 预测。|
+|ZZToken0ZZ|产生 LQR 的 DP 递归从全状态知识开始。 观测器 是通过部分测量实现基于 DP 的控制的缺失部分。|
+|ZZToken0ZZ|（计划）卡尔曼滤波器作为独立主题：贝叶斯规则的推导、更新方程、信息形式。本文档提供了结构背景——卡尔曼滤波器最初存在的原因。|
 
-**The deeper pattern:** Every controller in this project — PID, LQR, MPC — needs to know the state. PID gets away with using $y$ directly because industrial processes are often first-order (position *is* the state, no hidden dynamics). LQR exposes the gap explicitly: it demands $x$, forcing you to confront the measurement problem. MPC's prediction horizon makes the gap even wider: wrong initial state → wrong prediction → wrong control. The observer is not optional infrastructure — it is the mechanism that connects the mathematical controller to the physical plant.
+**更深层次的模式：** 该项目中的每个控制器 - PID、LQR、MPC - 都需要知道状态。 PID 可以直接使用 $y$，因为工业过程通常是一阶的（位置*就是*状态，没有隐藏的动态）。 LQR 明确地暴露了差距：它需要 $x$，迫使你面对测量问题。 MPC的预测范围使得差距变得更大：错误的初始状态→错误的预测→错误的控制。 观测器 不是可选的基础设施 - 它是将数学控制器连接到物理 被控对象 的机制。
 
 ---
 
-## 10. Further reading
+## 10. 进一步阅读
 
-**Foundational — the original papers:**
-- Luenberger, D.G. (1964). "Observing the State of a Linear System." *IEEE Trans. Military Electronics*, 8(2), 74–80. — The paper that introduced the observer structure. Remarkably readable.
-- Kalman, R.E. (1960). "A New Approach to Linear Filtering and Prediction Problems." *ASME J. Basic Engineering*, 82(1), 35–45. — The Kalman filter. Dense but rewarding. The appendix proves the optimality of the gain.
+**基础——原始论文：**
+- 伦伯格，D.G. （1964）。 “观察线性系统的状态。” *IEEE 传输。军事电子*，8(2)，74–80。 — 介绍 观测器 结构的论文。非常可读。
+- 卡尔曼，R.E. （1960）。 “线性过滤和预测问题的新方法。” *ASME J. 基础工程*, 82(1), 35–45。 — 卡尔曼滤波器。密集但有益。附录证明了增益的最优性。
 
-**Textbook treatments — from applied to theoretical:**
-- Franklin, G.F., Powell, J.D., & Workman, M.L. (1998). *Digital Control of Dynamic Systems*, 3rd ed. Ellis-Kagle Press. — Chapters 8–9 cover observer design and the separation principle with worked examples. The most practical treatment.
-- Åström, K.J. & Wittenmark, B. (1997). *Computer-Controlled Systems*, 3rd ed. Prentice-Hall. — Chapter 6 on pole-placement design with observers; Chapter 7 on the Kalman filter.
-- Anderson, B.D.O. & Moore, J.B. (1979). *Optimal Filtering*. Prentice-Hall. — The definitive text on Kalman filtering. Rigorous, complete. Chapters 3–4 cover the discrete-time filter and its properties.
+**教科书治疗——从应用到理论：**
+- 富兰克林 (G.F.)、鲍威尔 (J.D.) 和沃克曼 (M.L.) （1998）。 *动态系统的数字控制*，第三版。埃利斯-卡格尔出版社。 — 第 8-9 章介绍了 观测器 设计和分离原理以及实例。最实用的治疗方法。
+- 奥斯特罗姆，K.J. ＆维滕马克，B.（1997）。 *计算机控制系统*，第三版。普伦蒂斯·霍尔。 — 第 6 章关于 观测器 的极点配置设计；第 7 章介绍卡尔曼滤波器。
+- 安德森，B.D.O. ＆摩尔，J.B.（1979）。 *最佳过滤*。普伦蒂斯·霍尔。 — 卡尔曼滤波的权威文本。严谨、完整。第 3-4 章介绍了离散时间滤波器及其属性。
 
-**Duality and the separation principle:**
-- Doyle, J.C., Francis, B.A., & Tannenbaum, A.R. (1992). *Feedback Control Theory*. Macmillan. — Chapter 6 presents the separation principle as a unified result within the Youla parameterization framework.
-- Zhou, K., Doyle, J.C., & Glover, K. (1996). *Robust and Optimal Control*. Prentice-Hall. — Chapter 14 on LQG and the separation principle; the mathematical structure in full generality.
+**对偶性和分离原理：**
+- Doyle, J.C.、Francis, B.A. 和 Tannenbaum, A.R. （1992）。 *反馈控制理论*。麦克米伦。 — 第 6 章将分离原理呈现为 Youla 参数化框架内的统一结果。
+- 周，K.，多伊尔，J.C.，＆格洛弗，K.（1996）。 *稳健且最佳的控制*。普伦蒂斯·霍尔。 ——第14章LQG和分离原则；完全通用的数学结构。
 
-**Practical estimation — implementation-focused:**
-- Grewal, M.S. & Andrews, A.P. (2014). *Kalman Filtering: Theory and Practice Using MATLAB*, 4th ed. Wiley. — Implementation details: covariance propagation, numerical stability (Joseph form, UD factorization, square-root filtering), multi-rate and sequential updates.
-- Brown, R.G. & Hwang, P.Y.C. (2012). *Introduction to Random Signals and Applied Kalman Filtering*, 4th ed. Wiley. — Accessible introduction with MATLAB code. Good treatment of sensor bias estimation and GPS/INS integration.
+**实际估算——以实施为重点：**
+- 格雷沃尔，M.S. ＆安德鲁斯，A.P.（2014）。 *卡尔曼滤波：使用 MATLAB 的理论与实践*，第 4 版。威利。 — 实现细节：协方差传播、数值稳定性（约瑟夫形式、UD 分解、平方根滤波）、多速率和顺序更新。
+- 布朗，R.G. ＆黄，P.Y.C. （2012）。 *随机信号和应用卡尔曼滤波简介*，第 4 版。威利。 — 通过 MATLAB 代码进行简单易懂的介绍。很好地处理了传感器偏差估计和 GPS/INS 集成。
 
-**The observer in motion control:**
-- Ellis, G. (2012). *Control System Design Guide*, 4th ed. Butterworth-Heinemann. — Chapter 13 on the Luenberger observer in servo drives: velocity estimation from encoder position, practical tuning rules, acceleration feedforward.
+**运动控制中的观测器：**
+- 埃利斯，G.（2012）。 *控制系统设计指南*，第四版。巴特沃斯-海涅曼。 — 第 13 章介绍伺服驱动器中的 Luenberger 观测器：根据编码器位置估计速度、实用调整规则、加速度 前馈。

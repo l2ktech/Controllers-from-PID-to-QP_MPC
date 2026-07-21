@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Digital Control and Sampling: What Changes When You Go from s to z</title>
+<title>数字控制和采样：从 s 到 z 时会发生什么变化</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,143 +169,143 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# Digital Control and Sampling: What Changes When You Go from s to z
+# 数字控制和采样：从 s 到 z 时会发生什么变化
 
-**You've designed a beautiful continuous-time controller — lead-lag, LQR, H∞, whatever. Now you need it to run on a microcontroller that reads sensors every millisecond and updates actuators every millisecond. The controller that worked perfectly in continuous time might oscillate, overshoot, or even go unstable when you discretise it. Why? Because sampling changes the rules. This document explains exactly what changes, why, and how to get it right.**
+**您已经设计了一个漂亮的连续时间控制器——超前-滞后、LQR、H∞，等等。现在，您需要它在微控制器上运行，该微控制器每毫秒读取传感器并每毫秒更新执行器。在连续时间内完美工作的控制器可能会振荡、超调，甚至在离散时变得不稳定。为什么？因为抽样改变了规则。本文档准确解释了哪些变化、原因以及如何正确实施。**
 
 ---
 
-## 1. The moment you sample: information loss
+## 1. 采样的那一刻：信息丢失
 
-Picture a continuous signal — a sine wave, say. You measure it every $T_s$ seconds (the sample period). Between samples, you know nothing. The signal could spike, oscillate, go anywhere — and your controller is blind to it.
+想象一个连续信号——比如正弦波。您每隔 $T_s$ 秒（采样周期）测量一次。在样本之间，你一无所知。信号可能会尖峰、振荡、传播到任何地方——而你的控制器却对它视而不见。
 
-This is the central fact of digital control: **sampling discards information.** A continuous signal $y(t)$ contains values at every instant. Its sampled version $y[k] = y(k T_s)$ contains only a discrete set of snapshots. Everything between $k T_s$ and $(k+1) T_s$ is lost.
+这是数字控制的核心事实：**采样会丢弃信息。**连续信号 $y(t)$ 包含每个瞬间的值。其采样版本 $y[k] = y(k T_s)$ 仅包含一组离散的快照。 $k T_s$ 和 $(k+1) T_s$ 之间的所有内容都会丢失。
 
-The question is: under what conditions can we still reconstruct the original signal? And what happens when we can't?
+问题是：在什么条件下我们仍然可以重建原始信号？当我们不能时会发生什么？
 
-### 1.1 Aliasing: when a fast signal impersonates a slow one
+### 1.1 混叠：当快速信号冒充慢速信号时
 
-Here is the most important phenomenon in sampled-data systems. Take a sine wave at 9 Hz, and sample it at 10 Hz. The samples you get are identical to the samples of a 1 Hz sine wave:
+这是采样数据系统中最重要的现象。取 9 Hz 的正弦波，并以 10 Hz 的频率采样。您获得的样本与 1 Hz 正弦波的样本相同：
 
 ```
 True signal:   9 Hz sine    →  samples at 10 Hz  →  exactly matches 1 Hz sine samples
 ```
 
-The 9 Hz signal has *aliased* to 1 Hz. Your controller sees a 1 Hz oscillation and responds to it — but the actual system is oscillating at 9 Hz. The controller acts on a fiction.
+9 Hz 信号已“混叠”至 1 Hz。您的控制器看到 1 Hz 振荡并对其做出响应 - 但实际系统以 9 Hz 振荡。控制器根据虚构进行操作。
 
-The rule, due to Nyquist (1928) and Shannon (1949), is:
+由 Nyquist (1928) 和 Shannon (1949) 提出的规则是：
 
-> **You must sample at least twice as fast as the highest frequency present in the signal.**
+> **您的采样速度必须至少是信号中最高频率的两倍。**
 
 $$f_s > 2 f_{\max}$$
 
-The frequency $f_s/2$ is the **Nyquist frequency**. Any frequency component above $f_s/2$ folds back — aliases — into the range $[0, f_s/2]$. The folding is symmetric: a signal at $f_s/2 + \Delta f$ aliases to $f_s/2 - \Delta f$.
+频率 $f_s/2$ 是 **奈奎斯特频率**。 $f_s/2$ 以上的任何频率分量都会折回（别名）到 $[0, f_s/2]$ 范围内。折叠是对称的：$f_s/2 + \Delta f$ 处的信号别名为 $f_s/2 - \Delta f$。
 
-### 1.2 The anti-aliasing filter: a low-pass before the ADC
+### 1.2 抗混叠滤波器：ADC 之前的低通滤波器
 
-The fix is an analog low-pass filter placed *before* the sampler. Its cutoff is set below $f_s/2$. Any frequency above the Nyquist limit is attenuated into irrelevance before it reaches the ADC. After that, the sampled signal faithfully represents the continuous one.
+解决方法是在采样器“之前”放置一个模拟低通滤波器。其截止值设置在 $f_s/2$ 以下。任何高于奈奎斯特极限的频率在到达 ADC 之前都会衰减到无关紧要的程度。此后，采样信号忠实地代表了连续信号。
 
-In practice, this means:
+在实践中，这意味着：
 
-- **Choose your sample rate** based on the closed-loop bandwidth you need. Rule of thumb: $f_s \geq 20 \times$ the desired bandwidth. (If you want 50 Hz bandwidth, sample at $\ge 1$ kHz.)
-- **Place an anti-aliasing filter** with cutoff at roughly $f_s/4$ to $f_s/3$ — well below Nyquist, with enough roll-off to suppress everything above $f_s/2$.
+- **根据您需要的 闭环 带宽选择您的采样率**。经验法则：$f_s \geq 20 \times$ 所需的带宽。 （如果您需要 50 Hz 带宽，请以 $\ge 1$ kHz 采样。）
+- **放置一个抗混叠滤波器**，其截止点大约为 $f_s/4$ 到 $f_s/3$ — 远低于奈奎斯特，具有足够的滚降来抑制高于 $f_s/2$ 的所有内容。
 
 ---
 
-## 2. The zero-order hold: what happens between samples
+## 2. 零阶保持：样本之间会发生什么
 
-Your controller computes a control signal $u[k]$ based on the sampled output $y[k]$. But the plant is continuous — it needs $u(t)$, not $u[k]$. The simplest approach: **hold $u[k]$ constant until the next sample.** This is the zero-order hold (ZOH).
+您的控制器根据采样输出 $y[k]$ 计算控制信号 $u[k]$。但被控对象是连续的——它需要$u(t)$，而不是$u[k]$。最简单的方法：**保持 $u[k]$ 恒定，直到下一个采样。**这是零阶保持 (ZOH)。
 
 $$u(t) = u[k] \quad \text{for} \quad k T_s \leq t < (k+1) T_s$$
 
-The ZOH is a staircase approximation of the desired continuous signal. It introduces two effects:
+ZOH 是所需连续信号的阶梯近似。它引入了两个效果：
 
-### 2.1 Phase lag: half a sample period of delay
+### 2.1 相位滞后：延迟半个采样周期
 
-A ZOH produces a signal that is, on average, delayed by $T_s/2$ relative to the underlying continuous signal. In the frequency domain, this is a phase lag:
+ZOH 产生的信号相对于底层连续信号平均延迟 $T_s/2$。在频域中，这是相位滞后：
 
 $$\angle \text{ZOH}(j\omega) = -\frac{\omega T_s}{2}$$
 
-At the Nyquist frequency ($\omega = \pi / T_s$), the phase lag is $-90^\circ$. In real control loops, this is often the dominant source of phase loss. If your continuous-time design had 60° of phase margin, a ZOH at 10× bandwidth eats about 18° of it. At 5× bandwidth, it eats 36°. This is why you can't just sample at twice the bandwidth and call it done — the ZOH destroys your phase margin.
+在奈奎斯特频率 ($\omega = \pi / T_s$) 处，相位滞后为 $-90^\circ$。在实际控制环路中，这通常是缺相的主要来源。如果您的连续时间设计具有 60° 的相位裕度，则 10 倍带宽的 ZOH 会消耗大约 18°。在 5 倍带宽下，它吃掉 36°。这就是为什么您不能仅以两倍带宽进行采样并认为完成的原因 — ZOH 会破坏您的相位裕度。
 
-### 2.2 Magnitude roll-off
+### 2.2 幅度滚降
 
-The ZOH transfer function is:
+ZOH 传递函数为：
 
 $$G_{\text{ZOH}}(s) = \frac{1 - e^{-s T_s}}{s}$$
 
-Its magnitude is:
+其大小为：
 
 $$|G_{\text{ZOH}}(j\omega)| = T_s \cdot \frac{\sin(\omega T_s/2)}{\omega T_s/2} = T_s \cdot \text{sinc}\left(\frac{\omega T_s}{2}\right)$$
 
-At the Nyquist frequency, this is $2/\pi \approx 0.637$ — a 3.9 dB drop. At lower frequencies the roll-off is modest, but it's not zero. At one-tenth the Nyquist frequency, the attenuation is about 0.4 dB.
+在奈奎斯特频率下，这是 $2/\pi \approx 0.637$ — 下降了 3.9 dB。在较低频率下，滚降是适度的，但它不是零。在十分之一奈奎斯特频率时，衰减约为 0.4 dB。
 
 ---
 
-## 3. The z-transform: the right tool for discrete-time
+## 3. z 变换：离散时间的正确工具
 
-### 3.1 What it is
+### 3.1 它是什么
 
-The Laplace transform maps continuous-time signals to the s-plane: differentiation becomes multiplication by $s$, integration becomes $1/s$. The **z-transform** does the same for discrete-time sequences: a one-step delay becomes multiplication by $z^{-1}$.
+拉普拉斯变换将连续时间信号映射到 s 平面：微分变为乘以 $s$，积分变为 $1/s$。 **z 变换**对离散时间序列执行相同的操作：一步延迟变为 $z^{-1}$ 的乘法。
 
 $$\mathcal{Z}\{x[k-1]\} = z^{-1} X(z)$$
 $$\mathcal{Z}\{x[k+1]\} = z X(z) - z x[0]$$
 
-A discrete-time difference equation:
+离散时间差分方程：
 
 $$y[k] + a_1 y[k-1] + a_2 y[k-2] = b_0 u[k] + b_1 u[k-1]$$
 
-becomes a transfer function by taking the z-transform (assuming zero initial conditions):
+通过进行 z 变换变为传递函数（假设初始条件为零）：
 
 $$\frac{Y(z)}{U(z)} = \frac{b_0 + b_1 z^{-1}}{1 + a_1 z^{-1} + a_2 z^{-2}} = \frac{b_0 z^2 + b_1 z}{z^2 + a_1 z + a_2}$$
 
-### 3.2 The mapping: $z = e^{s T_s}$
+### 3.2 映射：$z = e^{s T_s}$
 
-The crucial relationship:
+关键关系：
 
 $$z = e^{s T_s}$$
 
-Let $s = \sigma + j\omega$. Then $z = e^{\sigma T_s} e^{j\omega T_s} = e^{\sigma T_s} \angle \, \omega T_s$. The s-plane maps to the z-plane as follows:
+让$s = \sigma + j\omega$。然后是$z = e^{\sigma T_s} e^{j\omega T_s} = e^{\sigma T_s} \angle \, \omega T_s$。 s 平面映射到 z 平面如下：
 
-| s-plane region | Maps to z-plane | Meaning |
+|s平面区域|映射到 z 平面|意义|
 |---------------|-----------------|---------|
-| Left half-plane ($\sigma < 0$) | Inside the unit circle ($|z| < 1$) | Stable |
-| Imaginary axis ($\sigma = 0$) | Unit circle ($|z| = 1$) | Marginally stable (oscillatory) |
-| Right half-plane ($\sigma > 0$) | Outside the unit circle ($|z| > 1$) | Unstable |
+|左半平面 ($\sigma < 0$)|在单位圆内（$|z| < 1$) |稳定的|
+|虚轴 ($\sigma = 0$)|单位圆（$|z| = 1$) |边际稳定（振荡）|
+|右半平面 ($\sigma > 0$)|单位圆外（$|z| > 1$) |不稳定|
 
-**The stability boundary shifts from $\text{Re}(s) = 0$ to $|z| = 1$.** In continuous time, poles must have negative real parts. In discrete time, poles must have magnitude less than 1.
+**稳定性边界从 $\text{Re}(s) = 0$ 变为 $|z|= 1$.** 在连续时间内，极点必须具有负实部。在离散时间中，极点的大小必须小于 1。
 
-### 3.3 The frequency warping
+### 3.3 频率扭曲
 
-The mapping $z = e^{j\omega T_s}$ wraps the entire $j\omega$ axis ($-\infty$ to $+\infty$) around the unit circle infinitely many times. The interval $-\pi/T_s \leq \omega \leq \pi/T_s$ (the primary strip) maps to one full revolution $-\pi \leq \angle z \leq \pi$. Every other strip of width $2\pi/T_s$ maps to the same circle.
+映射 $z = e^{j\omega T_s}$ 将整个 $j\omega$ 轴（$-\infty$ 到 $+\infty$）围绕单位圆无限多次。间隔 $-\pi/T_s \leq \omega \leq \pi/T_s$（主带）映射到一整圈 $-\pi \leq \angle z \leq \pi$。每隔一个宽度为 $2\pi/T_s$ 的条带都映射到同一个圆。
 
-This is aliasing in the z-plane: infinitely many continuous frequencies map to the same discrete frequency. The unit circle encodes frequencies only up to the Nyquist limit. Everything beyond it is folded.
+这就是 z 平面中的混叠：无限多个连续频率映射到相同的离散频率。单位圆仅对不超过奈奎斯特极限的频率进行编码。它之外的所有东西都被折叠起来。
 
 ---
 
-## 4. Discretisation methods: from $C(s)$ to $C(z)$
+## 4. 离散化方法：从$C(s)$到$C(z)$
 
-You have a continuous-time controller $C(s)$. You need a difference equation that approximates it. Here are the four standard methods, each with different trade-offs.
+您有一个连续时间控制器 $C(s)$。您需要一个近似它的差分方程。以下是四种标准方法，每种方法都有不同的权衡。
 
-### 4.1 Forward Euler: simple but dangerous
+### 4.1 正向欧拉：简单但危险
 
-The forward Euler approximation replaces derivatives with forward differences:
+前向欧拉近似用前向差分代替导数：
 
 $$\dot{x}(t) \approx \frac{x[k+1] - x[k]}{T_s}$$
 
-In the frequency domain, this is equivalent to:
+在频域中，这相当于：
 
 $$s \approx \frac{z - 1}{T_s} \qquad \text{or} \qquad z \approx 1 + s T_s$$
 
-**Stability map:** The left half-plane ($\text{Re}(s) < 0$) maps to $\text{Re}(z) < 1$ — a half-plane, not the unit circle. A continuous-time stable pole can map to an unstable discrete pole if it lies to the left of $s = -2/T_s$.
+**稳定性图：** 左半平面 ($\text{Re}(s) < 0$) 映射到 $\text{Re}(z) < 1$ — 半平面，而不是单位圆。如果连续时间稳定极点位于 $s = -2/T_s$ 的左侧，则它可以映射到不稳定的离散极点。
 
 ```
                     Im[s]
@@ -304,163 +322,163 @@ $$s \approx \frac{z - 1}{T_s} \qquad \text{or} \qquad z \approx 1 + s T_s$$
                       │  unstable in z
 ```
 
-Forward Euler can turn a stable continuous pole into an unstable discrete one if $T_s$ is too large. **Do not use forward Euler for control applications.** It has no place in any production controller.
+如果 $T_s$ 太大，前向欧拉可以将稳定的连续极点变成不稳定的离散极点。 **不要将前向欧拉用于控制应用。** 它在任何生产控制器中都没有地位。
 
-### 4.2 Backward Euler: stable but distorting
+### 4.2 后向欧拉：稳定但扭曲
 
-The backward Euler approximation uses backward differences:
+后向欧拉近似使用后向差分：
 
 $$\dot{x}(t) \approx \frac{x[k] - x[k-1]}{T_s}$$
 
-In the frequency domain:
+在频域：
 
 $$s \approx \frac{z - 1}{z T_s} \qquad \text{or} \qquad z \approx \frac{1}{1 - s T_s}$$
 
-**Stability map:** The *entire* left half-plane maps to the interior of a circle of radius $1/2$ centered at $z = 1/2$. This means **backward Euler is unconditionally stable** — every stable continuous pole maps to a stable discrete pole, regardless of $T_s$. This is its main virtue.
+**稳定性图：** *整个*左半平面映射到以 $z = 1/2$ 为中心、半径为 $1/2$ 的圆的内部。这意味着**向后欧拉是无条件稳定的**——每个稳定的连续极点都映射到稳定的离散极点，无论 $T_s$ 是多少。这是它的主要优点。
 
-The downside: the mapping is heavily distorted. Fast continuous poles (far left in the s-plane) map to $z \approx 0$ instead of decaying to near-zero. The frequency response is warped: the imaginary axis maps to a small circle, not the unit circle, so the discrete system's frequency response doesn't match the continuous one. Backward Euler is safe but inaccurate.
+缺点：映射严重扭曲。快速连续极点（s 平面最左侧）映射到 $z \approx 0$，而不是衰减到接近零。频率响应扭曲：虚轴映射到一个小圆，而不是单位圆，因此离散系统的频率响应与连续系统不匹配。后向欧拉是安全的，但不准确。
 
-### 4.3 Tustin (bilinear transform): the workhorse
+### 4.3 Tustin（双线性变换）：主力
 
-The Tustin (or trapezoidal, or bilinear) approximation uses the average of forward and backward differences:
+Tustin（或梯形或双线性）近似使用前向和后向差异的平均值：
 
 $$s \approx \frac{2}{T_s} \cdot \frac{z - 1}{z + 1} \qquad \text{or} \qquad z \approx \frac{1 + s T_s/2}{1 - s T_s/2}$$
 
-**Stability map:** The left half-plane maps *exactly* to the interior of the unit circle. Every stable continuous pole maps to a stable discrete pole, and every unstable continuous pole maps to an unstable discrete pole. Stability is preserved perfectly.
+**稳定性图：** 左半平面*精确地*映射到单位圆的内部。每个稳定的连续极点映射到一个稳定的离散极点，每个不稳定的连续极点映射到一个不稳定的离散极点。稳定性得到完美保留。
 
-Tustin is derived from the trapezoidal rule for integration:
+Tustin 由梯形积分法则推导出来：
 
 $$\int_0^{T_s} f(t)\, dt \approx \frac{T_s}{2} \big(f(0) + f(T_s)\big)$$
 
-This is a second-order method, unlike forward/backward Euler (first-order). It's more accurate for the same $T_s$.
+这是二阶方法，与前向/后向欧拉（一阶）不同。对于同一个$T_s$来说更加准确。
 
-**The catch: frequency warping.** Tustin maps the entire $j\omega$ axis (from $0$ to $\infty$) onto the upper half of the unit circle (from $z=1$ to $z=-1$). The mapping is:
+**问题：频率扭曲。** Tustin 将整个 $j\omega$ 轴（从 $0$ 到 $\infty$）映射到单位圆的上半部分（从 $z=1$ 到 $z=-1$）。映射是：
 
 $$\omega_{\text{discrete}} = \frac{2}{T_s} \tan\left(\frac{\omega_{\text{continuous}} T_s}{2}\right)$$
 
-At low frequencies ($\omega T_s \ll 1$), $\tan(x) \approx x$, so $\omega_d \approx \omega_c$ — no warping, they match. But as frequency increases, the discrete frequency runs ahead of the continuous one. At the Nyquist frequency ($\omega_c = \pi/T_s$), the tangent blows up — the mapping compresses the infinite continuous frequency axis onto the finite unit circle.
+在低频（$\omega T_s \ll 1$），$\tan(x) \approx x$，所以$\omega_d \approx \omega_c$——没有扭曲，它们匹配。但随着频率的增加，离散频率会领先于连续频率。在奈奎斯特频率 ($\omega_c = \pi/T_s$) 处，切线爆炸 - 映射将无限连续频率轴压缩到有限单位圆上。
 
-**Prewarping:** If you care about exact behavior at a specific frequency $\omega_0$, you can prewarp: design the continuous controller so its critical feature (e.g., notch, crossover) is at a *modified* frequency $\omega_0' = (2/T_s) \tan(\omega_0 T_s/2)$. After Tustin discretisation, the feature lands exactly at $\omega_0$. This matters for notch filters and resonant systems.
+**预扭曲：** 如果您关心特定频率 $\omega_0$ 下的精确行为，您可以预扭曲：设计连续控制器，使其关键功能（例如，陷波、交叉）处于*修改的*频率 $\omega_0' = (2/T_s) \tan(\omega_0 T_s/2)$ 处。经过 Tustin 离散化后，该特征正好落在 $\omega_0$ 处。这对于陷波滤波器和谐振系统很重要。
 
-### 4.4 ZOH-equivalent (step-invariant): the exact method
+### 4.4 ZOH等价（步长不变）：精确方法
 
-The ZOH-equivalent discretisation asks: "If I hold the input constant over each sample period, what is the exact discrete-time model of the continuous plant?" The answer:
+ZOH 等效离散化会问：“如果我在每个采样周期内保持输入恒定，那么连续 被控对象 的精确离散时间模型是什么？”答案：
 
 $$G_d(z) = (1 - z^{-1}) \, \mathcal{Z}\!\left\{ \mathcal{L}^{-1}\!\left\{ \frac{G(s)}{s} \right\}_{t = k T_s} \right\}$$
 
-In practice, you compute it using `c2d(G, Ts, 'zoh')` in MATLAB/Python. For state-space systems $(A, B, C, D)$, the ZOH-equivalent is:
+实际上，您可以在 MATLAB/Python 中使用 `c2d(G, Ts, 'zoh')` 来计算它。对于状态空间系统 $(A, B, C, D)$，ZOH 等价为：
 
 $$A_d = e^{A T_s}, \qquad B_d = \int_0^{T_s} e^{A \tau} B \, d\tau$$
 
-The ZOH-equivalent is **exact at the sampling instants** for a system driven by a ZOH. If the continuous input is truly piecewise constant, the discrete model predicts $y[k]$ exactly. This is the standard method for discretising a *plant model* — as opposed to a controller, where Tustin is usually preferred.
+对于由 ZOH 驱动的系统，ZOH 等效值在采样时刻**精确**。如果连续输入确实是分段常数，则离散模型会准确预测 $y[k]$。这是离散化 *被控对象 模型* 的标准方法 - 与通常首选 Tustin 的控制器相反。
 
-### 4.5 Summary: which method when?
+### 4.5 小结：什么时候使用哪种方法？
 
-| Method | Stability preserved? | Accuracy | Use for |
+|方法|保持稳定？|准确性|用于|
 |--------|---------------------|----------|---------|
-| **Forward Euler** | No | Low | Never |
-| **Backward Euler** | Yes (overdamps) | Low | Quick-and-dirty embedded; never for serious work |
-| **Tustin** | Yes (exact boundary) | Good (2nd order) | **Discretising controllers** — the standard choice |
-| **ZOH-equivalent** | Yes (exact) | Exact at samples | **Discretising plant models** — the standard choice |
-| **Matched pole-zero** | Yes | Moderate | When you need better high-frequency matching than Tustin |
-| **Impulse-invariant** | Yes | Good for some filters | Specialised; preserves impulse response shape |
+|**正向欧拉**|不|低的|绝不|
+|**后向欧拉**|是（过湿）|低的|快速且肮脏的嵌入；从来不为了严肃的工作|
+|**塔斯廷**|是（精确边界）|好（第二顺序）|**离散控制器** — 标准选择|
+|**ZOH 等效**|是（准确）|精确的样品|**离散化 被控对象 模型** — 标准选择|
+|**匹配零极点**|是的|缓和|当您需要比 Tustin 更好的高频匹配时|
+|**脉冲不变**|是的|适合某些过滤器|专门;保留脉冲响应形状|
 
 ---
 
-## 5. When Tustin is good enough — and when it isn't
+## 5. 塔斯汀何时足够优秀——何时不够优秀
 
-### 5.1 When Tustin is good enough (most cases)
+### 5.1 当塔斯汀足够好时（大多数情况）
 
-For the vast majority of control applications, Tustin discretisation at $f_s \geq 20 \times$ the closed-loop bandwidth is perfectly adequate:
+对于绝大多数控制应用，Tustin 离散化在 $f_s \geq 20 \times$ 和 闭环 带宽是完全足够的：
 
-- **PID controllers**: The frequency warping below $f_s/10$ is negligible. A PID discretised via Tustin at 1 kHz behaves identically to its continuous counterpart for dynamics up to ~50 Hz.
-- **Lead-lag compensators**: Same reasoning. The zero and pole frequencies are well below Nyquist; Tustin maps them accurately.
-- **LQR gains**: LQR produces a static gain matrix $K$. You don't need to discretise $K$ at all — it's just numbers. You do need to discretise the plant model (ZOH-equivalent) and any observer dynamics (Tustin).
-- **State observers (Kalman filters)**: Tustin preserves stability and gives good results when the observer bandwidth is $\leq f_s/10$.
+- **PID 控制器**：低于 $f_s/10$ 的频率扭曲可以忽略不计。对于高达约 50 Hz 的动态，通过 Tustin 在 1 kHz 下离散化的 PID 的行为与其连续对应物相同。
+- **超前-滞后补偿器**：同样的推理。零频率和极点频率远低于奈奎斯特；塔斯廷准确地绘制了它们的地图。
+- **LQR 增益**：LQR 产生静态增益矩阵 $K$。您根本不需要离散 $K$ — 它只是数字。您确实需要离散 被控对象 模型（ZOH 等效）和任何 观测器 动力学 (Tustin)。
+- **状态 观测器（卡尔曼滤波器）**：当 观测器 带宽为 $\leq f_s/10$ 时，Tustin 保持稳定性并给出良好的结果。
 
-### 5.2 When Tustin isn't good enough
+### 5.2 当塔斯廷不够好时
 
-**Very fast sampling relative to dynamics.** If $f_s$ is only 5–10× the bandwidth, the frequency warping is significant. A compensator designed in continuous time to have its phase peak at 100 Hz will, after Tustin at 500 Hz, have that peak shifted noticeably.
+**相对于动态而言，采样速度非常快。** 如果 $f_s$ 仅是带宽的 5–10 倍，则频率扭曲非常明显。在连续时间内设计的相位峰值为 100 Hz 的补偿器，在 Tustin 为 500 Hz 后，该峰值将发生明显偏移。
 
-**Resonant systems.** If your plant has a sharp resonance near the Nyquist frequency, Tustin maps it to a completely wrong location. The warping is severe at high frequencies. Use ZOH-equivalent for the plant, and either prewarped Tustin or a direct digital design for the controller.
+**谐振系统。** 如果您的 被控对象 在奈奎斯特频率附近有尖锐的谐振，Tustin 将其映射到完全错误的位置。高频时翘曲非常严重。使用 被控对象 的 ZOH 等效项，以及控制器的预变形 Tustin 或直接数字设计。
 
-**High-frequency notch filters.** A notch at 400 Hz sampled at 1 kHz is at 0.8× Nyquist — Tustin will warp it badly. Prewarp, or design the notch directly in discrete time.
+**高频陷波滤波器。** 以 1 kHz 采样的 400 Hz 陷波为 0.8× 奈奎斯特 — 塔斯汀会严重扭曲它。预扭曲，或者直接在离散时间设计凹口。
 
-**Systems with significant delay.** If the plant has a transport delay of $3 T_s$, the ZOH plus the delay together produce substantial phase lag that the continuous design didn't account for. Discretise the plant (ZOH + delay), then design the controller directly in discrete time.
+**具有显着延迟的系统。** 如果 被控对象 的传输延迟为 $3 T_s$，则 ZOH 加上延迟一起会产生连续设计未考虑的显着相位滞后。将被控对象（ZOH+延迟）离散化，然后直接在离散时间内设计控制器。
 
-### 5.3 The practical rule
+### 5.3 实践规则
 
-Ask yourself: is the highest frequency I care about (typically the closed-loop bandwidth) below $f_s/10$? If yes, Tustin works. If no, or if there's a sharp feature (resonance, notch) above $f_s/20$, either prewarp or design directly in discrete time.
+问问自己：我关心的最高频率（通常是 闭环 带宽）是否低于 $f_s/10$？如果是的话，塔斯汀可以工作。如果不是，或者 $f_s/20$ 上方存在尖锐特征（共振、缺口），则进行预扭曲或直接在离散时间进行设计。
 
 ---
 
-## 6. The $w'$-transform: use your continuous-time intuition for discrete design
+## 6. $w'$ 变换：利用连续时间直觉进行离散设计
 
-### 6.1 The problem
+### 6.1 问题
 
-You know how to design controllers in the s-plane. You understand bandwidth, phase margin, pole placement — all in continuous time. But your controller must run in discrete time. The z-plane feels alien: the stability region is a circle, not a half-plane; frequency runs along the unit circle, not up the imaginary axis; Bode plots in z feel wrong.
+您知道如何在 s 平面中设计控制器。您可以在连续时间内了解带宽、相位裕度、极点配置。但您的控制器必须在离散时间运行。 z 平面感觉很陌生：稳定区域是一个圆形，而不是半平面；频率沿着单位圆运行，而不是沿着虚轴运行； z 中的波特图感觉不对。
 
-What if you could map the discrete-time problem *back* to an approximate continuous-time problem, design using all your familiar tools, and then map back?
+如果您可以将离散时间问题*回*映射到近似连续时间问题，使用所有熟悉的工具进行设计，然后再映射回来，会怎么样？
 
-### 6.2 The $w'$-transform
+### 6.2 $w'$ 变换
 
-The $w'$-transform is the trick:
+$w'$ 变换就是诀窍：
 
 $$w' = \frac{2}{T_s} \cdot \frac{z - 1}{z + 1}$$
 
-Wait — this is exactly the Tustin substitution in reverse! It maps the z-plane back to an s-like plane. The unit circle in $z$ maps to the imaginary axis in $w'$. The interior maps to the left half-plane. For frequencies well below Nyquist, $w' \approx s$.
+等等——这正是塔斯汀的相反替换！它将 z 平面映射回类似 s 的平面。 $z$ 中的单位圆映射到 $w'$ 中的虚轴。内部映射到左半平面。对于远低于奈奎斯特的频率，$w' \approx s$。
 
-The procedure:
+程序：
 
-1. **Discretise the plant** using ZOH-equivalent: $G_d(z)$.
-2. **Apply the $w'$-transform** to get $G(w')$ — a transfer function in a continuous-like variable.
-3. **Design the controller** $C(w')$ using Bode plots, root locus, or any s-domain technique. Interpret $w'$ as $s$ — at low frequencies, the two are nearly identical.
-4. **Transform back** using the inverse Tustin substitution: $w' \to \frac{2}{T_s}\frac{z-1}{z+1}$, yielding $C(z)$.
-5. **Implement** $C(z)$ as a difference equation.
+1. **使用 ZOH 等效项：$G_d(z)$ 离散 被控对象**。
+2. **应用 $w'$ 变换**以获得 $G(w')$ — 连续变量中的传递函数。
+3. **使用波特图、根轨迹或任何 s 域技术设计控制器** $C(w')$。将 $w'$ 解释为 $s$ — 在低频下，两者几乎相同。
+4. **使用逆 Tustin 替换：$w' \to \frac{2}{T_s}\frac{z-1}{z+1}$ 变换回来**，产生 $C(z)$。
+5. **实现** $C(z)$ 作为差分方程。
 
-### 6.3 Why this works
+### 6.3 为什么这样有效
 
-The $w'$-transform preserves the *algebraic structure* of the frequency domain. The imaginary axis stays the imaginary axis. The left half-plane stays the left half-plane. Bode plots in $w'$ look like Bode plots in $s$ — at least for frequencies up to about $f_s/5$.
+$w'$ 变换保留了频域的*代数结构*。虚轴保持虚轴。左半平面仍然是左半平面。 $w'$ 中的波特图看起来像 $s$ 中的波特图 — 至少对于高达大约 $f_s/5$ 的频率。
 
-The only distortion is the same frequency warping as Tustin: $\omega_{w'} = (2/T_s) \tan(\omega T_s/2)$. As long as your design frequencies are well below Nyquist, $\omega_{w'} \approx \omega$, and the design transfers cleanly.
+唯一的失真是与 Tustin 相同的频率扭曲：$\omega_{w'} = (2/T_s) \tan(\omega T_s/2)$。只要您的设计频率远低于奈奎斯特、$\omega_{w'} \approx \omega$，并且设计就能干净地转换。
 
-### 6.4 A concrete example
+### 6.4 具体例子
 
-Plant: $G(s) = \frac{1}{s(s+1)}$, sample at $T_s = 0.1$ s.
+被控对象：$G(s) = \frac{1}{s(s+1)}$，样本位于 $T_s = 0.1$ s。
 
-ZOH-equivalent discrete plant (computed via `c2d`):
+ZOH 等效离散 被控对象（通过 `c2d` 计算）：
 
 $$G_d(z) = \frac{0.004837 z + 0.004679}{z^2 - 1.905z + 0.9048}$$
 
-$w'$-transform (substitute $z = \frac{1 + w' T_s/2}{1 - w' T_s/2}$):
+$w'$-变换（替换$z = \frac{1 + w' T_s/2}{1 - w' T_s/2}$）：
 
 $$G(w') = \frac{-0.0004167 w'^2 - 0.01667 w' + 0.9996}{w'(w' + 1.001)}$$
 
-Compare to the original: $G(s) = \frac{1}{s(s+1)}$. The $w'$ model is nearly identical — the numerator has tiny extra terms ($-0.0004167 w'^2$), but the dominant dynamics (the integrator and the pole at $-1$) match exactly.
+与原始版本相比：$G(s) = \frac{1}{s(s+1)}$。 $w'$ 模型几乎相同 - 分子有微小的额外项 ($-0.0004167 w'^2$)，但主导动态（积分器 和 $-1$ 的极点）完全匹配。
 
-Now design a lead compensator in $w'$ as if it were $s$, transform back via Tustin, and implement. The resulting discrete controller performs nearly identically to a continuous-time design — but it's a realizable difference equation that runs on a microcontroller.
+现在在 $w'$ 中设计一个超前补偿器，就好像它是 $s$ 一样，通过 Tustin 转换回来，并实现。由此产生的离散控制器的性能几乎与连续时间设计相同，但它是在微控制器上运行的可实现的差分方程。
 
-The $w'$-transform was widely used in the 1970s–1990s, before direct digital design tools matured. It's less common today (most engineers design directly in discrete time using `pidtune` or `systune`), but the technique is worth knowing because it reveals the deep connection between continuous and discrete design: **they're the same problem, just mapped through a bilinear transformation.**
+$w'$ 变换在 20 世纪 70 年代至 90 年代广泛使用，当时直接数字设计工具尚未成熟。如今这种技术不太常见（大多数工程师使用 `pidtune` 或 `systune` 直接在离散时间进行设计），但该技术值得了解，因为它揭示了连续设计和离散设计之间的深层联系：**它们是同一个问题，只是通过双线性变换映射。**
 
 ---
 
-## 7. Implementation: from $C(z)$ to running code
+## 7.实现：从$C(z)$到运行代码
 
-A discrete transfer function:
+离散传递函数：
 
 $$C(z) = \frac{b_0 + b_1 z^{-1} + \cdots + b_m z^{-m}}{1 + a_1 z^{-1} + \cdots + a_n z^{-n}}$$
 
-becomes a difference equation you can code directly:
+变成一个可以直接编码的差分方程：
 
 $$u[k] = b_0 e[k] + b_1 e[k-1] + \cdots + b_m e[k-m] - a_1 u[k-1] - \cdots - a_n u[k-n]$$
 
-This is a few multiply-accumulate operations per sample. It runs in microseconds on any microcontroller.
+这是每个样本的一些乘法累加运算。它在任何微控制器上运行都以微秒为单位。
 
-### 7.1 Numerical considerations: the $\delta$-operator
+### 7.1 数值考虑：$\delta$ 运算符
 
-When $T_s$ is very small, the coefficients $a_i$ cluster near 1 and the $b_i$ near 0. Floating-point arithmetic loses precision. The $\delta$-operator avoids this by working with $\delta = (z-1)/T_s$ instead of $z^{-1}$. This is essentially forward Euler in state-space form, and it's numerically better conditioned for very fast sampling. For most applications ($f_s$ up to a few kHz with double-precision floats), the standard $z^{-1}$ form works fine. The $\delta$-operator matters at very high rates (tens of kHz or more) or with fixed-point arithmetic.
+当 $T_s$ 非常小时，系数 $a_i$ 聚集在 1 附近，$b_i$ 聚集在 0 附近。浮点运算会损失精度。 $\delta$ 操作员通过使用 $\delta = (z-1)/T_s$ 而不是 $z^{-1}$ 来避免这种情况。这本质上是状态空间形式的前向欧拉，并且它在数值上更好地适应非常快速的采样。对于大多数应用（$f_s$ 高达几 kHz，具有双精度浮点数），标准 $z^{-1}$ 形式工作得很好。 $\delta$ 运算符在非常高的速率（数十 kHz 或更高）或定点运算中很重要。
 
-### 7.2 The full digital control loop
+### 7.2 全数字控制回路
 
 ```
                   ┌──────────┐     ┌──────────┐     ┌───────────┐
@@ -475,56 +493,56 @@ When $T_s$ is very small, the coefficients $a_i$ cluster near 1 and the $b_i$ ne
                                             └──────────┘
 ```
 
-Every element in this chain introduces effects that the continuous-time design didn't account for:
+该链中的每个元素都会引入连续时间设计未考虑到的效果：
 
-1. **Anti-aliasing filter**: phase lag at high frequencies
-2. **ADC**: quantisation noise, finite resolution
-3. **Computation delay**: the time between ADC read and DAC write (typically one sample period unless you optimise)
-4. **ZOH**: half-sample phase lag, sinc roll-off
-5. **Discretisation error**: Tustin warping, or approximation errors from the chosen method
+1. **抗混叠滤波器**：高频时的相位滞后
+2. **ADC**：量化噪声，有限分辨率
+3. **计算延迟**：ADC 读取和 DAC 写入之间的时间（通常为一个采样周期，除非您进行优化）
+4. **ZOH**：半样本相位滞后，sinc 滚降
+5. **离散化误差**：Tustin 扭曲，或所选方法的近似误差
 
-A good digital control design accounts for all of these. The simplest approach: sample fast enough that 1–4 are negligible (20× bandwidth rule), and use Tustin (item 5 is also negligible). When that's not possible, model the additional dynamics explicitly in the discrete design.
+良好的数字控制设计可以解决所有这些问题。最简单的方法：采样速度足够快，1-4 可以忽略不计（20× 带宽规则），并使用 Tustin（第 5 项也可以忽略不计）。如果不可能，请在离散设计中显式地对附加动态进行建模。
 
 ---
 
-## 8. Connection to this project
+## 8. 与本项目的连接
 
-| Doc | The digital control connection |
+|医生|数字控制连接|
 |-----|-------------------------------|
-| `care_vs_dare.md` | CARE is the continuous Riccati equation; DARE is its discrete counterpart. DARE is what you actually solve for digital implementation because the controller runs on sampled data. The difference equation form of DARE ($x_{k+1} = A_d x_k + B_d u_k$) comes from ZOH-discretising the continuous plant — exactly the method described in Section 4.4 |
-| `lead_lag_compensator_design.md` | Section 9 of that doc covers Tustin discretisation of compensators. This doc explains *why* Tustin works (bilinear mapping preserves stability, warps frequencies predictably) and when it doesn't (resonant systems, fast sampling). Together they form a complete guide to designing and implementing compensators digitally |
-| `lqr_explorer.html` | The explorer simulates in continuous time using RK4 integration for pedagogical clarity. A real implementation would ZOH-discretise the plant, solve the DARE, and run the discrete LQR gain at a fixed sample rate — the method described in Section 7.2 |
-| `servo_qp_mpc.html` | The MPC in this project uses ZOH-discretised dynamics at 1 ms sample period. The discrete QP at every step depends on the discrete state matrices $(A_d, B_d)$, which are computed from the continuous motor model via the ZOH-equivalent discretisation of Section 4.4. The DARE terminal cost further relies on the discrete Riccati solution |
-| `core_problems_controller_design.md` | Problem #3 (discrete nature) is exactly the topic of this document. The gap between "I designed a beautiful continuous-time controller" and "it works on a microcontroller" is what sampling theory bridges |
-| `pid_explorer.html` | PID parameters designed in continuous time must be converted to discrete difference equations. The explorer's simulation does this implicitly at each step; a real controller uses the Tustin (or backward Euler for the integrator) discretisation explicitly |
+|ZZToken0ZZ|CARE 是连续 Riccati 方程； DARE 是它的离散对应物。 DARE 是您实际解决数字实施问题的方法，因为控制器基于采样数据运行。 DARE ($x_{k+1} = A_d x_k + B_d u_k$) 的差分方程形式来自 ZOH 离散连续 被控对象 — 正是 4.4 节中描述的方法|
+|ZZToken0ZZ|该文档的第 9 节介绍了补偿器的 Tustin 离散化。本文档解释了 Tustin 为何有效（双线性映射保持稳定性、可预测地扭曲频率）以及何时无效（谐振系统、快速采样）。它们共同构成了数字化设计和实施补偿器的完整指南|
+|ZZToken0ZZ|为了教学清晰，探索器使用 RK4 集成进行连续时间模拟。真正的实现将对 被控对象 进行 ZOH 离散化，求解 DARE，并以固定采样率运行离散 LQR 增益 — 该方法在第 7.2 节中描述|
+|ZZToken0ZZ|该项目中的 MPC 使用 1 ms 采样周期的 ZOH 离散动力学。每一步的离散 QP 取决于离散状态矩阵 $(A_d, B_d)$，该矩阵是通过第 4.4 节的 ZOH 等效离散化从连续电机模型计算得出的。 DARE 终端成本进一步依赖于离散 Riccati 解决方案|
+|ZZToken0ZZ|问题#3（离散性质）正是本文档的主题。采样理论弥补了“我设计了一个漂亮的连续时间控制器”和“它在微控制器上工作”之间的差距|
+|ZZToken0ZZ|连续时间设计的PID参数必须转换为离散差分方程。探索者的模拟在每一步都隐式地执行此操作；真实控制器显式使用 Tustin（或 积分器 的后向欧拉）离散化|
 
 ---
 
-## 9. Further reading
+## 9. 进一步阅读
 
-**The definitive digital control text:**
-- Franklin, G.F., Powell, J.D., & Workman, M. (1997). *Digital Control of Dynamic Systems*, 3rd ed. Addison-Wesley. — Covers everything: sampling, z-transform, discretisation methods, $w'$-transform, quantisation effects, and implementation. The standard reference.
+**最终的数字控制文本：**
+- 富兰克林，G.F.、鲍威尔，J.D. 和沃克曼，M. (1997)。 *动态系统的数字控制*，第三版。艾迪生-韦斯利。 — 涵盖一切：采样、z 变换、离散化方法、$w'$ 变换、量化效果和实现。标准参考。
 
-**z-transform theory:**
-- Ogata, K. (1995). *Discrete-Time Control Systems*, 2nd ed. Prentice-Hall. — Methodical treatment of the z-transform, stability analysis, and digital controller design. Good on the $w'$-transform and direct digital design methods.
+**z变换理论：**
+- 绪方，K.（1995）。 *离散时间控制系统*，第二版。普伦蒂斯·霍尔。 — 对 z 变换、稳定性分析和数字控制器设计进行系统处理。擅长 $w'$ 变换和直接数字设计方法。
 
-**More modern treatment with MATLAB:**
-- Åström, K.J. & Wittenmark, B. (2011). *Computer-Controlled Systems: Theory and Design*, 3rd ed. Dover. — Written by the pioneers of digital PID and adaptive control. Rigorous but readable. Excellent coverage of aliasing, anti-aliasing filters, and the interplay between sampling and control design.
+**使用 MATLAB 进行更现代的处理：**
+- 奥斯特罗姆，K.J. ＆维滕马克，B.（2011）。 *计算机控制系统：理论与设计*，第三版。多佛。 — 由数字 PID 和自适应控制的先驱者撰写。严谨但可读。出色地覆盖了混叠、抗混叠滤波器以及采样和控制设计之间的相互作用。
 
-**The Nyquist-Shannon theorem:**
-- Shannon, C.E. (1949). "Communication in the Presence of Noise." *Proceedings of the IRE*, 37(1), 10–21. — The original paper. Dense, but the clarity of thought is remarkable. The theorem appears in Section IV.
-- Nyquist, H. (1928). "Certain Topics in Telegraph Transmission Theory." *Transactions of the AIEE*, 47(2), 617–644. — Earlier formulation of the sampling criterion.
+**奈奎斯特-香农定理：**
+- 香农，CE (1949)。 “有噪音时的通信”。 *IRE 会议记录*，37(1)，10-21。 ——原始论文。内容虽然密集，但思想的清晰度却是惊人的。该定理出现在第四节中。
+- 奈奎斯特，H.（1928）。 “电报传输理论的某些主题。” *AIEE 汇刊*，47(2), 617–644。 ——提前制定抽样标准。
 
-**Frequency warping and Tustin:**
-- Tustin, A. (1947). "A method of analysing the behaviour of linear systems in terms of time series." *Journal of the IEE*, 94(1), 130–142. — The original bilinear transform paper. Tustin was working on gun control servos during WWII and needed to analyse sampled-data systems.
+**频率扭曲和Tustin：**
+- 塔斯廷，A. (1947)。 “一种根据时间序列分析线性系统行为的方法。” *《独立外部评价杂志》*，94(1), 130–142。 — 原始双线性变换论文。二战期间，塔斯汀正在研究枪支控制伺服系统，需要分析采样数据系统。
 
-**On the $\delta$-operator and numerical conditioning:**
-- Middleton, R.H. & Goodwin, G.C. (1990). *Digital Control and Estimation: A Unified Approach.* Prentice-Hall. — Introduces the $\delta$-operator as a numerically superior alternative to the shift operator for high-rate sampling. Important if you're doing control at 10+ kHz on fixed-point hardware.
+**关于 $\delta$ 运算符和数值调节：**
+- 米德尔顿 (R.H.) 和古德温 (G.C.) （1990）。 *数字控制和估计：统一方法。* Prentice-Hall。 — 引入 $\delta$ 运算符作为移位运算符的数值优越替代方案，以实现高速率采样。如果您在定点硬件上进行 10+ kHz 的控制，这一点很重要。
 
-**This project's related docs:**
-- `care_vs_dare.md` — the discrete vs. continuous Riccati equation and why DARE is what you implement
-- `lead_lag_compensator_design.md` — Section 9 covers Tustin discretisation of compensators with Python examples
-- `bellman_to_lqr.md` — the dynamic programming derivation that leads to both CARE and DARE
+**该项目的相关文档：**
+- `care_vs_dare.md` — 离散与连续 Riccati 方程以及为什么 DARE 是您实现的
+- `lead_lag_compensator_design.md` — 第 9 节介绍了补偿器的 Tustin 离散化和 Python 示例
+- `bellman_to_lqr.md` — 导致 CARE 和 DARE 的动态规划推导
 
 </script>
 
@@ -554,6 +572,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

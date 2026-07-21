@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The Waterbed Effect: Bode&#x27;s Integral and Why You Can&#x27;t Cheat Physics</title>
+<title>水床效应：波德积分以及为什么你不能欺骗物理学</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,123 +169,123 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# The Waterbed Effect: Bode's Integral and Why You Can't Cheat Physics
+# 水床效应：波德积分以及为什么你不能欺骗物理学
 
-**Push down on sensitivity at one frequency, and it must rise somewhere else. The area under the log-sensitivity curve is conserved — like air in a waterbed. RHP poles and zeros don't just make design harder; they make the total "cost" strictly positive, imposing a minimum price you cannot avoid. This is not a tuning issue. It is a conservation law, as fundamental to control as the second law is to thermodynamics.**
-
----
-
-## 1. A concrete example first
-
-You're designing a controller for a positioning stage. The spec says: track steps within 1% steady-state error, and reject 50 Hz vibration by a factor of 100 (40 dB). You pick an integrator — that handles the steady-state. Then you add a notch filter at 50 Hz — that handles the vibration. The Bode magnitude of the sensitivity function $|S(j\omega)|$ looks great: dug down at DC, dug down at 50 Hz, comfortably below 1 everywhere else.
-
-Then you simulate. The step response has a long, slow ringing at 5 Hz. You look at the sensitivity plot again: between the DC dip and the 50 Hz notch, $|S(j\omega)|$ has a peak. Not a huge peak — maybe 6 dB — but it's there. You didn't put it there. It appeared because you pushed down on the other two regions.
-
-This is not a bug in your design. This is Bode's integral.
-
-In 1945, Hendrik Bode proved something remarkable: for any stable closed-loop system with a strictly proper loop transfer function, the integral of $\ln|S(j\omega)|$ over all frequencies is **zero**. You cannot reduce sensitivity everywhere. Every dip must be paid for by a peak somewhere else.
-
-The waterbed metaphor is literal. Sensitivity is like the surface of an air-filled mattress. You push down on one spot — the air displaces. Another spot rises. The total volume of air (the integral) is conserved. You don't get to choose whether there's a bulge. You only get to choose **where**.
+**在一个频率处降低灵敏度，在其他频率处它一定会上升。对数灵敏度曲线下的面积是守恒的——就像水床中的空气一样。 RHP 极点和零点不仅使设计变得更加困难，而且使设计变得更加困难。它们使总“成本”严格为正数，并规定了您无法避免的最低价格。这不是一个调整问题。它是一个守恒定律，对于控制来说就像第二定律对于热力学一样重要。**
 
 ---
 
-## 2. The sensitivity function — what we're actually integrating
+## 1.先举个具体例子
 
-Before stating the theorem, let's be precise about the protagonist.
+您正在为定位平台设计控制器。规格说明：跟踪步数误差在 1% 稳态 以内，并以 100 倍（40 dB）抑制 50 Hz 振动。您选择一个 积分器 — 处理 稳态。然后添加一个 50 Hz 的陷波滤波器，用于处理振动。灵敏度函数的伯德幅值 $|S(j\omega)|$ 看起来很棒：在 DC 下挖掘，在 50 Hz 下挖掘，在其他地方都舒适地低于 1。
 
-The **sensitivity function** $S(s)$ is the transfer function from reference/disturbance to tracking error:
+然后你模拟一下。阶跃响应在 5 Hz 处有一个长而缓慢的振铃。您再次查看灵敏度图：在 DC 骤降和 50 Hz 陷波之间，$|S(j\omega)|$ 有一个峰值。虽然不是一个很大的峰值——也许是 6 dB——但它确实存在。你没有把它放在那里。看来是因为你压低了其他两个区域。
+
+这不是您设计中的错误。这就是波德积分。
+
+1945 年，Hendrik Bode 证明了一些非凡的事情：对于任何具有严格适当的循环传递函数的稳定 闭环 系统，$\ln 的积分|S(j\omega)|所有频率上的$都是**零**。您无法在所有地方降低敏感度。每一次下跌都必须由其他地方的高峰来弥补。
+
+水床的比喻是字面意思。敏感性就像充气床垫的表面。你向下推一处——空气就会移位。另一个点上升。空气总体积（积分）守恒。你无法选择是否有凸起。您只能选择**地点**。
+
+---
+
+## 2. 灵敏度函数——我们实际积分的内容
+
+在阐述定理之前，我们先来明确一下主角。
+
+**灵敏度函数** $S(s)$ 是从参考/干扰到跟踪误差的传递函数：
 
 $$S(s) = \frac{1}{1 + L(s)}$$
 
-where $L(s) = C(s)G(s)$ is the open-loop transfer function (controller × plant). $S(s)$ tells you how much of the reference or output disturbance leaks through to the error. $|S(j\omega)| \ll 1$ means good tracking/rejection at frequency $\omega$. $|S(j\omega)| \gg 1$ means the feedback loop amplifies disturbances at that frequency.
+其中 $L(s) = C(s)G(s)$ 是 开环 传递函数（控制器 × 被控对象）。 $S(s)$ 告诉您有多少参考或输出干扰泄漏到误差中。 $|S(j\omega)|\ll 1$ means good tracking/rejection at frequency $\omega$. $|S(j\omega)|\gg 1$ 表示反馈环路放大该频率的干扰。
 
-Key properties of $S(s)$ you can see directly from the definition:
+从定义中可以直接看到$S(s)$的关键属性：
 
-- At frequencies where $|L(j\omega)| \gg 1$ (loop gain is high): $S \approx 1/L$, so $|S| \ll 1$. The loop crushes errors.
-- At frequencies where $|L(j\omega)| \ll 1$ (loop gain is low): $S \approx 1$. The loop does nothing — errors pass through unattenuated.
-- At crossover ($|L(j\omega_c)| = 1$): $S \approx 1/\sqrt{2(1 + \sin(\text{PM}))}$. Phase margin directly determines how much sensitivity peaks.
+- 在 $|L(j\omega)| \gg 1$（环路增益较高）的频率：$S \approx 1/L$，因此 $|S| \ll 1$。循环消除了错误。
+- 在 $|L(j\omega)| \ll 1$（环路增益较低）的频率：$S \approx 1$。该循环不执行任何操作 - 错误不会减弱。
+- 交叉时 ($|L(j\omega_c)| = 1$)：$S \approx 1/\sqrt{2(1 + \sin(\text{PM}))}$。相位裕度直接决定灵敏度峰值的大小。
 
-The sensitivity peak $M_s = \max_\omega |S(j\omega)|$ is one of the most useful single-number robustness metrics. $M_s < 2$ (6 dB) is a common rule of thumb for decent robustness. $M_s > 3$ means you're close to instability.
+灵敏度峰值 $M_s = \max_\omega|S(j\omega)|$ is one of the most useful single-number robustness metrics. $M_s < 2$ (6 dB) is a common rule of thumb for decent robustness. $M_s > 3$ 意味着您接近不稳定。
 
 ---
 
-## 3. Bode's sensitivity integral — the theorem
+## 3. 伯德灵敏度积分——定理
 
-### 3.1 Statement
+### 3.1 声明
 
-Assume the open-loop transfer function $L(s)$ is rational, strictly proper (at least one more pole than zero), and has no poles in the open right half-plane (the plant + controller combination is open-loop stable). Then the closed loop is stable, and:
+假设 开环 传递函数 $L(s)$ 是有理的、严格正确的（至少比零多一个极点），并且在开放的右半平面中没有极点（被控对象 + 控制器组合是 开环 稳定的）。则闭环稳定，且：
 
 $$\int_0^\infty \ln|S(j\omega)| \, d\omega = 0$$
 
-This is the **Bode sensitivity integral**. The integral of the natural log of the sensitivity magnitude over all frequencies, from 0 to ∞, is identically zero.
+这是**伯德灵敏度积分**。所有频率（从 0 到 无穷大）的灵敏度幅度的自然对数积分均为零。
 
-An equivalent form, more convenient for frequency-domain thinking, uses $\omega$ on a log scale. Let $u = \ln\omega$, so $d\omega = e^u du$. Then:
+更方便频域思考的等效形式是在对数刻度上使用 $\omega$。让$u = \ln\omega$，所以$d\omega = e^u du$。然后：
 
 $$\int_{-\infty}^\infty \ln|S(ju)| \, du = 0$$
 
-On a logarithmic frequency axis, the area above $\ln 1 = 0$ (where the log magnitude is positive — sensitivity amplification) must exactly equal the area below 0 (where the log magnitude is negative — sensitivity attenuation).
+在对数频率轴上，$\ln 1 = 0$ 上方的区域（其中对数幅度为正 — 灵敏度放大）必须精确等于低于 0 的区域（其中对数幅度为负 — 灵敏度衰减）。
 
-### 3.2 What this is NOT saying
+### 3.2 这没有说明什么
 
-It does not say the integral of $|S|$ itself is zero. It's the integral of $\ln|S|$. The log matters — it means that a 40 dB reduction over a narrow band is "paid for" by a 3 dB amplification over a much wider band, or a 10 dB amplification over a moderately wider band. The area under the $\ln|S|$ curve is conserved, and $\ln|S|$ comes in units of nepers.
+它没有说 $ 的积分|S|$ itself is zero. It's the integral of $\ln|S|$. The log matters — it means that a 40 dB reduction over a narrow band is "paid for" by a 3 dB amplification over a much wider band, or a 10 dB amplification over a moderately wider band. The area under the $\ln|S|$ curve is conserved, and $\ln|S|$ 以奈佩尔为单位。
 
-It also does not say you can't have good performance. It says you cannot have good performance **at every frequency**. You pick which frequencies matter (tracking, disturbance rejection) and accept that performance will be worse elsewhere.
+它也并不是说你不能有良好的表现。它说你不可能在**每个频率**都有良好的性能。您选择重要的频率（跟踪、干扰抑制）并接受其他地方的性能会更差的事实。
 
 ---
 
-## 4. Why the integral must be zero — an intuitive proof sketch
+## 4. 为什么积分必须为零——直观的证明草图
 
-The full proof uses Cauchy's residue theorem from complex analysis, but the intuition is accessible.
+完整的证明使用复分析中的柯西留数定理，但直觉是容易理解的。
 
-Consider the sensitivity function $S(s) = 1/(1 + L(s))$. Since $L(s)$ is strictly proper (more poles than zeros), $L(s) \to 0$ as $|s| \to \infty$. Therefore $S(s) \to 1$ as $|s| \to \infty$. The sensitivity approaches unity — no attenuation, no amplification — at very high frequencies.
+考虑灵敏度函数 $S(s) = 1/(1 + L(s))$。由于 $L(s)$ 是严格正确的（极点多于零），$L(s) \to 0$ 为 $|s|\到\infty$. Therefore $S\到1$ as $|s|\到\infty$。在非常高的频率下，灵敏度接近一致——没有衰减，没有放大。
 
-Now consider the complex logarithm $\ln S(s)$. The integral of $\ln|S(j\omega)|$ over the real frequency axis is the real part of the contour integral of $\ln S(s)$ along the imaginary axis.
+现在考虑复对数 $\ln S(s)$。 $\ln 的积分|S(j\omega)|$ over the real frequency axis is the real part of the contour integral of $\ln S(s)$ 沿虚轴。
 
-Because $L(s)$ has no RHP poles (open-loop stable), $1 + L(s)$ has no RHP zeros (closed-loop stability). Therefore $S(s)$ has **no poles and no zeros in the RHP**. $\ln S(s)$ is analytic (holomorphic) in the entire right half-plane.
+由于 $L(s)$ 没有 RHP 极点（开环 稳定），$1 + L(s)$ 没有 RHP 零点（闭环 稳定）。因此，$S(s)$ 在 RHP 中**没有极点，也没有零点**。 $\ln S(s)$ 在整个右半平面内解析（全纯）。
 
-Now integrate $\ln S(s)$ around a large semicircular contour in the RHP, traversing the imaginary axis from $-jR$ to $+jR$ and closing with a semicircle of radius $R$. As $R \to \infty$, $S(s) \to 1$ on the semicircle, so $\ln S(s) \to 0$. The contribution of the semicircle vanishes. Since the total contour integral of an analytic function around a closed loop is zero (Cauchy's theorem), the integral along the imaginary axis must be zero:
+现在围绕 RHP 中的大半圆轮廓积分 $\ln S(s)$，从 $-jR$ 到 $+jR$ 穿过虚轴，并以半径为 $R$ 的半圆闭合。由于$R \to \infty$、$S(s) \to 1$在半圆上，所以$\ln S(s) \to 0$。半圆的贡献消失了。由于解析函数围绕闭环的总轮廓积分为零（柯西定理），因此沿虚轴的积分必须为零：
 
 $$\int_{-j\infty}^{j\infty} \ln S(s) \, ds = 0$$
 
-Taking the real part gives Bode's integral:
+取实部即可得到波德积分：
 
 $$\int_0^\infty \ln|S(j\omega)| \, d\omega = 0$$
 
-The factor of 2 between the symmetric and one-sided integrals cancels.
+对称积分和单侧积分之间的因子 2 相互抵消。
 
-The key condition that makes this work: **$S(s)$ has no RHP poles or zeros.** That's guaranteed by the assumptions of open-loop stability and closed-loop stability. Break either assumption, and the integral is no longer zero — it becomes strictly positive, as we'll see in Section 6.
+实现这一点的关键条件是：**$S(s)$ 没有 RHP 极点或零点。**这是由 开环 稳定性和 闭环 稳定性的假设保证的。打破任何一个假设，积分就不再为零——它变得严格为正，正如我们将在第 6 节中看到的。
 
 ---
 
-## 5. The waterbed effect in practice: what it feels like
+## 5.实践中的水床效果：感觉如何
 
-The integral is a mathematical fact. But how does it manifest at the design bench?
+积分是一个数学事实。但它在设计台上是如何体现的呢？
 
-### 5.1 The integrator trade-off
+### 5.1 积分器 的权衡
 
-Add an integrator to kill steady-state error. At low frequencies, $|L|$ is huge, so $|S|$ is tiny — a deep dip that contributes a large **negative** area to $\int \ln|S|$. The integral must balance. The crossover region develops a sensitivity peak — the "Bode bump." Higher integral gain → deeper low-frequency dip → larger peak at crossover → more overshoot, worse phase margin.
+添加 积分器 来消除 稳态 错误。在低频时，$|L|ZZToken0ZZ|S|$ is tiny — a deep dip that contributes a large **negative** area to $\int \ln|S|$。积分必须平衡。交叉区域形成一个灵敏度峰值——“伯德凸点”。积分增益越高→低频下陷越深→交叉处峰值越大→过冲越大，相位裕度越差。
 
-This is why every PID designer knows the trade: crank up $K_i$ for faster disturbance rejection, and overshoot gets worse. It's not a coincidence. It's Bode's integral.
+这就是为什么每个 PID 设计人员都知道这一点：调高 $K_i$ 以获得更快的干扰抑制，但过冲会变得更糟。这不是巧合。这是波德积分。
 
-### 5.2 The bandwidth trade-off
+### 5.2 带宽权衡
 
-Push the bandwidth higher (wider region where $|S| \ll 1$). More negative area in the integral. The sensitivity peak must rise to compensate. High-bandwidth designs inevitably have a larger $M_s$.
+将带宽推得更高（更宽的区域，其中 $|S|\ll 1$). More negative area in the integral. The sensitivity peak must rise to compensate. High-bandwidth designs inevitably have a larger $M_s$。
 
-### 5.3 The notch filter trade-off
+### 5.3 陷波滤波器的权衡
 
-Dig a narrow, deep notch for a specific disturbance frequency. The area of the notch is $(\text{depth in nepers}) \times (\text{width on log scale})$. A different peak appears elsewhere — typically just above or below the crossover, where the extra phase lag from the notch reduces the phase margin.
+为特定的干扰频率挖一个又窄又深的凹口。凹口的面积为$(\text{depth in nepers}) \times (\text{width on log scale})$。其他地方会出现不同的峰值——通常就在交叉点的上方或下方，其中来自陷波的额外相位滞后会降低相位裕度。
 
-### 5.4 The universal shape of $|S(j\omega)|$
+### 5.4 $|S(j\omega)|$的通用形状
 
-Practical feedback systems all develop the same qualitative $|S|$ shape:
+实际的反馈系统都具有相同的质量$|S|$形状：
 
 ```
 |S(jω)| [dB]
@@ -281,193 +299,193 @@ Practical feedback systems all develop the same qualitative $|S|$ shape:
     (dip)        (peak, M_s)     (→ 1)
 ```
 
-- **Below crossover:** deep dip — $|S| \ll 1$, the loop is working
-- **Near crossover:** peak — the Bode bump, $M_s$, 2–10 dB typical
-- **Above crossover:** returns to 0 dB — the loop has no effect
+- **低于交叉：**深浸 - $|S| \ll 1$，循环正在工作
+- **近交叉点：** 峰值 — 伯德凸点，$M_s$，典型值 2–10 dB
+- **高于交叉点：**返回到 0 dB — 环路没有影响
 
-The dip provides the negative area. The peak provides the positive area. They **must** balance.
+倾角提供了负面积。峰提供正面积。他们**必须**平衡。
 
 ---
 
-## 6. RHP poles and zeros: when the integral is strictly positive
+## 6. RHP 极点和零点：当积分严格为正时
 
-Everything so far assumed open-loop stability — no RHP poles in $L(s)$. That's a useful case, but it misses some of the most interesting systems: inverted pendulums, magnetic levitation, aircraft at high angle of attack, exothermic chemical reactors.
+到目前为止，一切都假设 开环 稳定 - $L(s)$ 中没有 RHP 极点。这是一个有用的案例，但它错过了一些最有趣的系统：倒立摆、磁悬浮、高迎角的飞机、放热化学反应器。
 
-When $L(s)$ has RHP poles, $S(s)$ has RHP zeros at those pole locations. $\ln S(s)$ is no longer analytic in the RHP — it has singularities. The residue contributions add **positive terms** to the integral.
+当 $L(s)$ 具有 RHP 极点时，$S(s)$ 在这些极点位置具有 RHP 零点。 $\ln S(s)$ 在 RHP 中不再是解析的——它有奇点。剩余贡献将**正项**添加到积分中。
 
-### 6.1 RHP poles: the integral gets a floor
+### 6.1 RHP 极点：积分得到底线
 
-If $L(s)$ has poles in the RHP at $p_i$ (with $\operatorname{Re}(p_i) > 0$), then:
+如果 $L(s)$ 在 RHP 中的极点位于 $p_i$（与 $\operatorname{Re}(p_i) > 0$），则：
 
 $$\int_0^\infty \ln|S(j\omega)| \, d\omega = \pi \sum_i \operatorname{Re}(p_i)$$
 
-Every unstable pole adds a **positive** contribution proportional to its real part — how "unstable" it is. The faster the pole diverges, the larger the mandatory positive area.
+每个不稳定的极点都会增加与其实部成比例的**正**贡献——它的“不稳定”程度。极点发散得越快，强制正面积就越大。
 
-This means you cannot even achieve zero net area. The sensitivity must have a net **amplification** — $|S(j\omega)|$ must be above 1 on average (in the log sense). An unstable plant forces you to amplify disturbances at some frequencies. The integral floor is the price of stabilization.
+这意味着您甚至无法实现零净面积。灵敏度必须有净**放大** — $|S(j\omega)|$ 平均必须高于 1（在对数意义上）。不稳定的 被控对象 会迫使您放大某些频率的干扰。积分下限是稳定价格。
 
-### 6.2 RHP zeros: the integral gets a ceiling (on performance)
+### 6.2 RHP 零点：积分有上限（在性能上）
 
-If $L(s)$ has zeros in the RHP at $z_i$ (with $\operatorname{Re}(z_i) > 0$), then:
+如果 $L(s)$ 在 $z_i$ 的 RHP 中具有零（与 $\operatorname{Re}(z_i) > 0$），则：
 
 $$\int_0^\infty \ln|S(j\omega)| \, W(\omega)\, d\omega = \pi \sum_i \operatorname{Re}(z_i)$$
 
-where $W(\omega)$ is a weighting function that emphasizes low frequencies. The practical consequence: **RHP zeros impose a lower bound on the sensitivity peak.** You cannot make $|S(j\omega)|$ arbitrarily small at low frequencies when the plant has a RHP zero — the zero puts a hard ceiling on achievable bandwidth.
+其中$W(\omega)$是强调低频的加权函数。实际结果：**RHP 零对灵敏度峰值施加了下限。** 您不能将 $|S(j\omega)|当 被控对象 的 RHP 为零时，$ 在低频下任意小 — 该零对可实现的带宽设置了严格的上限。
 
-A well-known corollary: for a real RHP zero at $z > 0$:
+一个众所周知的推论：对于 $z > 0$ 处的真实 RHP 零：
 
 $$M_s \geq \exp\!\left(\frac{\pi z}{2\omega_B}\right)$$
 
-where $\omega_B$ is the closed-loop bandwidth. Want high bandwidth ($\omega_B$ large, approaching $z$)? Then $M_s$ blows up exponentially. The RHP zero is a brick wall. You cannot push the bandwidth beyond roughly $z/2$ without catastrophic sensitivity amplification.
+其中 $\omega_B$ 是 闭环 带宽。想要高带宽（$\omega_B$大，接近$z$）？然后$M_s$呈指数级爆炸。 RHP 零是一堵砖墙。如果没有灾难性的灵敏度放大，您就无法将带宽推至大约 $z/2$ 之外。
 
-### 6.3 Both RHP poles AND zeros: the worst case
+### 6.3 RHP 极点和零点：最坏情况
 
-Both add positive terms to different integrals. Every RHP pole adds to the area integral. Every RHP zero adds to a weighted integral that bounds low-frequency performance. Together they create a **fundamental performance trade-off** that no amount of clever control design can eliminate.
+两者都为不同的积分添加正项。每个 RHP 极点都会增加面积积分。每个 RHP 零都会增加一个限制低频性能的加权积分。它们共同创造了**基本的性能权衡**，任何巧妙的控制设计都无法消除这种权衡。
 
-Consider a system with one RHP pole at $p$ and one RHP zero at $z$:
+考虑一个系统，其中一个 RHP 极点位于 $p$，一个 RHP 零位于 $z$：
 
-- If $z > p$ (zero is faster than the pole): the system can be stabilized with reasonable performance, but the bandwidth is limited to roughly $z/2$ and the sensitivity peak is bounded below.
-- If $p > z$ (pole is faster than the zero): the system is fundamentally hard. The integral floor from the pole is large, and the zero restricts what you can do at low frequencies. Performance will be poor by any standard.
+- 如果 $z > p$（零比极点快）：系统可以稳定并具有合理的性能，但带宽被限制为大致 $z/2$ 并且灵敏度峰值被限制在下面。
+- 如果 $p > z$（极点比零点快）：系统从根本上来说是困难的。极点的整体地板很大，零限制了你在低频下可以做的事情。无论以任何标准衡量，性能都会很差。
 
-This is why magnetic levitation ($p > 0$, no RHP zero) is easier than balancing a double pendulum ($p > 0$, two RHP poles, plus RHP zeros in certain configurations). The integral costs add up.
+这就是为什么磁悬浮（$p > 0$，无 RHP 零点）比平衡双摆（$p > 0$，两个 RHP 极，在某些配置中加上 RHP 零点）更容易。综合成本加起来。
 
 ---
 
-## 7. Extensions: the complementary sensitivity and Poisson integrals
+## 7. 扩展：互补灵敏度和泊松积分
 
-Bode's integral is not the only conservation law. There's a family of them.
+波德积分并不是唯一的守恒定律。他们有一个家庭。
 
-### 7.1 Complementary sensitivity integral
+### 7.1 互补灵敏度积分
 
-Consider $T(s) = L(s)/(1 + L(s))$, the complementary sensitivity — the transfer function from reference to output. If $L(s)$ has at least two more poles than zeros (relative degree ≥ 2), then:
+考虑 $T(s) = L(s)/(1 + L(s))$，互补灵敏度 — 从参考到输出的传递函数。如果 $L(s)$ 的极点比零点至少多两个（相对度数 ≥ 2），则：
 
 $$\int_0^\infty \ln|T(j\omega)| \, \omega^{-2} \, d\omega = \pi \sum_i \operatorname{Im}\!\left(\frac{1}{z_i}\right)$$
 
-where $z_i$ are the RHP zeros. This integral constrains how quickly $T(s)$ can roll off. A steep roll-off at high frequencies (good noise rejection) forces a larger peak in $T(s)$ somewhere.
+其中 $z_i$ 是 RHP 零点。该积分限制了 $T(s)$ 滚降的速度。高频处的陡峭滚降（良好的噪声抑制）迫使 $T(s)$ 某处出现更大的峰值。
 
-### 7.2 The Poisson integral
+### 7.2 泊松积分
 
-For a real RHP pole at $p > 0$:
+对于 $p > 0$ 处的真实 RHP 杆：
 
 $$\int_0^\infty \ln|S(j\omega)| \cdot \frac{p}{p^2 + \omega^2} \, d\omega = 0$$
 
-This is a frequency-weighted version. The weighting function $p/(p^2 + \omega^2)$ is a low-pass filter with cutoff at $\omega = p$. Only frequencies within about a decade of $p$ contribute significantly. The result: the sensitivity amplification caused by an RHP pole is concentrated near $\omega = p$ — the frequency of the instability.
+这是频率加权版本。加权函数 $p/(p^2 + \omega^2)$ 是截止于 $\omega = p$ 的低通滤波器。只有 $p$ 大约十年内的频率才有显着贡献。结果：RHP 极点引起的灵敏度放大集中在 $\omega = p$（不稳定频率）附近。
 
-### 7.3 The takeaway
+### 7.3 要点
 
-Every fundamental limitation in linear control translates into an integral constraint. There are no loopholes. RHP poles and zeros are not just "difficult" — they impose hard mathematical bounds on what any linear time-invariant controller can achieve.
+线性控制中的每个基本限制都会转化为积分约束。没有漏洞。 RHP 极点和零点不仅“困难”——它们对任何线性时不变控制器可以实现的目标施加了严格的数学界限。
 
 ---
 
-## 8. Engineering implications: choose where to pay the price
+## 8. 工程影响：选择在哪里付出代价
 
-Since you must pay, the engineering question is: **where is the least damaging place to put the sensitivity peak?**
+既然必须付费，那么工程问题就是：**在哪里放置灵敏度峰值破坏性最小？**
 
-### 8.1 Put it above the crossover
+### 8.1 将其放在分频器上方
 
-The classic strategy: let the peak be at frequencies above the crossover, where it doesn't hurt tracking or disturbance rejection. The sensitivity peak in this region means the loop amplifies high-frequency noise. That's often acceptable — sensor noise is small, and the plant's mechanical inertia filters it anyway. This is what LQR does naturally: it pushes the sensitivity peak to the crossover region and above, keeping low-frequency sensitivity minimal.
+经典策略：让峰值位于交叉点之上的频率，这样不会损害跟踪或干扰抑制。该区域的灵敏度峰值意味着环路放大了高频噪声。这通常是可以接受的——传感器噪声很小，而且 被控对象 的机械惯性无论如何都会过滤掉它。这就是 LQR 的自然作用：它将灵敏度峰值推至交叉区域及以上，从而将低频灵敏度保持在最低水平。
 
-### 8.2 Put it in a frequency range where the plant has natural damping
+### 8.2 将其置于被控对象具有自然阻尼的频率范围内
 
-If the plant has a structural resonance at 80 Hz that provides passive attenuation, put the peak there. The plant itself absorbs the amplification. This is the insight behind "loop shaping" — shape $|S|$ to concentrate its peak where the plant is naturally insensitive to excitation.
+如果 被控对象 在 80 Hz 处有结构共振，可提供无源衰减，则将峰值放在那里。 被控对象 本身吸收放大。这就是“循环整形”背后的见解——shape $|S|$ 将其峰值集中在 被控对象 对激励自然不敏感的位置。
 
-### 8.3 Accept higher $M_s$ for a narrow peak
+### 8.3 接受较高的 $M_s$ 以获得较窄的峰值
 
-A narrow, tall peak contributes the same area as a broad, shallow one. If your system can tolerate brief ringing at a specific frequency (e.g., a lightly damped but stable oscillation during transients), a high-but-narrow $M_s$ is a legitimate trade-off for deeper attenuation elsewhere. The log integral doesn't care about shape, only area.
+狭窄而高的山峰与宽而浅的山峰所贡献的面积相同。如果您的系统可以容忍特定频率下的短暂振铃（例如，瞬态期间轻微阻尼但稳定的振荡），则高但窄的 $M_s$ 是在其他地方进行更深衰减的合理权衡。对数积分不关心形状，只关心面积。
 
-### 8.4 Add feedforward to reduce the demand on feedback
+### 8.4 增加前馈，减少反馈需求
 
-The integral constraint applies to the **feedback** path. Feedforward does not enter the sensitivity function. If you can compensate for disturbances or reference changes via feedforward (pre-computed control based on a model), you reduce the burden on the feedback loop and can accept a lower sensitivity peak. This is why high-performance motion systems use model-based feedforward: it bypasses Bode's constraint entirely.
+积分约束适用于**反馈**路径。 前馈不进入灵敏度功能。如果您可以通过 前馈（基于模型的预计算控制）补偿干扰或参考变化，则可以减轻反馈环路的负担，并且可以接受较低的灵敏度峰值。这就是高性能运动系统使用基于模型的 前馈 的原因：它完全绕过了 Bode 约束。
 
-### 8.5 Know when the constraints bind
+### 8.5 知道约束何时绑定
 
-| System | RHP poles | RHP zeros | The binding constraint |
+|系统|RHP 杆|RHP 零点|绑定约束|
 |--------|-----------|-----------|----------------------|
-| Stable plant, minimum-phase | 0 | 0 | Integral = 0; trade off bandwidth vs peak freely |
-| Stable plant, RHP zero | 0 | $z$ | Bandwidth ≤ $z/2$, $M_s$ bounded below |
-| Unstable, no RHP zeros | $p$ | 0 | Integral ≥ $\pi p$; must amplify at low freq |
-| Unstable with RHP zeros | $p$ | $z$ | Both constraints bind; tight design space |
-| Integrator (marginally stable) | $0$ (on axis) | 0 | A limiting case of RHP pole → 0; integral = 0 but with additional constraints from the pole at the origin |
+|稳定被控对象，最小相位| 0 | 0 |积分=0；自由权衡带宽与峰值|
+|稳定被控对象，RHP零| 0 |ZZToken0ZZ|带宽 ≤ $z/2$，$M_s$ 以下为界限|
+|不稳定，无 RHP 零点|ZZToken0ZZ| 0 |积分≥$\pi p$；必须在低频下放大|
+|RHP 零时不稳定|ZZToken0ZZ|ZZToken0ZZ|两个约束都有约束力；设计空间紧张|
+|积分器（略微稳定）|$0$（轴上）| 0 |RHP 极点的极限情况 → 0；积分 = 0 但有来自原点极点的附加约束|
 
 ---
 
-## 9. Connections to PID, LQR, and MPC
+## 9. 与 PID、LQR 和 MPC 的连接
 
-### 9.1 PID and the integrator
+### 9.1 PID 和 积分器
 
-A PID controller includes an integrator — a pole at $s = 0$. This is a pole **on** the imaginary axis, not strictly in the RHP, so the Bode integral for an open-loop stable plant with a PID controller is still zero. But the pole at the origin introduces a weighting effect similar to Section 7.2: the sensitivity dip at low frequencies forces a peak near the crossover.
+PID 控制器包括 积分器 — $s = 0$ 处的极点。这是虚轴上**的极点，严格来说并不在 RHP 中，因此具有 PID 控制器的 开环 稳定 被控对象 的伯德积分仍然为零。但原点处的极点引入了类似于第 7.2 节的加权效应：低频处的灵敏度下降迫使交叉点附近出现峰值。
 
-The practical consequence is the well-known PID tuning dilemma:
+实际结果是众所周知的 PID 调节困境：
 
-- More integral gain → deeper low-frequency dip → larger sensitivity peak → worse overshoot
-- More derivative gain → more phase lead → lower sensitivity peak → less overshoot, but amplified noise (the "waterbed" shifts the peak higher in frequency)
+- 积分增益越大→低频下陷越深→灵敏度峰值越大→过冲越严重
+- 更多的微分增益→更多的相位超前→更低的灵敏度峰值→更少的过冲，但放大的噪声（“水床”将峰值移至更高的频率）
 
-PID tuning is, in effect, choosing how to distribute the conserved area under $\ln|S|$. The three knobs ($K_p$, $K_i$, $K_d$) parameterize a 3-dimensional subspace of possible sensitivity shapes. The integral constraint tells you that every shape in that subspace has the same total area.
+PID整定实际上是选择如何分配$\ln下的保守区域|S|$. The three knobs ($K_p$, $K_i$, $K_d$) 参数化可能的灵敏度形状的 3 维子空间。积分约束告诉您该子空间中的每个形状都具有相同的总面积。
 
-### 9.2 LQR and the optimal trade-off
+### 9.2 LQR和最优权衡
 
-LQR minimizes a weighted sum of state error and control effort:
+LQR 最小化状态误差和 控制量 的加权和：
 
 $$J = \int_0^\infty (x^T Q x + u^T R u) \, dt$$
 
-The weights $Q$ and $R$ implicitly define a sensitivity shape. Increasing $Q$ (penalize error more) pushes the dip deeper at low frequencies — which forces a larger sensitivity peak. Increasing $R$ (penalize control effort more) limits the peak but sacrifices low-frequency attenuation. The LQR solution is the point on the Pareto frontier that optimally trades these off.
+权重 $Q$ 和 $R$ 隐式定义灵敏度形状。增加 $Q$（更多地惩罚误差）会使低频下的下降更深，从而迫使灵敏度峰值更大。增加 $R$（更多地惩罚 控制量）会限制峰值，但会牺牲低频衰减。 LQR 解决方案是 Pareto 边界上的点，它可以最佳地权衡这些因素。
 
-LQR's famous robustness guarantees — ≥ 60° phase margin, infinite gain margin, ≥ ±6 dB gain margin — reflect the fact that LQR's sensitivity peak $M_s$ is always ≤ 2 (6 dB) when $Q$ and $R$ are diagonal. LQR automatically shapes $|S|$ to respect Bode's integral in a way that never produces an excessively narrow, tall peak. The Riccati equation encodes this.
+LQR 著名的鲁棒性保证 — ≥ 60° 相位裕度、无限增益裕度、≥ ±6 dB 增益裕度 — 反映了当 $Q$ 和 $R$ 对角时 LQR 的灵敏度峰值 $M_s$ 始终 ≤ 2 (6 dB)。 LQR 自动塑造 $|S|$ 以一种永远不会产生过于狭窄、过高的峰值的方式尊重波德积分。 Riccati 方程对此进行了编码。
 
-### 9.3 MPC and constraints: the constraint that doesn't escape Bode
+### 9.3 MPC和约束：不能逃逸Bode的约束
 
-MPC optimizes over a finite horizon with hard constraints on inputs and states. You might think constraints change the calculus — if the controller never asks for more than $u_{\max}$, maybe the sensitivity integral weakens?
+MPC 在有限范围内进行优化，并对输入和状态进行硬约束。您可能认为约束会改变微积分 - 如果控制器从不要求超过 $u_{\max}$，那么灵敏度积分可能会减弱？
 
-It doesn't. Bode's integral is **linear**. It applies to the linear closed-loop dynamics. When MPC operates in regions where no constraints are active, the control law is linear (a piecewise affine function of the state), and Bode's integral applies exactly. When constraints are active, MPC generates a nonlinear control law — but the linear analysis still bounds what's achievable in the unconstrained regime.
+事实并非如此。伯德积分是**线性**。它适用于线性 闭环 动力学。当 MPC 在没有激活约束的区域中运行时，控制律是线性的（状态的分段仿射函数），并且伯德积分完全适用。当约束处于活动状态时，MPC 会生成非线性控制律，但线性分析仍然限制在无约束条件下可实现的目标。
 
-In fact, constraints make things **worse**: they limit how aggressively the controller can push down sensitivity. A saturated actuator is a temporary loss of gain, which means the loop cannot create as deep a sensitivity dip where it needs to. The integral still must balance — but now the controller has fewer degrees of freedom to shape where the peak goes.
+事实上，约束使事情变得**更糟**：它们限制了控制器降低灵敏度的积极程度。饱和执行器是暂时的增益损失，这意味着环路无法在需要的地方产生足够深的灵敏度下降。积分仍然必须平衡，但现在控制器塑造峰值走向的自由度较小。
 
-MPC's advantage is that it respects constraints *explicitly* rather than saturating naively, which preserves the linear design's sensitivity shape as much as physically possible. But it cannot escape Bode. No controller can.
+MPC 的优势在于它“明确”地尊重约束，而不是天真地饱和，这在物理上尽可能地保留了线性设计的灵敏度形状。但它无法逃脱博德。没有控制器可以。
 
-### 9.4 H∞ and the sensitivity peak as a design variable
+### 9.4 H∞和作为设计变量的灵敏度峰值
 
-H∞ control makes $M_s$ an explicit design variable. The standard mixed-sensitivity formulation:
+H∞ 控制使 $M_s$ 成为显式设计变量。标准混合敏感性配方：
 
 $$\min_K \left\| \begin{matrix} W_1 S \\ W_2 KS \\ W_3 T \end{matrix} \right\|_\infty$$
 
-where $W_1(s)$ is a low-pass weight on sensitivity. The $\mathcal{H}_\infty$ norm being less than $\gamma$ implies $|S(j\omega)| < \gamma/|W_1(j\omega)|$ at all frequencies. The weight $W_1$ specifies where you want the dip and how deep, and $\gamma$ determines the peak. The optimization finds the controller that best satisfies Bode's constraint given the weighting — distributing the conserved area optimally according to your specification.
+其中 $W_1(s)$ 是灵敏度的低通权重。 $\mathcal{H}_\infty$ 范数小于 $\gamma$ 意味着 $|S(j\omega)|< \伽玛/|W_1(j\omega)|$ at all frequencies. The weight $W_1$ specifies where you want the dip and how deep, and $\gamma$ 确定峰值。优化会找到最能满足给定权重的博德约束的控制器 - 根据您的规范以最佳方式分配保留区域。
 
 ---
 
-## 10. Connection to this project
+## 10. 与本项目的连接
 
-| Doc | The Bode integral connection |
+|医生|伯德积分连接|
 |-----|---------------------------|
-| `core_problems_controller_design.md` | Problem #4 (model uncertainty) and #9 (multi-objective trade-offs) are the applied face of Bode's integral — uncertainty forces conservatism, and trade-offs are the consequence of conserved sensitivity area |
-| `pure_pd_unimplementable.md` | The low-pass filter on derivative action is a direct response to Bode's integral: filtering the D term limits high-frequency gain, preventing sensitivity amplification at frequencies where it would be damaging |
-| `youla_parameterization.md` | The Youla parameterization makes the sensitivity affine in $Q(s)$ — so Bode's integral becomes a convex constraint on $Q$, enabling optimization over the set of controllers that respect the conservation law |
-| `care_vs_dare.md` | LQR's Riccati equation implicitly encodes Bode's integral: the optimal $P$ matrix produces a sensitivity shape where the peak is automatically bounded ($M_s \leq 2$), regardless of $Q$ and $R$ choice |
-| `lead_lag_compensator_design.md` | Lead compensation adds phase to reduce the sensitivity peak at crossover. Lag compensation boosts DC gain for a deeper low-frequency dip. Both are direct manipulations of $|S(j\omega)|$ — the compensator designer is literally sculpting the sensitivity function to respect the integral while meeting specs |
-| `index.html` | The progression from PID to LQR to MPC is a progression in sophistication of *how* the sensitivity shape is chosen — but all three obey the same Bode integral constraint |
+|ZZToken0ZZ|问题#4（模型不确定性）和#9（多目标权衡）是波德积分的应用面——不确定性迫使保守主义，而权衡是保守敏感区域的结果|
+|ZZToken0ZZ|微分作用的低通滤波器是对波德积分的直接响应：过滤 D 项会限制高频增益，防止在可能造成损害的频率处进行灵敏度放大|
+|ZZToken0ZZ|Youla 参数化使 $Q(s)$ 中的灵敏度仿射 - 因此波德积分成为 $Q$ 上的凸约束，从而能够对遵守守恒定律的控制器集进行优化|
+|ZZToken0ZZ|LQR 的 Riccati 方程隐式编码波德积分：最佳 $P$ 矩阵产生一个灵敏度形状，其中峰值自动界定 ($M_s \leq 2$)，无论 $Q$ 和 $R$ 选择如何|
+|ZZToken0ZZ|超前补偿增加相位以降低交叉处的灵敏度峰值。滞后补偿可提高直流增益，实现更深的低频下降。两者都是直接操纵 $|S(j\omega)|$ — 补偿器设计者实际上正在塑造灵敏度函数，以在满足规格的同时尊重积分|
+|ZZToken0ZZ|从 PID 到 LQR 再到 MPC 的进展是“如何”选择灵敏度形状的复杂性的进展 - 但所有三个都遵循相同的伯德积分约束|
 
 ---
 
-## 11. Further reading
+## 11. 进一步阅读
 
-**The original — dense but foundational:**
-- Bode, H.W. (1945). *Network Analysis and Feedback Amplifier Design.* Van Nostrand. — Chapters 13–14. Bode derived the integral in the context of feedback amplifier design at Bell Labs. The mathematics is the same as control theory — he just called it "return difference" instead of "sensitivity."
+**原始的——密集但基础：**
+- 博德，H.W. （1945）。 *网络分析和反馈放大器设计。* Van Nostrand。 — 第 13-14 章。伯德在贝尔实验室的反馈放大器设计背景下推导了积分。数学与控制理论相同——他只是称之为“返回差”而不是“灵敏度”。
 
-**The most accessible modern treatment:**
-- Åström, K.J. & Murray, R.M. (2021). *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed. Princeton. — Chapter 12: "Fundamental Limits." Clear derivations of Bode's integral and the extensions to RHP poles and zeros. Free PDF online.
+**最容易获得的现代治疗：**
+- 奥斯特罗姆，K.J. &穆雷，R.M. （2021）。 *反馈系统：科学家和工程师简介*，第二版。普林斯顿。 — 第 12 章：“基本限制”。波德积分的清晰推导以及 RHP 极点和零点的扩展。在线免费 PDF。
 
-**The definitive monograph on fundamental limitations:**
-- Seron, M.M., Braslavsky, J.H., & Goodwin, G.C. (1997). *Fundamental Limitations in Filtering and Control.* Springer. — The complete treatment: Bode integrals, Poisson integrals, time-domain constraints, and multivariable extensions. Comprehensive but mathematically demanding.
+**关于基本限制的权威专着：**
+- Seron, M.M.、Braslavsky, J.H. 和 Goodwin, G.C. （1997）。 *过滤和控制的基本限制。*施普林格。 — 完整的处理：伯德积分、泊松积分、时域约束和多变量扩展。全面但数学要求高。
 
-**The applied reference with design examples:**
-- Skogestad, S. & Postlethwaite, I. (2005). *Multivariable Feedback Control*, 2nd ed. Wiley. — Chapter 5: "Limitations on Performance in SISO Systems." Connects Bode's integral directly to practical design constraints, with worked examples.
+**应用参考及设计实例：**
+- Skogestad, S. 和 Postlethwaite, I. (2005)。 *多变量反馈控制*，第二版。威利。 — 第 5 章：“SISO 系统的性能限制”。通过实例将波德积分直接与实际设计约束联系起来。
 
-**The seminal paper on RHP pole/zero extensions:**
-- Freudenberg, J.S. & Looze, D.P. (1985). "Right half plane poles and zeros and design tradeoffs in feedback systems." *IEEE Trans. Automatic Control*, 30(6), 555–565. — The paper that extended Bode's integral to unstable plants and RHP zeros, quantifying the "cost" of instability.
+**关于 RHP 极点/零扩展的开创性论文：**
+- 弗罗伊登贝格，J.S. &卢兹，D.P. （1985）。 “右半平面极点和零点以及反馈系统的设计权衡。” *IEEE 传输。自动控制*，30(6)，555–565。 — 该论文将波德积分扩展到不稳定的 被控对象 和 RHP 零点，量化了不稳定的“成本”。
 
-**The H∞ connection:**
-- Doyle, J.C., Francis, B.A., & Tannenbaum, A.R. (1992). *Feedback Control Theory.* Macmillan. — Chapter 5: the clearest exposition of how Bode's integral constrains H∞ design. Free PDF.
+**H∞连接：**
+- Doyle, J.C.、Francis, B.A. 和 Tannenbaum, A.R. （1992）。 *反馈控制理论。*麦克米伦。 — 第 5 章：最清晰地阐述了波德积分如何约束 H∞ 设计。免费PDF。
 
-**Historical context:**
-- Bode, H.W. (1940). "Relations between attenuation and phase in feedback amplifier design." *Bell System Technical Journal*, 19(3), 421–454. — The predecessor paper. Bode's gain-phase relation (there's a minimum phase lag for a given gain roll-off) is the dual of the sensitivity integral. Together they form the Bode "conservation laws" for linear systems.
+**历史背景：**
+- 博德，H.W. （1940）。 “反馈放大器设计中的衰减和相位之间的关系。” *贝尔系统技术期刊*，19(3), 421–454。 ——前一篇论文。伯德增益相位关系（给定增益滚降存在最小相位滞后）是灵敏度积分的对偶。它们共同构成了线性系统的波德“守恒定律”。
 
 </script>
 
@@ -497,6 +515,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

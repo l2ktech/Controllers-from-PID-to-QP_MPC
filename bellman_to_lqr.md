@@ -1,131 +1,131 @@
-# Bellman to LQR: Dynamic Programming and the Riccati Recurrence
+# Bellman 到 LQR：动态规划和 Riccati 递归
 
-**How a 1950s idea about "optimal remaining paths" leads directly to the core of LQR — and why the Riccati equation isn't pulled out of thin air.**
+**1950 年代关于“最佳剩余路径”的想法如何直接引向 LQR 的核心 - 以及为什么 Riccati 方程不是凭空产生的。**
 
 ---
 
-## 1. The problem we're trying to solve
+## 1.我们要解决的问题
 
-You have a system. At each time step $k$, it has a state $x_k$ (a vector). You apply a control $u_k$. The system evolves according to some known dynamics:
+你有一个系统。在每个时间步 $k$，它都有一个状态 $x_k$ （向量）。您应用控制$u_k$。该系统根据一些已知的动态演化：
 
 $$x_{k+1} = f(x_k, u_k)$$
 
-You also have a cost function that accumulates over time. At each step you pay $\ell(x_k, u_k)$ (the "stage cost"), and at the final step $N$ you pay a terminal cost $V_f(x_N)$. Total cost:
+您还有一个随时间累积的成本函数。在每一步，您支付 $\ell(x_k, u_k)$（“阶段成本”），在最后一步 $N$，您支付终端成本 $V_f(x_N)$。总成本：
 
 $$J = V_f(x_N) + \sum_{k=0}^{N-1} \ell(x_k, u_k)$$
 
-Your job: pick the sequence $u_0, u_1, \ldots, u_{N-1}$ that minimizes $J$.
+你的工作：选择最小化 $J$ 的序列 $u_0, u_1, \ldots, u_{N-1}$。
 
-If you try to solve this by brute force — jointly optimizing over all $N$ control vectors at once — the problem grows combinatorially with the horizon. For a continuous state and control space, you're facing a high-dimensional nonlinear optimization. This is where Bellman comes in.
+如果你尝试通过强力解决这个问题——同时对所有 $N$ 控制向量进行联合优化——问题会随着范围的扩大而组合增长。对于连续状态和控制空间，您面临着高维非线性优化。这就是贝尔曼发挥作用的地方。
 
 ---
 
-## 2. Bellman's principle of optimality
+## 2. 贝尔曼最优原则
 
-Richard Bellman (1957) stated a deceptively simple idea:
+理查德·贝尔曼（Richard Bellman，1957）提出了一个看似简单的想法：
 
-> **"An optimal policy has the property that whatever the initial state and initial decision are, the remaining decisions must constitute an optimal policy with regard to the state resulting from the first decision."**
+> **“最优策略具有以下特性：无论初始状态和初始决策是什么，其余决策都必须构成关于第一个决策所产生的状态的最优策略。”**
 
-In plain English: **the tail of an optimal trajectory is itself optimal for the subproblem starting at that tail.**
+用简单的英语来说：**最佳轨迹的尾部本身对于从该尾部开始的子问题来说是最佳的。**
 
-Why is this so powerful? It means you don't need to solve for all $u_0, \ldots, u_{N-1}$ simultaneously. You can solve **backwards in time**, one step at a time.
+为何如此强大？这意味着您不需要同时求解所有 $u_0, \ldots, u_{N-1}$。您可以**时间倒退**，一次一步地解决。
 
-Define the **value function** $V_k(x)$ as the minimum cost-to-go from state $x$ at time $k$:
+将**值函数** $V_k(x)$ 定义为在时间 $k$ 时从状态 $x$ 出发的最小移动成本：
 
 $$V_k(x) = \min_{u_k, \ldots, u_{N-1}} \left[ V_f(x_N) + \sum_{i=k}^{N-1} \ell(x_i, u_i) \right]$$
 
-Bellman's principle gives us a recurrence. At time $k$, the optimal choice of $u_k$ must balance:
-1. The immediate cost $\ell(x_k, u_k)$
-2. The optimal cost-to-go from wherever we land: $V_{k+1}(x_{k+1})$
+贝尔曼原理给了我们一个递推。在 $k$ 时刻，$u_k$ 的最优选择必须平衡：
+1. 即时成本 $\ell(x_k, u_k)$
+2. 无论我们降落在哪里，最优的出行成本：$V_{k+1}(x_{k+1})$
 
-This is the **Bellman equation**:
+这是**贝尔曼方程**：
 
 $$V_k(x) = \min_u \Big[ \ell(x, u) + V_{k+1}\big(f(x, u)\big) \Big]$$
 
-with boundary condition $V_N(x) = V_f(x)$.
+边界条件为 $V_N(x) = V_f(x)$。
 
-You start at the end ($k = N$) and march backwards. At each step you solve a **single-step** optimization over just $u$ — the future is already summarized by $V_{k+1}$. This is dynamic programming: break a multi-step problem into a sequence of single-step problems.
+您从末尾（$k = N$）开始并倒退。在每一步中，您都解决了 $u$ 上的**单步**优化问题——$V_{k+1}$ 已经总结了未来。这就是动态规划：将多步问题分解为一系列单步问题。
 
-### A concrete 1D example (to feel the recurrence)
+### 一个具体的一维例子（感受一下重现）
 
-Suppose $x_{k+1} = x_k + u_k$ (simple integrator), with cost:
+假设$x_{k+1} = x_k + u_k$（简单积分器），成本为：
 
 $$J = x_N^2 + \sum_{k=0}^{N-1} (x_k^2 + u_k^2)$$
 
-Horizon $N = 3$. We solve backwards.
+地平线$N = 3$。我们向后解决。
 
-**Step $k=3$ (terminal):** $V_3(x) = x^2$
+**步骤$k=3$（终端）：** $V_3(x) = x^2$
 
-**Step $k=2$:**
+**步骤$k=2$：**
 $$V_2(x) = \min_u \big[ x^2 + u^2 + V_3(x+u) \big] = \min_u \big[ x^2 + u^2 + (x+u)^2 \big]$$
 
-Take derivative w.r.t. $u$ and set to zero: $2u + 2(x+u) = 0 \Rightarrow u = -x/2$. Plug back:
+取导数 w.r.t. $u$ 并设置为零：$2u + 2(x+u) = 0 \Rightarrow u = -x/2$。插回：
 
 $$V_2(x) = x^2 + (x/2)^2 + (x - x/2)^2 = x^2 + x^2/4 + x^2/4 = \tfrac{3}{2}x^2$$
 
-**Step $k=1$:**
+**步骤$k=1$：**
 $$V_1(x) = \min_u \big[ x^2 + u^2 + \tfrac{3}{2}(x+u)^2 \big]$$
 
-Derivative: $2u + 3(x+u) = 0 \Rightarrow u = -\tfrac{3}{5}x$. Then:
+衍生品：$2u + 3(x+u) = 0 \Rightarrow u = -\tfrac{3}{5}x$。然后：
 
 $$V_1(x) = x^2 + \tfrac{9}{25}x^2 + \tfrac{3}{2}(\tfrac{2}{5}x)^2 = x^2\big(1 + \tfrac{9}{25} + \tfrac{6}{25}\big) = \tfrac{8}{5}x^2$$
 
-**Step $k=0$:**
+**步骤$k=0$：**
 $$V_0(x) = \min_u \big[ x^2 + u^2 + \tfrac{8}{5}(x+u)^2 \big]$$
 
-Derivative: $2u + \tfrac{16}{5}(x+u) = 0 \Rightarrow u = -\tfrac{8}{13}x$.
+衍生品：$2u + \tfrac{16}{5}(x+u) = 0 \Rightarrow u = -\tfrac{8}{13}x$。
 
-So the optimal policy at each step is a **linear feedback** $u_k = -K_k x_k$, with gains $K_0 = 8/13$, $K_1 = 3/5$, $K_2 = 1/2$. These are the **Riccati gains** — and we computed them by hand via backwards DP.
+因此，每一步的最优策略是**线性反馈** $u_k = -K_k x_k$，增益为 $K_0 = 8/13$、$K_1 = 3/5$、$K_2 = 1/2$。这些是 **Riccati 增益** - 我们通过向后 DP 手动计算它们。
 
 ---
 
-## 3. LQR: when the system is linear and the cost is quadratic
+## 3. LQR：当系统是线性且成本是二次方时
 
-Now specialize. Suppose the dynamics are **linear**:
+现在专业化。假设动力学是**线性**：
 
 $$x_{k+1} = A x_k + B u_k$$
 
-and the cost is **quadratic**:
+成本是**二次方**：
 
 $$J = x_N^T Q_f x_N + \sum_{k=0}^{N-1} \big( x_k^T Q x_k + u_k^T R u_k \big)$$
 
-where $Q \succeq 0$ (penalizes state error), $R \succ 0$ (penalizes control effort), and $Q_f \succeq 0$ (terminal cost).
+其中$Q \succeq 0$（惩罚状态错误）、$R \succ 0$（惩罚控制量）和$Q_f \succeq 0$（终端成本）。
 
-This is the **Linear Quadratic Regulator** (LQR) — finite horizon, discrete time.
+这就是**线性二次调节器** (LQR) — 有限范围、离散时间。
 
-The magic of LQR is that the value function stays quadratic at every step. We make an **ansatz** (informed by the 1D example above):
+LQR 的神奇之处在于，价值函数在每一步都保持二次方。我们制作一个**ansatz**（由上面的一维示例告知）：
 
 $$V_k(x) = x^T P_k x$$
 
-where $P_k$ is a symmetric positive-semidefinite matrix. Let's verify this ansatz holds and find the recurrence for $P_k$.
+其中 $P_k$ 是对称正半定矩阵。让我们验证这个 ansatz 成立并找到 $P_k$ 的递归式。
 
-Plug into the Bellman equation:
+代入贝尔曼方程：
 
 $$x^T P_k x = \min_u \Big[ x^T Q x + u^T R u + (Ax + Bu)^T P_{k+1} (Ax + Bu) \Big]$$
 
-The term inside the brackets is quadratic in $u$. Expand the future cost part:
+括号内的项在 $u$ 中是二次项。展开未来成本部分：
 
 $$(Ax + Bu)^T P_{k+1} (Ax + Bu) = x^T A^T P_{k+1} A x + 2 u^T B^T P_{k+1} A x + u^T B^T P_{k+1} B u$$
 
-So the total expression to minimize over $u$ is:
+因此，最小化 $u$ 的总表达式为：
 
 $$u^T (R + B^T P_{k+1} B) u + 2 u^T B^T P_{k+1} A x + x^T (Q + A^T P_{k+1} A) x$$
 
-This is an unconstrained convex quadratic in $u$ (since $R \succ 0$ and $P_{k+1} \succeq 0$, the Hessian $R + B^T P_{k+1} B$ is positive definite). Set the gradient to zero:
+这是 $u$ 中的无约束凸二次方程（由于 $R \succ 0$ 和 $P_{k+1} \succeq 0$，Hessian $R + B^T P_{k+1} B$ 是正定的）。将梯度设置为零：
 
 $$2(R + B^T P_{k+1} B) u + 2 B^T P_{k+1} A x = 0$$
 
 $$\Rightarrow u^* = -\underbrace{(R + B^T P_{k+1} B)^{-1} B^T P_{k+1} A}_{K_k} \; x$$
 
-This is a **linear state feedback** $u_k = -K_k x_k$, where the gain $K_k$ depends on $P_{k+1}$.
+这是一个 **线性 状态反馈** $u_k = -K_k x_k$，其中增益 $K_k$ 取决于 $P_{k+1}$。
 
-Now substitute $u^*$ back to find $P_k$. After algebra (completing the square), we get:
+现在替换 $u^*$ 回来找到 $P_k$。代数（完成平方）之后，我们得到：
 
 $$P_k = Q + A^T P_{k+1} A - A^T P_{k+1} B (R + B^T P_{k+1} B)^{-1} B^T P_{k+1} A$$
 
-This is the **discrete-time Riccati recurrence**. It propagates $P_k$ backwards from the terminal condition $P_N = Q_f$.
+这就是**离散时间 Riccati 重现**。它从终止条件 $P_N = Q_f$ 向后传播 $P_k$。
 
-### The complete algorithm (finite-horizon discrete-time LQR)
+### 完整算法（有限范围离散时间 LQR）
 
 ```
 Given: A, B, Q, R, Qf, horizon N
@@ -139,91 +139,91 @@ Optimal control: u_k = -K_k x_k
 Optimal cost:    J*(x_0) = x_0^T P_0 x_0
 ```
 
-Each iteration does one $m \times m$ solve (where $m$ is the number of control inputs) and a few matrix multiplies. Total complexity: $O(N n^3)$ for an $n$-state system.
+每次迭代都会执行一次 $m \times m$ 求解（其中 $m$ 是控制输入的数量）和一些矩阵乘法。总复杂度：$n$ 状态系统的 $O(N n^3)$。
 
 ---
 
-## 4. Steady-state: from recurrence to algebraic equation
+## 4. 稳态：从递推到代数方程
 
-What happens as $N \to \infty$? If the system is stabilizable and detectable, $P_k$ converges to a steady-state matrix $P$ as we march backwards. The recurrence becomes:
+$N \to \infty$ 会发生什么？如果系统是稳定且可检测的，则当我们向后前进时，$P_k$ 会收敛到 稳态 矩阵 $P$。递归变为：
 
 $$P = Q + A^T P A - A^T P B (R + B^T P B)^{-1} B^T P A$$
 
-This is the **Discrete-time Algebraic Riccati Equation** (DARE). The optimal feedback gain becomes constant:
+这就是**离散时间代数 Riccati 方程** (DARE)。最佳反馈增益变为常数：
 
 $$K = (R + B^T P B)^{-1} B^T P A$$
 
-and the infinite-horizon optimal control is simply $u_k = -K x_k$.
+无限视野最优控制就是$u_k = -K x_k$。
 
-In practice, you iterate the Riccati recurrence until $\|P_{k} - P_{k+1}\| < \epsilon$, then read off the steady-state $K$.
+在实践中，您迭代 Riccati 递归直到 $\|P_{k} - P_{k+1}\|<\epsilon$, then read off the ZZTOKEN0ZZ $K$。
 
 ---
 
-## 5. Continuous-time: how we get the CARE
+## 5. 持续时间：我们如何获得 CARE
 
-The continuous-time LQR problem minimizes:
+连续时间 LQR 问题最小化：
 
 $$J = \int_0^\infty \big( x(t)^T Q x(t) + u(t)^T R u(t) \big) dt$$
 
-subject to $\dot{x} = A x + B u$.
+受 $\dot{x} = A x + B u$ 约束。
 
-You can derive the continuous-time Riccati equation by taking the limit of the discrete recurrence as the sampling time $\Delta t \to 0$ (this is careful work — the discrete $A_d \approx I + A \Delta t$, $B_d \approx B \Delta t$, and terms of order $\Delta t^2$ drop out). The result is the **Continuous-time Algebraic Riccati Equation** (CARE):
+您可以通过将离散递归的极限作为采样时间 $\Delta t \to 0$ 来导出连续时间 Riccati 方程（这是一项仔细的工作 - 离散 $A_d \approx I + A \Delta t$、$B_d \approx B \Delta t$ 和阶项 $\Delta t^2$ 会被删除）。结果是**连续时间代数 Riccati 方程** (CARE)：
 
 $$A^T P + P A - P B R^{-1} B^T P + Q = 0$$
 
-This is exactly the equation solved by the `solveCARE()` function in `lqr_explorer.html:719`. The optimal control is:
+这正是 `lqr_explorer.html:719` 中 `solveCARE()` 函数求解的方程。最优控制为：
 
 $$u(t) = -K x(t), \qquad K = R^{-1} B^T P$$
 
-Compare with the discrete gain $K = (R + B^T P B)^{-1} B^T P A$. As $\Delta t \to 0$, the $B^T P B$ term becomes negligible relative to $R$, and $A$ in the feedback path disappears — the continuous limit is cleaner.
+与离散增益 $K = (R + B^T P B)^{-1} B^T P A$ 进行比较。作为 $\Delta t \to 0$，$B^T P B$ 项相对于 $R$ 变得可以忽略不计，并且反馈路径中的 $A$ 消失——连续限制更清晰。
 
-### How `solveCARE` actually works (Newton-Kleinman)
+### `solveCARE` 的实际工作原理（牛顿-克莱曼）
 
-The code in `lqr_explorer.html` doesn't solve the CARE directly as a quadratic matrix equation. It uses **Newton-Kleinman iteration**, which is a Newton method applied to the Riccati equation:
+`lqr_explorer.html` 中的代码并不直接将 CARE 作为二次矩阵方程求解。它使用 **牛顿-克莱曼迭代**，这是应用于 Riccati 方程的牛顿方法：
 
-1. **Guess** an initial stabilizing $K_0$ (line 739–743 — scaled from a known-good set of gains).
-2. **Iterate:** given $K_i$, form the closed-loop matrix $A_{cl} = A - B K_i$.
-3. **Solve Lyapunov:** $A_{cl}^T P_{i+1} + P_{i+1} A_{cl} = -(Q + K_i^T R K_i)$ (line 779).
-4. **Update gain:** $K_{i+1} = R^{-1} B^T P_{i+1}$ (line 786–792).
-5. **Damp if needed:** if $K_{i+1}$ doesn't stabilize $A$, take a partial step (line 795–800).
-6. **Stop** when $\|K_{i+1} - K_i\| < 10^{-7}$.
+1. **猜测**初始稳定 $K_0$（第 739-743 行 — 根据一组已知良好的增益进行缩放）。
+2. **迭代：**给定 $K_i$，形成 闭环 矩阵 $A_{cl} = A - B K_i$。
+3. **求解李雅普诺夫：** $A_{cl}^T P_{i+1} + P_{i+1} A_{cl} = -(Q + K_i^T R K_i)$（第 779 行）。
+4. **更新增益：** $K_{i+1} = R^{-1} B^T P_{i+1}$（第786-792行）。
+5. **如果需要，请潮湿：** 如果 $K_{i+1}$ 不能稳定 $A$，请采取部分步骤（第 795-800 行）。
+6. **当 $\|K_{i+1} - K_i\| < 10^{-7}$ 时停止**。
 
-This converges quadratically once near the solution. The Lyapunov solve at each iteration uses either eigenvalue decomposition or Kronecker-product methods (code at line 480 onward).
+一旦接近解，就会二次收敛。每次迭代的李亚普诺夫求解使用特征值分解或克罗内克积方法（第 480 行以后的代码）。
 
 ---
 
-## 6. Why this is beautiful
+## 6. 为什么这很美丽
 
-The entire LQR edifice rests on three ideas, each building on the last:
+整个 LQR 大厦基于三个想法，每个想法都建立在最后一个之上：
 
-| Layer | Idea | Equation |
+|层|主意|方程|
 |-------|------|----------|
-| **Bellman (1957)** | Optimal tail is optimal for the subproblem | $V_k = \min_u [\ell + V_{k+1}]$ |
-| **DP + Quadratic** | The value function stays quadratic | $V_k(x) = x^T P_k x$ |
-| **DP → Riccati** | Backwards recurrence for $P_k$ | $P_k = Q + A^T P_{k+1} A - (\ldots)$ |
-| **Steady-state → CARE** | As $N \to \infty$, $P$ satisfies an algebraic equation | $A^T P + P A - P B R^{-1} B^T P + Q = 0$ |
+|**贝尔曼 (1957)**|最优尾部对于子问题来说是最优的|ZZToken0ZZ|
+|**DP + 二次**|价值函数保持二次方|ZZToken0ZZ|
+|**DP → 里卡蒂**|$P_k$ 的向后递归|ZZToken0ZZ|
+|**稳态 → 关心**|作为$N \to \infty$，$P$满足代数方程|ZZToken0ZZ|
 
-Notice what's **not** here:
-- No discretization of a PDE (the Hamilton-Jacobi-Bellman equation stays tractable because the quadratic ansatz closes the loop).
-- No nonlinear optimization — the Bellman equation reduces to setting a gradient to zero because the cost is quadratic and the dynamics are linear.
-- No curse of dimensionality — the value function is represented by an $n \times n$ matrix $P$, not a grid over the state space.
+注意这里**不**什么：
+- PDE 没有离散化（Hamilton-Jacobi-Bellman 方程保持易于处理，因为二次拟方程闭合了循环）。
+- 无非线性优化——贝尔曼方程简化为将梯度设置为零，因为成本是二次的，而动态是线性的。
+- 没有维数灾难——价值函数由 $n \times n$ 矩阵 $P$ 表示，而不是状态空间上的网格。
 
-The price: LQR only works for linear dynamics and quadratic cost. That's the trade. But within that regime, it's exact, global, and computable in $O(n^3)$.
-
----
-
-## 7. From LQR to the rest of this project
-
-The LQR explorer (`lqr_explorer.html`) solves the CARE for a 4th-order augmented motor model (3 motor states + 1 integrator for zero steady-state error — this is the "LQI" extension). The QP-MPC simulator (`servo_qp_mpc.html`) solves a finite-horizon constrained version: at each time step, it minimizes the same LQR cost over a horizon of $N$ steps, subject to voltage limits $u_{\min} \leq u_k \leq u_{\max}$, using a coordinate-descent QP solver. Without constraints, the QP-MPC solution at the first step is **identical** to the LQR solution — because the Bellman principle with quadratic cost yields the same linear feedback whether you solve the Riccati equation once or optimize a finite horizon online.
-
-The unified thread through all three controllers (PID, LQR, QP-MPC) is this: **you're always solving an optimization problem.** PID does it implicitly through gain tuning. LQR does it explicitly but unconstrained, via one Riccati solve. QP-MPC does it explicitly and constrained, via online quadratic programming. Bellman's principle is what makes the last two tractable.
+价格：LQR 仅适用于线性动态和二次成本。这就是贸易。但在这种制度下，$O(n^3)$ 是精确的、全局的、可计算的。
 
 ---
 
-## 8. Further reading
+## 7. 从 LQR 到该项目的其余部分
 
-- **Bellman, R. (1957).** *Dynamic Programming.* Princeton University Press. — The original. Chapter 1 alone is worth reading for Bellman's intuition.
-- **Bertsekas, D.P. (2012).** *Dynamic Programming and Optimal Control, Vol. I.* Athena Scientific. — Rigorous treatment; Chapters 1 and 4 cover DP and LQR in depth.
-- **Anderson, B.D.O. & Moore, J.B. (1990).** *Optimal Control: Linear Quadratic Methods.* Prentice-Hall. — The definitive LQR reference.
-- **Boyd, S.** *EE363: Linear Dynamical Systems* (Stanford course notes). — Excellent lecture notes connecting DP, LQR, and Riccati.
-- Try the 1D example in Section 2 by hand with different $N$ — watching $K_k$ converge to the steady-state gain builds intuition that no amount of reading can replace.
+LQR 浏览器 (`lqr_explorer.html`) 解决了 4 阶增强电机模型的 CARE 问题（3 个电机状态 + 1 积分器 实现零 稳态 误差 — 这是“LQI”扩展）。 QP-MPC 模拟器 (`servo_qp_mpc.html`) 求解有限范围约束版本：在每个时间步，它使用坐标下降 QP 求解器，在 $N$ 步的范围内最小化相同的 LQR 成本，并受到电压限制 $u_{\min} \leq u_k \leq u_{\max}$ 的影响。在没有约束的情况下，第一步的 QP-MPC 解决方案与 LQR 解决方案**相同** - 因为无论您一次性求解 Riccati 方程还是在线优化有限范围，具有二次成本的贝尔曼原理都会产生相同的线性反馈。
+
+通过所有三个控制器（PID、LQR、QP-MPC）的统一线程是这样的：**你总是在解决优化问题。** PID 通过增益调整隐式地完成它。 LQR 通过 Riccati 求解明确但不受约束地进行此操作。 QP-MPC 通过在线二次规划显式地进行约束。贝尔曼的原则使得后两者变得容易处理。
+
+---
+
+## 8. 进一步阅读
+
+- **Bellman, R. (1957)。** *动态规划。*普林斯顿大学出版社。 ——原来的。就贝尔曼的直觉而言，仅第一章就值得一读。
+- **Bertsekas，D.P. (2012).** *动态规划和最优控制，卷。 I.* 雅典娜科学公司。 ——严格的对待；第 1 章和第 4 章深入介绍了 DP 和 LQR。
+- **安德森，B.D.O. & Moore, J.B. (1990).** *最优控制：线性二次方法。* Prentice-Hall。 — 权威的 LQR 参考。
+- **Boyd, S.** *EE363：线性动力系统*（斯坦福课程笔记）。 — 连接 DP、LQR 和 Riccati 的优秀讲义。
+- 使用不同的 $N$ 手动尝试第 2 节中的 1D 示例 — 观察 $K_k$ 收敛到 稳态 增益建立了任何阅读都无法替代的直觉。

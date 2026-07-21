@@ -1,145 +1,145 @@
-# The IP Controller: Killing Overshoot by Moving the Proportional Term
+# IP 控制器：通过移动比例项消除超调
 
-**Add a first-order low-pass filter to the reference input of a PI controller, and you get an IP controller. Not approximately — exactly. The filter cancels the closed-loop zero that causes "proportional kick," turning a jumpy step response into a smooth one without touching the disturbance rejection.**
+**将一阶低通滤波器添加到 PI 控制器的参考输入，您就得到了一个 IP 控制器。不大约——确切地说。该滤波器消除了导致“比例冲击”的 闭环 零，将跳跃的阶跃响应转变为平滑的响应，而不会影响干扰抑制。**
 
 ---
 
-## 1. The problem: proportional kick
+## 1.问题：比例踢
 
-In a standard PI controller, the error is $E(s) = R(s) - Y(s)$ — reference minus feedback. The control output is:
+在标准 PI 控制器中，误差为 $E(s) = R(s) - Y(s)$ — 参考值减去反馈值。控制输出为：
 
 $$U(s) = \left(K_p + \frac{K_i}{s}\right) E(s) = K_p(R(s) - Y(s)) + \frac{K_i}{s}(R(s) - Y(s))$$
-### 1.1 Deriving the closed-loop transfer function
+### 1.1 推导闭环传递函数
 
-The derivation follows the signal flow through the feedback loop. Define the signals (dropping $(s)$ for brevity):
+推导遵循通过反馈环路的信号流。定义信号（为简洁起见，删除 $(s)$）：
 
-- $R$: reference command
-- $Y$: plant output (feedback)
-- $E = R - Y$: tracking error
-- $U$: controller output (control effort)
-- $C$: controller transfer function
-- $P$: plant transfer function
+- $R$：参考命令
+- $Y$：被控对象输出（反馈）
+- $E = R - Y$：跟踪错误
+- $U$：控制器输出（控制量）
+- $C$：控制器传递函数
+- $P$：被控对象 传递函数
 
-**Step 1 — Plant equation.** The output is the plant's response to the control signal:
+**步骤 1 — 被控对象 方程。** 输出是 被控对象 对控制信号的响应：
 
 $$Y = P \cdot U$$
 
-**Step 2 — Controller equation.** The control signal is the controller's response to the error:
+**步骤 2 — 控制器方程。** 控制信号是控制器对误差的响应：
 
 $$U = C \cdot E$$
 
-Substituting into Step 1:
+代入步骤1：
 
 $$Y = P \cdot C \cdot E$$
 
-**Step 3 — Error definition.** Feedback control defines error as reference minus output: $E = R - Y$. Substitute:
+**步骤 3 — 误差定义。** 反馈控制将误差定义为参考值减去输出：$E = R - Y$。代替：
 
 $$Y = P \cdot C \cdot (R - Y)$$
 
-**Step 4 — Collect $Y$ terms.** Expand and gather all $Y$ terms on one side:
+**第 4 步 — 收集 $Y$ 术语。** 展开并收集一侧的所有 $Y$ 术语：
 
 $$Y = P C R - P C Y \quad\Rightarrow\quad Y + P C Y = P C R \quad\Rightarrow\quad Y(1 + P C) = P C R$$
 
-**Step 5 — The universal feedback formula.** Divide through by $(1 + PC)$:
+**步骤 5 — 通用反馈公式。** 除以 $(1 + PC)$：
 
 $$T(s) = \frac{Y(s)}{R(s)} = \frac{P(s) C(s)}{1 + P(s) C(s)}$$
 
-This is the single most important formula in classical control. Every linear SISO feedback system — PID, LQR, H∞ — reduces to this structure.
+这是经典控制中最重要的公式。每个线性 SISO 反馈系统——PID、LQR、H∞——都简化为这种结构。
 
-### 1.2 Substituting the PI controller
+### 1.2 替代PI控制器
 
-The PI controller in Laplace form is:
+拉普拉斯形式的 PI 控制器为：
 
 $$C(s) = K_p + \frac{K_i}{s} = \frac{K_p s + K_i}{s}$$
 
-Substitute into the universal feedback formula:
+代入通用反馈公式：
 
 $$T_{PI}(s) = \frac{P(s) \cdot \frac{K_p s + K_i}{s}}{1 + P(s) \cdot \frac{K_p s + K_i}{s}}$$
 
-**Clear the nested fraction.** Multiply numerator and denominator by $s$:
+**清除嵌套分数。** 将分子和分母乘以 $s$：
 
-- Numerator: $P(s) \cdot (K_p s + K_i)$
-- Denominator: $s \cdot 1 + s \cdot \left[P(s) \frac{K_p s + K_i}{s}\right] = s + P(s)(K_p s + K_i)$
+- 分子：$P(s) \cdot (K_p s + K_i)$
+- 分母：$s \cdot 1 + s \cdot \left[P(s) \frac{K_p s + K_i}{s}\right] = s + P(s)(K_p s + K_i)$
 
-Result:
+结果：
 
 $$T_{PI}(s) = \frac{Y(s)}{R(s)} = \frac{P(s)(K_p s + K_i)}{s + P(s)(K_p s + K_i)}$$
 
-### 1.3 The zero reveals itself
+### 1.3 零显露出来
 
-Look at the numerator: $K_p s + K_i$. The $K_p s$ term is a **closed-loop zero**. When the reference $R(s)$ steps, $s R(s)$ produces an impulse-like component. The proportional gain $K_p$ amplifies the instantaneous error and creates a control spike — **proportional kick**. The result is overshoot.
-This is not a tuning failure. It's structural. The zero is baked into the PI topology because the proportional term acts on the reference *and* the feedback through the same error signal.
+看分子：$K_p s + K_i$。 $K_p s$ 项是 **闭环 零**。当参考 $R(s)$ 步进时，$s R(s)$ 会产生类似脉冲的分量。比例增益 $K_p$ 放大瞬时误差并产生控制尖峰 — **比例突跳**。结果是超调了。
+这不是调谐失败。这是结构性的。零被融入 PI 拓扑中，因为比例项通过相同的误差信号作用于参考*和*反馈。
 
 ---
 
-## 2. The IP controller: decouple proportional from reference
+## 2. IP控制器：将比例与参考解耦
 
-The IP (Integral-Proportional) controller fixes this with a one-line structural change:
+IP（积分比例）控制器通过一行结构更改解决了这个问题：
 
-| | PI | IP |
+| |PI|知识产权|
 |---|---|---|
-| **Integral** | $K_i \int e\,dt$ | $K_i \int e\,dt$ |
-| **Proportional** | $K_p e$ | $-K_p y$ |
-| **Derivative** | (same pattern) | (same pattern) |
+|**不可缺少的**|ZZToken0ZZ|ZZToken0ZZ|
+|**按比例**|ZZToken0ZZ|ZZToken0ZZ|
+|**衍生物**|（同样的图案）|（同样的图案）|
 
-The proportional term acts on the **feedback only**, not the error. The integrator still acts on the error (to eliminate steady-state error). The control law:
+比例项仅作用于**反馈**，而不作用于误差。 积分器 仍然对错误起作用（以消除 稳态 错误）。控制律：
 
 $$U(s) = \frac{K_i}{s}(R(s) - Y(s)) - K_p Y(s)$$
 
-Deriving the closed-loop transfer function:
+推导 闭环 传递函数：
 
 $$T_{IP}(s) = \frac{Y(s)}{R(s)} = \frac{P(s) K_i}{s + P(s)(K_p s + K_i)}$$
 
-Compare $T_{PI}$ and $T_{IP}$:
+比较 $T_{PI}$ 和 $T_{IP}$：
 
-| | Numerator | Denominator |
+| |分子|分母|
 |---|---|---|
-| **PI** | $P(s)(K_p s + K_i)$ | $s + P(s)(K_p s + K_i)$ |
-| **IP** | $P(s) K_i$ | $s + P(s)(K_p s + K_i)$ |
+|**PI**|ZZToken0ZZ|ZZToken0ZZ|
+|**IP**|ZZToken0ZZ|ZZToken0ZZ|
 
-**The denominators are identical.** The characteristic equation, pole locations, and disturbance rejection properties are unchanged. The only difference: the numerator loses the $K_p s$ zero. The step response goes from overshooting to monotonic — same stability margins, same stiffness, zero overshoot.
+**分母相同。** 特征方程、极点位置和抗扰特性保持不变。唯一的区别：分子失去了 $K_p s$ 零。阶跃响应从过冲变为单调——相同的稳定性裕度、相同的刚度、零过冲。
 
 ---
 
-## 3. The filter equivalence: PI + low-pass = IP
+## 3. 滤波器等价：PI + 低通 = IP
 
-Here is the result that makes this more than a wiring trick.
+这是使这不仅仅是一个接线技巧的结果。
 
-Suppose you cannot modify the controller internals — the PI structure is baked into firmware. Instead, you place a filter $F(s)$ on the reference input: $R^*(s) = F(s) R(s)$. The filtered reference enters a standard PI controller. What $F(s)$ makes the overall system identical to IP?
+假设您无法修改控制器内部结构 - PI 结构已烘焙到固件中。相反，您可以在参考输入 $R^*(s) = F(s) R(s)$ 上放置一个过滤器 $F(s)$。过滤后的参考值进入标准 PI 控制器。 $F(s)$是什么让整个系统与IP相同？
 
-Set the filtered-PI closed loop equal to the IP closed loop:
+将filtered-PI闭环设置为等于IP闭环：
 
 $$F(s) \cdot T_{PI}(s) = T_{IP}(s)$$
 
-Substitute the transfer functions:
+代入传递函数：
 
 $$F(s) \cdot \frac{P(s)(K_p s + K_i)}{s + P(s)(K_p s + K_i)} = \frac{P(s) K_i}{s + P(s)(K_p s + K_i)}$$
 
-Cancel the common denominator and $P(s)$:
+取消与$P(s)$的共同点：
 
 $$F(s)(K_p s + K_i) = K_i$$
 
-Solve for $F(s)$:
+求解 $F(s)$：
 
 $$F(s) = \frac{K_i}{K_p s + K_i} = \frac{1}{\frac{K_p}{K_i} s + 1}$$
 
-**$F(s)$ is a first-order low-pass filter** with time constant $\tau = K_p / K_i$ — exactly the integral time constant $T_i$ of the PI controller. Cutoff frequency: $\omega_c = K_i / K_p$.
+**$F(s)$ 是一阶低通滤波器**，其时间常数为 $\tau = K_p / K_i$ — 恰好是 PI 控制器的积分时间常数 $T_i$。截止频率：$\omega_c = K_i / K_p$。
 
-This is exact, not an approximation. No Taylor expansion, no "close enough." The algebra cancels perfectly.
+这是精确的，而不是近似值。没有泰勒展开式，就没有“足够接近”。代数完美抵消。
 
 ---
 
-## 4. Why do this externally instead of rewriting the controller?
+## 4. 为什么要在外部执行此操作而不是重写控制器？
 
-If IP is better for step response, why not just code it directly?
+如果IP更适合阶跃响应，为什么不直接编码呢？
 
-### 4.1 Closed systems
+### 4.1 封闭系统
 
-Commercial servo drives, motor controllers, and PLC function blocks ship with fixed PID/PI structures. You cannot modify the firmware. You *can* filter the reference signal before it enters the controller. A first-order IIR filter costs two multiply-adds per sample — essentially free.
+商用伺服驱动器、电机控制器和 PLC 功能块附带固定的 PID/PI 结构。您无法修改固件。您*可以*在参考信号进入控制器之前对其进行过滤。一阶 IIR 滤波器每个样本需要两次乘加运算——本质上是免费的。
 
-### 4.2 Two-degree-of-freedom (2-DOF) design
+### 4.2 二自由度（2-DOF）设计
 
-The filter equivalence reveals a 2-DOF architecture:
+滤波器等效揭示了 2-DOF 架构：
 
 ```
     r ──→ [F(s)] ──→ [PI] ──→ u ──→ [P(s)] ──→ y
@@ -147,53 +147,53 @@ The filter equivalence reveals a 2-DOF architecture:
                       └─────────────────────────┘
 ```
 
-You now have two independent knobs:
+您现在有两个独立的旋钮：
 
-1. **The PI gains $(K_p, K_i)$** — tune these for disturbance rejection. Make them aggressive. High stiffness, fast load recovery. The filter will handle the overshoot.
+1. **PI 增益 $(K_p, K_i)$** — 调整这些以抑制干扰。让他们具有攻击性。刚度高，负载恢复快。滤波器将处理超调。
 
-2. **The filter $F(s)$** — set $\tau = K_p/K_i$ for IP-equivalent smooth tracking. Or deliberately set $\tau$ longer for even softer starts. Or set it to 1 (bypass) during aggressive maneuvers where overshoot is acceptable. Or schedule it — tight filter for fine positioning, loose filter for large slews.
+2. **过滤器 $F(s)$** — 设置 $\tau = K_p/K_i$ 以获得 IP 等效的平滑跟踪。或者故意将 $\tau$ 设置得更长，以获得更柔和的启动。或者在可接受超调的激进操作期间将其设置为 1（旁路）。或者安排它 - 紧密过滤器用于精细定位，宽松过滤器用于大回转。
 
-This is **independent tuning of servo and regulation performance** — the core promise of 2-DOF control. The PI + filter architecture achieves it without changing a line of controller code.
+这是**伺服和调节性能的独立调整** - 2-DOF 控制的核心承诺。 PI + 滤波器架构无需更改一行控制器代码即可实现这一目标。
 
-### 4.3 Bumpless transfer
+### 4.3 无扰动传输
 
-Switching between "aggressive PI" and "smooth IP" behavior is just a filter parameter change. No gain switching, no integrator reset, no transient. Change $\tau$ and the response shape changes smoothly. This matters in multi-mode systems (coarse approach → fine positioning, speed control → torque control).
+在“激进的 PI”和“平滑的 IP”行为之间切换只是过滤器参数的更改。无增益切换、无 积分器 复位、无瞬变。改变$\tau$，响应形状变化平滑。这在多模式系统中很重要（粗略接近→精细定位，速度控制→扭矩控制）。
 
 ---
 
-## 5. What about the D term?
+## 5.D项呢？
 
-Extending to full PID: the IPD (or I-PD) controller moves **both** proportional and derivative terms to the feedback path:
+扩展到完整的 PID：IPD（或 I-PD）控制器将**比例项和微分项移至反馈路径：
 
 $$U(s) = \frac{K_i}{s}(R(s) - Y(s)) - K_p Y(s) - K_d s Y(s)$$
 
-The derivative-on-feedback pattern avoids "derivative kick" — the same problem as proportional kick, but worse because differentiating a step produces an infinite spike (a delta function in theory, saturated by rate limits in practice).
+反馈导数模式避免了“导数冲击”——与比例冲击相同的问题，但更糟糕的是，因为微分一个步骤会产生无限尖峰（理论上是一个增量函数，在实践中被速率限制饱和）。
 
-The filter equivalence for full PID is slightly different:
+完整 PID 的滤波器等效项略有不同：
 
 $$F(s) = \frac{K_i}{K_d s^2 + K_p s + K_i}$$
 
-This is a second-order low-pass filter. The same principle applies: $K_p$ and $K_d$ in the numerator create zeros; the filter cancels them.
+这是一个二阶低通滤波器。同样的原理也适用：分子中的 $K_p$ 和 $K_d$ 创建零；过滤器将它们取消。
 
 ---
 
-## 6. How the filter cutoff relates to tuning
+## 6. 滤波器截止频率与调谐有何关系
 
-The filter's cutoff frequency $\omega_c = K_i / K_p$ emerges from the PI gains. This gives a design rule:
+滤波器的截止频率 $\omega_c = K_i / K_p$ 来自 PI 增益。这给出了一个设计规则：
 
-| If you tune PI to be... | Then $K_p/K_i$ is... | The filter cutoff is... |
+|如果你将 PI 调整为...|那么 $K_p/K_i$ 就是...|滤波器的截止频率是...|
 |---|---|---|
-| **Fast / aggressive** | Small $T_i$ | High — little filtering, keep the speed |
-| **Slow / conservative** | Large $T_i$ | Low — heavy filtering, but you already tuned slow |
-| **Ziegler-Nichols** | $T_i \approx 0.85\,T_u$ | Around $1.18/T_u$ — moderate filtering |
+|**快速/侵略性**|小$T_i$|高——过滤少，保持速度|
+|**缓慢/保守**|大$T_i$|低——重度过滤，但你已经调得很慢|
+|**齐格勒-尼科尔斯**|ZZToken0ZZ|$1.18/T_u$ 周围 — 中等过滤|
 
-The filter adapts automatically if you derive it from the PI gains. Tune $K_p$ and $K_i$ for disturbance rejection, then compute $\tau = K_p/K_i$ for the reference filter. The filter never needs independent tuning.
+如果您从 PI 增益中获得滤波器，滤波器会自动适应。调谐 $K_p$ 和 $K_i$ 以进行干扰抑制，然后计算 $\tau = K_p/K_i$ 以作为参考滤波器。滤波器永远不需要独立调谐。
 
 ---
 
-## 7. Implementation: three lines of code
+## 7.实现：三行代码
 
-In discrete time (sample period $T_s$), the first-order low-pass filter is an exponential moving average:
+在离散时间（采样周期 $T_s$）下，一阶低通滤波器是指数移动平均：
 
 ```c
 // PI controller (unchanged)
@@ -206,65 +206,65 @@ alpha = Ts / (Kp/Ki + Ts);   // or precompute
 reference_filtered = alpha * reference + (1 - alpha) * reference_filtered;
 ```
 
-If $K_p/K_i$ changes online (adaptive tuning), update `alpha` in the same cycle. The filter state is already valid — it's tracking the current filtered value, which is physically meaningful.
+如果$K_p/K_i$在线发生变化（自适应调整），则在同一周期更新`alpha`。过滤器状态已经有效 - 它正在跟踪当前的过滤值，这具有物理意义。
 
 ---
 
-## 8. What the filter does not do
+## 8. 过滤器不做什么
 
-The filter equivalence has limits worth knowing:
+过滤器等效性有一些值得了解的限制：
 
-| Concern | Answer |
+|忧虑|回答|
 |---|---|
-| **Does the filter slow down disturbance rejection?** | No. The filter is on the reference path. Disturbances enter at the plant input or output — they bypass the filter entirely. The PI loop sees disturbances with full bandwidth. |
-| **Does the filter add phase lag inside the loop?** | No. The filter is outside the feedback loop. Loop gain, phase margin, and gain margin are unchanged. |
-| **Does this work with nonlinear plants?** | The derivation assumes linearity, but the *architecture* (proportional-on-feedback, integral-on-error) works on any plant. The filter equivalence is exact for linear plants; for nonlinear plants, it's still the right structure — it just won't be an exact algebraic identity. |
-| **What about measurement noise?** | IP and filtered-PI have identical noise properties to standard PI. The proportional term acts on $y$ in both cases (in PI it acts on $r-y$, but the noise comes through $y$ regardless). No difference. |
+|**滤波器是否会减慢干扰抑制速度？**|否。过滤器位于参考路径上。干扰从 被控对象 输入或输出进入 - 它们完全绕过滤波器。 PI 环可以检测到全带宽的干扰。|
+|**滤波器是否会在环路内添加相位滞后？**|不。滤波器位于反馈环路之外。环路增益、相位裕度和增益裕度保持不变。|
+|**这适用于非线性 被控对象 吗？**|推导假设是线性的，但*架构*（反馈比例、误差积分）适用于任何 被控对象。对于线性 被控对象，滤波器等效性是精确的；对于非线性 被控对象，它仍然是正确的结构 - 它只是不是一个精确的代数恒等式。|
+|**测量噪声怎么样？**|IP 和过滤 PI 具有与标准 PI 相同的噪声特性。在这两种情况下，比例项都作用于 $y$（在 PI 中，它作用于 $r-y$，但噪声无论如何都来自 $y$）。没有区别。|
 
 ---
 
-## 9. Connection to this project
+## 9. 与本项目的连接
 
-The IP controller sits at the intersection of several threads in this repository:
+IP 控制器位于此存储库中多个线程的交叉点：
 
-| Doc | Connection |
+|医生|联系|
 |---|---|
-| `zero_effect_explorer.html` | The proportional kick is a **zero effect** — an LHP zero in the closed-loop transfer function that accelerates response at the cost of overshoot. IP removes that zero. The zero-effect simulator lets you see exactly what happens when you add or remove a zero at $s = -K_i/K_p$. |
-| `core_problems_controller_design.md` | Problem 9 (multi-objective trade-offs): IP is a structural solution to the speed-vs-overshoot trade-off. Instead of compromising on a single $K_p$, you get both — aggressive disturbance rejection *and* smooth tracking. |
-| `youla_parameterization.md` | The PI → IP transition is a special case of Youla: you're selecting a different $Q(s)$ that removes the zero from the complementary sensitivity. The 2-DOF structure is exactly the IMC architecture with a particular choice of $Q$. |
-| `trajectory_tracking_lqr_mpc.md` | LQR tracking adds a feedforward term $u_{\text{ff}} = K_r r$ that translates the reference into control space. The IP filter $F(s)$ is a *dynamic* feedforward — it shapes *how* the reference enters the loop rather than just scaling it. |
-| `servo_motor_pid.html` | The PID simulator's anti-windup handles saturation. IP + filter adds another layer: even before saturation, the reference is shaped to avoid exciting the zero that causes overshoot. |
+|ZZToken0ZZ|比例冲击是**零效应** - 闭环 传递函数中的 LHP 为零，以过冲为代价加速响应。 IP 删除了那个零。零效应模拟器可以让您准确地看到在 $s = -K_i/K_p$ 添加或删除零时会发生什么。|
+|ZZToken0ZZ|问题 9（多目标权衡）：IP 是速度与超调权衡的结构性解决方案。您无需在单个 $K_p$ 上妥协，而是可以同时获得积极的干扰抑制*和*平滑跟踪。|
+|ZZToken0ZZ|PI → IP 转换是 Youla 的一个特例：您选择不同的 $Q(s)$ 来从互补灵敏度中删除零。 2-DOF 结构正是 IMC 架构，特别选择了 $Q$。|
+|ZZToken0ZZ|LQR 跟踪添加了 前馈 术语 $u_{\text{ff}} = K_r r$，将引用转换为控制空间。 IP 过滤器 $F(s)$ 是一个“动态”前馈 — 它决定参考进入循环的“方式”，而不仅仅是缩放它。|
+|ZZToken0ZZ|PID 模拟器的 抗积分饱和 处理 饱和。 IP + 过滤器添加了另一层：即使在 饱和 之前，参考也会被整形以避免激发导致过冲的零。|
 
-### The deeper pattern
+### 更深层次的模式
 
-The PI → IP transition is an instance of a recurring theme in this project: **separating what you can separate.** PI couples tracking and regulation through a single error signal. IP decouples them — proportional for regulation, integral for tracking. MPC decouples further — constraints, prediction, and optimization each get their own mechanism. The progression from PI to IP to 2-DOF to MPC is a progression of *decoupling* — pulling apart concerns that were bundled together.
+PI → IP 转换是该项目中反复出现的主题的一个实例：**分离您可以分离的东西。** PI 通过单个误差信号将跟踪和调节结合起来。 IP 将它们解耦——比例用于调节，积分用于跟踪。 MPC 进一步解耦——约束、预测和优化都有自己的机制。从 PI 到 IP，再到 2-DOF，再到 MPC，这是一个“解耦”的过程——将捆绑在一起的问题分开。
 
 ---
 
-## 10. Historical note
+## 10. 历史注释
 
-The IP controller emerged from industrial motion control in the 1980s–1990s, particularly in Japan. Yaskawa, Mitsubishi, and Fanuc servo drives offered "I-P control" as a configuration option alongside standard PI. The term "I-P" (rather than "IP") is common in Japanese documentation to avoid confusion with "Intellectual Property."
+IP 控制器诞生于 20 世纪 80 年代至 90 年代的工业运动控制，特别是在日本。安川、三菱和发那科伺服驱动器提供“I-P 控制”作为与标准 PI 一起的配置选项。术语“I-P”（而不是“IP”）在日语文档中很常见，以避免与“知识产权”混淆。
 
-The input-filter equivalence was known to practitioners earlier but was formalized in the academic literature by:
+输入过滤器等价性较早为实践者所知，但在学术文献中通过以下方式正式化：
 
-- **Han, J.** (1995). The PID controller with set-point filter. *Control Engineering (Chinese)*. — Han's work on ADRC began from the same observation: move the proportional term off the reference.
-- **Åström, K.J. & Hägglund, T.** (1995). *PID Controllers: Theory, Design, and Tuning.* ISA. — Section 3.4 covers set-point weighting as a 2-DOF parameterization, of which IP ($\beta = 0$ in their notation) is the extreme case.
+- **韩，J.** (1995)。带设定点滤波器的 PID 控制器。 *控制工程（中文）*。 — Han 在 ADRC 方面的工作始于相同的观察：将比例项移离参考。
+- **奥斯特罗姆，K.J. & Hägglund, T.** (1995)。 *PID 控制器：理论、设计和调整。* ISA。 — 第 3.4 节涵盖了作为 2-DOF 参数化的设定点加权，其中 IP（符号中的 $\beta = 0$）是极端情况。
 
-The set-point weighting formulation generalizes the idea:
+设定点加权公式概括了这个想法：
 
 $$U(s) = K_p(\beta R(s) - Y(s)) + \frac{K_i}{s}(R(s) - Y(s))$$
 
-- $\beta = 1$ → standard PI (proportional on full error)
-- $\beta = 0$ → IP (proportional on feedback only)
-- $0 < \beta < 1$ → partial set-point weighting (some overshoot, faster rise time)
+- $\beta = 1$ → 标准 PI（与完全错误成比例）
+- $\beta = 0$ → IP（仅与反馈成比例）
+- $0 < \beta < 1$ → 部分设定点加权（一些超调，更快的上升时间）
 
-The filter equivalence $F(s) = 1/((K_p/K_i)s + 1)$ is exactly $\beta = 0$, plus the dynamics of a low-pass filter that the integrator provides.
+滤波器等效项 $F(s) = 1/((K_p/K_i)s + 1)$ 恰好是 $\beta = 0$，加上 积分器 提供的低通滤波器的动态特性。
 
 ---
 
-## 11. Further reading
+## 11. 进一步阅读
 
-- **Åström, K.J. & Hägglund, T.** (2006). *Advanced PID Control.* ISA. — Chapter 4 on set-point weighting and 2-DOF structures; the definitive reference.
-- **Ellis, G.** (2012). *Control System Design Guide*, 4th ed. Butterworth-Heinemann. — Chapter 8 covers IP control in the context of motion systems; strong practical emphasis.
-- **Visioli, A.** (2006). *Practical PID Control.* Springer. — Chapter 2 on set-point filtering; includes tuning rules for the filter time constant.
-- **Han, J.** (2009). "From PID to Active Disturbance Rejection Control." *IEEE Trans. Industrial Electronics*, 56(3), 900–906. — Traces the philosophical arc from PID through set-point filtering to ADRC.
+- **奥斯特罗姆，K.J. ＆Hägglund，T.** (2006)。 *先进的 PID 控制。* ISA。 ——第4章关于设定点加权和2-DOF结构；最终的参考。
+- **埃利斯，G.** (2012)。 *控制系统设计指南*，第四版。巴特沃斯-海涅曼。 — 第 8 章涵盖运动系统背景下的 IP 控制；注重实际。
+- **维西奥利，A.** (2006)。 *实用PID控制。*施普林格。 ——第2章关于设定点过滤；包括滤波器时间常数的调整规则。
+- **韩，J.** (2009)。 “从 PID 到有源抗扰控制。” *IEEE 传输。工业电子*，56(3)，900–906。 — 追溯从 PID 通过设定点过滤到 ADRC 的哲学弧。

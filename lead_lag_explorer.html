@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lead / Lag Compensator Explorer</title>
+<title>超前 / 滞后 补偿器 探索器</title>
 <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
 <style>
 :root {
@@ -63,13 +63,20 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
   .comp-type { font-size: 0.92rem; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>一次移动一个零点或极点，先看相位裕度再看速度。超前补偿补相位，滞后补低频增益；它基于频域线性模型，不能绕过饱和和非最小相位限制。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 
 <div class="header">
-  <h1>Lead / Lag <span>Compensator Explorer</span></h1>
+  <h1>超前 / 滞后 <span>补偿器 探索器</span></h1>
   <div class="sub">
-    Plant G(s) = 1 / s(s+2) — type-1, 2nd-order.  C(s) = K·(s+z)/(s+p) — unified pole-zero form.
+    被控对象 G(s) = 1 / s(s+2) — type-1, 2nd-order.  C(s) = K·(s+z)/(s+p) — unified pole-zero form.
   </div>
 </div>
 
@@ -105,11 +112,11 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
       <div class="item"><div class="val" id="pmVal" style="color:var(--cyan)">--°</div><div class="lbl">Phase Margin</div></div>
       <div class="item"><div class="val" id="gmVal" style="color:var(--orange)">-- dB</div><div class="lbl">Gain Margin</div></div>
       <div class="item"><div class="val" id="wcVal">--</div><div class="lbl">Crossover [rad/s]</div></div>
-      <div class="item"><div class="val" id="ssVal">0% (type-1)</div><div class="lbl">Step SS Error</div></div>
+      <div class="item"><div class="val" id="ssVal">0% (type-1)</div><div class="lbl">阶跃 SS Error</div></div>
     </div>
 
     <div class="readout" style="grid-template-columns: 1fr 1fr;">
-      <div class="item"><div class="val" id="kvVal" style="color:var(--purple)">--</div><div class="lbl">Velocity Const K<sub>v</sub></div></div>
+      <div class="item"><div class="val" id="kvVal" style="color:var(--purple)">--</div><div class="lbl">速度 Const K<sub>v</sub></div></div>
       <div class="item"><div class="val" id="rampVal" style="color:var(--text2)">--</div><div class="lbl">Ramp SS Error</div></div>
     </div>
 
@@ -121,7 +128,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
 
   <div class="main">
     <div class="plot-box" id="plotBode" style="flex: 1.2;"></div>
-    <div class="plot-box" id="plotStep" style="flex: 0.8;"></div>
+    <div class="plot-box" id="plot阶跃" style="flex: 0.8;"></div>
   </div>
 </div>
 
@@ -130,7 +137,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
 const $ = id => document.getElementById(id);
 const sl = { z: $('z'), p: $('p'), gainK: $('gainK') };
 
-// ===================== Plant — G(s) = 1 / s(s+2) = 1 / (s² + 2s) =====================
+// ===================== 被控对象 — G(s) = 1 / s(s+2) = 1 / (s² + 2s) =====================
 // Type-1 (integrator), 2nd order.  Phase: −90° at LF → −180° at HF.
 // Bare closed-loop (C=1): T = G/(1+G) = 1/(s²+2s+1) = 1/(s+1)² — critically damped.
 const P = {
@@ -154,7 +161,7 @@ function tfEval(num, den, w) {
   return cdiv(polyVal(num, { re: 0, im: w }), polyVal(den, { re: 0, im: w }));
 }
 
-// ===================== Frequency grid =====================
+// ===================== 频率 grid =====================
 const omega = [];
 for (let i = -2; i <= 2.71; i += 0.02) omega.push(Math.pow(10, i));
 // 0.01 .. ~512 rad/s  — covers well below and above z/p range
@@ -188,10 +195,10 @@ function conv(a, b) {
   return r;
 }
 
-// ===================== Step response — RK4, observable canonical form =====================
+// ===================== 阶跃 response — RK4, observable canonical form =====================
 // Closed loop: T = C·P / (1 + C·P) = L / (1 + L)
 // The equivalent open-loop is L = C·G.  Returns time vector and step response y.
-function simulateStep(compNum, compDen, tEnd, nPts) {
+function simulate阶跃(compNum, compDen, tEnd, nPts) {
   // Build closed-loop transfer function T = L / (1 + L)
   // L_num = compNum ⊗ P.num,  L_den = compDen ⊗ P.den
   const Ln = conv(compNum, P.num);
@@ -316,17 +323,17 @@ function update() {
     if (bestM > 0) gm = bestM;  // gain margin: how many dB we can increase gain before instability
   }
 
-  // ---- Velocity error constant K_v = lim_{s→0} s·L(s) ----
+  // ---- 速度 error constant K_v = lim_{s→0} s·L(s) ----
   // L(s) = K·(s+z)/(s+p) · 1/(s(s+2))
   // s·L(s) = K·(s+z)/(s+p) · 1/(s+2)
   // K_v = lim_{s→0} s·L(s) = K·z/(p·2) = K·z/(2p)
   const Kv = c.K * c.z / (2 * c.p);
   const rampSSErr = 1 / Kv;  // ramp steady-state error = 1/K_v
 
-  // ---- Step responses ----
-  const stepComp = simulateStep(c.compNum, c.compDen, 10, 600);
+  // ---- 阶跃 responses ----
+  const stepComp = simulate阶跃(c.compNum, c.compDen, 10, 600);
   // Bare: C(s) = 1  →  compNum = [1], compDen = [1]
-  const stepBare = simulateStep([1], [1], 10, 600);
+  const stepBare = simulate阶跃([1], [1], 10, 600);
 
   // ====== Bode plot (dual y-axis) ======
   const shapes = [];
@@ -365,7 +372,7 @@ function update() {
     });
   }
 
-  // Horizontal line at −180° on phase axis
+  // 预测时域tal line at −180° on phase axis
   shapes.push({
     type: 'line', x0: omega[0], y0: -180, x1: omega[omega.length - 1], y1: -180,
     yref: 'y2', line: { color: '#f85149', width: 0.6, dash: 'dot' }
@@ -407,8 +414,8 @@ function update() {
     annotations: annotations
   });
 
-  // ====== Step plot ======
-  Plotly.react('plotStep', [
+  // ====== 阶跃 plot ======
+  Plotly.react('plot阶跃', [
     { x: stepBare.t, y: stepBare.y, type: 'scatter', mode: 'lines',
       line: { color: '#8b949e', width: 1 }, name: 'bare (C=1)' },
     { x: stepComp.t, y: stepComp.y, type: 'scatter', mode: 'lines',
@@ -443,7 +450,7 @@ function update() {
   $('pVal').textContent = c.p.toFixed(2);
   $('kVal').textContent = c.K.toFixed(2);
 
-  // ====== Controller TF display ======
+  // ====== 控制器 TF display ======
   function fmtVal(v) {
     if (Math.abs(v) < 1e-8) return '0';
     return v.toFixed(3);
@@ -457,7 +464,7 @@ function update() {
     `<span style="border-top:1px solid var(--text2);padding-top:1px">${denStr}</span><br>` +
     `<span style="font-size:0.7em;color:var(--text2)">= ${fmtVal(c.K)} · (s + ${fmtVal(c.z)}) / (s + ${fmtVal(c.p)})</span>`;
 
-  // ====== Compensator type badge ======
+  // ====== 补偿器 type badge ======
   const typeEl = $('compType');
   typeEl.classList.remove('lead', 'lag', 'unity');
   if (c.isLead) {

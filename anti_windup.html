@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Anti-Windup: Why Your Integrator Is Trying to Kill You</title>
+<title>抗积分饱和：为什么你的 积分器 试图杀死你</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,109 +169,109 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# Anti-Windup: Why Your Integrator Is Trying to Kill You
+# 抗积分饱和：为什么你的 积分器 试图杀死你
 
-**Your controller computes a control signal as if it had infinite authority. It doesn't. The actuator saturates. The controller, blind to this fact, keeps accumulating error in its internal state. When the saturation finally ends, that wound-up state dumps into the plant like a coiled spring releasing at once — massive overshoot, long ringing, sometimes complete instability. Anti-windup is the art of telling your controller the truth: "you didn't actually apply that."**
+**您的控制器计算控制信号，就好像它具有无限的权限一样。事实并非如此。执行器饱和。控制器无视这一事实，在其内部状态中不断累积误差。当 饱和 最终结束时，已发生积分饱和的 状态会像螺旋弹簧一样立即释放到 被控对象 中 - 大量超调，长时间振铃，有时完全不稳定。 抗积分饱和 是告诉你的控制器真相的艺术：“你实际上并没有应用它。”**
 
 ---
 
-## 1. The lie every controller tells itself
+## 1. 每个控制者都会告诉自己的谎言
 
-Every feedback controller operates under a silent assumption: **the control signal it computes is the control signal the plant receives.** In mathematical form:
+每个反馈控制器都在一个无声假设下运行：**它计算的控制信号是 被控对象 接收的控制信号。** 以数学形式表示：
 
 $$u_{\text{applied}}(t) = u_{\text{computed}}(t)$$
 
-This is false whenever an actuator saturates. A motor driver can't output more than its DC bus voltage. A valve can't open past 100% or close past 0%. A thruster has a maximum thrust. A heater has a maximum power.
+当执行器饱和时，这是错误的。电机驱动器的输出不能超过其直流总线电压。阀门的开度不能超过 100%，关闭度不能超过 0%。推进器具有最大推力。加热器有最大功率。
 
-The real relationship is:
+真正的关系是：
 
 $$u_{\text{applied}} = \text{sat}(u_{\text{computed}}) = \begin{cases} u_{\max} & \text{if } u_{\text{computed}} > u_{\max} \\ u_{\text{computed}} & \text{if } u_{\min} \leq u_{\text{computed}} \leq u_{\max} \\ u_{\min} & \text{if } u_{\text{computed}} < u_{\min} \end{cases}$$
 
-The controller has internal state — integrators, observer estimates, filter memories — that evolve based on $u_{\text{computed}}$, not $u_{\text{applied}}$. When $u_{\text{computed}} \neq u_{\text{applied}}$, the controller's internal reality diverges from the plant's physical reality. This divergence is what causes windup.
+控制器具有内部状态（积分器、观测器 估计、过滤器存储器），这些状态基于 $u_{\text{computed}}$ 而不是 $u_{\text{applied}}$ 演变。当 $u_{\text{computed}} \neq u_{\text{applied}}$ 时，控制器的内部现实与 被控对象 的物理现实不同。这种差异就是导致 积分饱和 的原因。
 
-### 1.1 A concrete example before any math
+### 1.1 数学之前的具体例子
 
-You're driving a car with cruise control. You set it to 100 km/h. You hit a steep hill. The controller sees the speed dropping, so it opens the throttle. More. More. The throttle hits the floor — 100% open. The car still slows to 85 km/h because the engine doesn't have enough power.
+您驾驶的是带有巡航控制系统的汽车。您将其设置为 100 公里/小时。你撞上了一座陡峭的山坡。控制器发现速度下降，因此打开油门。更多的。更多的。油门踩到底——100% 打开。由于发动机动力不足，车速仍减至 85 公里/小时。
 
-The controller's integrator keeps running. Error is still 15 km/h. Integrate 15 km/h for 30 seconds — that's a massive accumulated value. The integrator "winds up."
+控制器的积分器保持运行。误差仍然是15公里/小时。累计 15 公里/小时 30 秒——这是一个巨大的累积值。 积分器“发生积分饱和”。
 
-Now you crest the hill. The car starts accelerating on the downhill. The error crosses zero — you're now going faster than 100 km/h. But the integrator is deeply wound in the "more throttle" direction. It takes seconds to unwind. Meanwhile, the throttle stays wide open. You overshoot to 120 km/h before the integrator discharges. Then it winds up in the opposite direction. You oscillate.
+现在你已经登上了山顶。汽车在下坡时开始加速。误差过零 — 您现在的行驶速度超过 100 公里/小时。但积分器却深深地朝着“更多油门”的方向缠绕。 释放积分累积 需要几秒钟。与此同时，油门保持全开。在 积分器 放电之前，您的速度超速至 120 公里/小时。然后是相反方向的发生积分饱和。你摇摆不定。
 
-The cruise control didn't fail because of bad tuning. It failed because its internal state became inconsistent with physical reality. **This is integrator windup.**
+巡航控制系统并没有因为调整不当而失效。它失败了，因为它的内部状态与物理现实不一致。 **这是积分饱和。**
 
 ---
 
-## 2. Why the integrator, specifically, is the problem
+## 2. 具体来说，为什么 积分器 是问题所在
 
-The proportional term has no memory:
+比例项没有记忆：
 
 $$u_P(t) = K_p \, e(t)$$
 
-When the error changes, $u_P$ changes instantly. If the actuator saturates, $u_P$ being wrong at one instant doesn't affect the next instant.
+当错误发生变化时，$u_P$ 立即发生变化。如果执行器饱和，$u_P$ 在某一时刻出错不会影响下一时刻。
 
-The derivative term has fading memory — its impulse response decays:
+导数项的记忆衰退——它的脉冲响应衰减：
 
 $$u_D(t) = K_d \, \dot{e}(t)$$
 
-It doesn't accumulate a persistent offset.
+它不会累积持久偏移。
 
-The integrator is different:
+积分器 有所不同：
 
 $$u_I(t) = \int_0^t K_i \, e(\tau) \, d\tau$$
 
-Every sample of error is added to an accumulator. The accumulator is a **state variable** — it grows without bound as long as the error has one sign. In the linear regime, this is exactly what you want: persistent error should produce growing control effort. But during saturation, the error persists *regardless* of what the integrator does — the actuator is already maxed out. The integrator accumulates for no benefit.
+每个错误样本都会添加到累加器中。累加器是一个**状态变量**——只要错误有一个符号，它就会无限增长。在线性机制中，这正是您想要的：持续误差应该产生不断增长的 控制量。但在 饱和 期间，*无论*积分器 做什么，错误仍然存​​在 - 执行器已经达到最大极限。 积分器 的积累没有任何好处。
 
-When the error finally changes sign, the integrator doesn't snap to a new value. It's a state variable — it changes slowly, at a rate proportional to $K_i e(t)$. A deeply wound integrator can take seconds or minutes to unwind. During that time, the control signal stays saturated in the wrong direction, producing the classic windup signature: **massive overshoot followed by a long, oscillatory recovery.**
+当错误最终改变符号时，积分器 不会捕捉到新值。它是一个状态变量——它以与 $K_i e(t)$ 成比例的速率缓慢变化。深度受伤的 积分器 可能需要几秒钟或几分钟才能到达 释放积分累积。在此期间，控制信号在错误的方向上保持饱和，产生经典的 积分饱和 特征：**大规模超调，随后是长时间的振荡恢复。**
 
-### 2.1 The integrator's dual nature
+### 2.1 积分器的双重性
 
-This is the tragedy of integral action. The same property that makes it essential — accumulating persistent error to eliminate steady-state offset — makes it dangerous during saturation. Without integral action, you have steady-state error. With integral action, you have windup.
+这就是积分作用的悲剧。使其至关重要的相同属性 - 累积持续错误以消除 稳态 偏移 - 使其在 饱和 期间变得危险。如果没有 积分作用，则会出现 稳态 错误。有了 积分作用，您就拥有了 积分饱和。
 
-There is no mathematical trick that eliminates this tension. Anti-windup is not about removing the integrator or making it "safer" in some abstract sense. It's about **keeping the integrator state consistent with what the actuator can actually deliver.** Every anti-windup method is a strategy for doing this.
+没有任何数学技巧可以消除这种紧张。 抗积分饱和 并不是要删除 积分器 或使其在某种抽象意义上“更安全”。这是关于**保持 积分器 状态与执行器实际可以提供的状态一致。** 每个 抗积分饱和 方法都是执行此操作的策略。
 
 ---
 
-## 3. What windup looks like in practice
+## 3. 积分饱和 在实践中是什么样子
 
-Consider a typical servo motor with a PI velocity controller. The motor has a current limit of 10 A. The PI controller is tuned aggressively for fast response.
+考虑带有 PI 速度控制器的典型伺服电机。电机的电流限制为 10 A。PI 控制器经过积极调整以实现快速响应。
 
-**Normal operation (no saturation):** A step from 0 to 1000 RPM produces a clean rise with ~5% overshoot, settling in 50 ms.
+**正常操作（无 饱和）：** 从 0 到 1000 RPM 的步进会产生约 5% 过冲的干净上升，并在 50 毫秒内稳定。
 
-**With saturation (no anti-windup):** A step from 0 to 3000 RPM — the motor needs 15 A to accelerate that fast, but the drive clips at 10 A. The integrator winds up during the entire acceleration phase (which is longer because of the reduced torque). When the motor reaches 3000 RPM, the integrator is at a value that would command 18 A if it could. The drive clips, but now the error is zero or negative — the integrator starts discharging in the braking direction. But it takes 80 ms to unwind, during which the motor overshoots to 3800 RPM, then undershoots correcting, and rings for 300 ms.
+**使用 饱和（无 抗积分饱和）：** 从 0 到 3000 RPM 的一个步骤 - 电机需要 15 A 才能加速到如此快的速度，但驱动器在 10 A 时削波。积分器 发生积分饱和 在整个加速阶段（由于扭矩减小，该阶段更长）。当电机达到 3000 RPM 时，积分器 的值将控制 18 A（如果可以的话）。驱动器发生削波，但现在误差为零或负值 — 积分器 开始沿制动方向放电。但到 释放积分累积 需要 80 ms，在此期间电机超调至 3800 RPM，然后低于校正，并响铃 300 ms。
 
-The step response transforms from clean to pathological — not because of the plant, not because of the tuning, but because **the controller lost track of what its output could actually achieve.**
+阶跃响应从干净转变为病态 - 不是因为 被控对象，不是因为调整，而是因为**控制器失去了其输出实际可以实现的目标。**
 
-Here are the telltale signs:
+以下是明显的迹象：
 
-| Symptom | Cause |
+|症状|原因|
 |---------|-------|
-| Overshoot far beyond what linear tuning predicts | Wound-up integrator holds control at saturation well past the setpoint |
-| Long settling with visible oscillations | Integrator winds and unwinds alternately as the error oscillates |
-| Asymmetric response (overshoot on large steps only) | Small steps stay within actuator limits — no windup. Large steps saturate — windup appears |
-| Instability on large disturbances | A big disturbance forces saturation; windup destabilizes recovery |
-| "Sticking" at saturation after error crosses zero | Deeply wound integrator takes time to discharge through the error signal |
+|超调远远超出线性调整的预测|已发生积分饱和的 积分器 保持对 饱和 的控制，远远超过设定点|
+|长时间沉降并伴有明显的振荡|随着误差的振荡，积分器 和 释放积分累积 交替出现|
+|不对称响应（仅在大步长时超调）|小步骤保持在执行器限制范围内 - 没有 积分饱和。大步饱和 — 积分饱和 出现|
+|大扰动时不稳定|大扰动迫使饱和； 积分饱和 破坏恢复稳定|
+|错误过零后“粘在”饱和|深绕积分器通过错误信号需要时间放电|
 
 ---
 
-## 4. Clamping (conditional integration): the simplest fix
+## 4. 钳位（条件积分）：最简单的修复
 
-The most intuitive anti-windup strategy: **stop integrating when the actuator is saturated in the direction that would make things worse.**
+最直观的 抗积分饱和 策略：**当执行器在会使事情变得更糟的方向饱和时停止积分。**
 
-The rule:
+规则：
 
-- If $u_{\text{computed}} > u_{\max}$ and $e(t) > 0$: freeze the integrator (it's already pushing too hard)
-- If $u_{\text{computed}} < u_{\min}$ and $e(t) < 0$: freeze the integrator (it's already pulling too hard)
-- Otherwise: integrate normally
+- 如果$u_{\text{computed}} > u_{\max}$和$e(t) > 0$：冻结积分器（它已经太用力了）
+- 如果$u_{\text{computed}} < u_{\min}$和$e(t) < 0$：冻结积分器（它已经拉得太紧了）
+- 否则：正常积分
 
-In code:
+在代码中：
 
 ```c
 // Standard PI with clamping anti-windup
@@ -277,57 +295,57 @@ if (u_raw > u_max) {
 }
 ```
 
-The logic is straightforward: the integrator should never push the control signal further past the saturation limit. If the error is already driving the output past saturation, integrating more of it serves no purpose.
+逻辑很简单：积分器 永远不应该将控制信号进一步超过 饱和 限制。如果错误已经导致输出超过 饱和，那么集成更多错误就没有任何意义。
 
-### 4.1 What clamping gets right and wrong
+### 4.1 夹紧的正确与错误
 
-**Right:**
-- Zero computational overhead — one extra conditional per sample
-- Guarantees the integrator never winds up in the "pushing through the wall" direction
-- Works for most common saturation scenarios (large setpoint steps, load disturbances that briefly saturate)
+**正确的：**
+- 零计算开销——每个样本一个额外的条件
+- 保证积分器永远不会在“推墙”方向上发生积分饱和
+- 适用于最常见的 饱和 场景（大设定点步长、短暂饱和的负载扰动）
 
-**Wrong:**
-- The integrator still winds up if both $u_{\text{computed}} > u_{\max}$ and $e(t) < 0$ — the proportional term might be negative while the integrator is positive. The condition misses this case.
-- Does nothing for observer windup (state estimators have the same problem)
-- The integrator can still wind up from the proportional term alone — if $K_p e(t)$ alone saturates the output, the integrator can accumulate without triggering the freeze condition
-- Abrupt freeze/unfreeze transitions can cause small transients
+**错误的：**
+- 如果 $u_{\text{computed}} > u_{\max}$ 和 $e(t) < 0$ 两者都存在，则 积分器 仍为 发生积分饱和 — 比例项可能为负，而 积分器 为正。条件遗漏了这个案例。
+- 对 观测器 积分饱和 没有任何作用（状态估计器也有同样的问题）
+- 积分器 仍然可以单独从比例项中结束 - 如果 $K_p e(t)$ 单独使输出饱和，则 积分器 可以累加而不触发冻结条件
+- 突然的冻结/解冻转换可能会导致小的瞬变
 
-Clamping is the 80% solution. It handles the common case and costs nothing. The remaining 20% — observer windup, multi-state windup, smooth desaturation — requires the more general framework.
+夹紧是 80% 的解决方案。它可以处理常见情况并且无需任何费用。剩下的 20%——观测器 积分饱和、多状态 积分饱和、平滑 de饱和——需要更通用的框架。
 
 ---
 
-## 5. Back-calculation: the proportional fix
+## 5. 反算：比例修正
 
-Back-calculation (also called "tracking" or "anti-reset windup") takes a different approach. Instead of freezing the integrator, it **feeds the saturation error back into the integrator** to drive the integrator state toward consistency.
+反计算（也称为“跟踪”或“防重置积分饱和”）采用不同的方法。它不会冻结 积分器，而是将 饱和 错误反馈回 积分器，以驱动 积分器 状态保持一致性。
 
-The idea: if $u_{\text{computed}} \neq u_{\text{applied}}$, there's a mismatch. Use that mismatch to correct the integrator state.
+想法：如果 $u_{\text{computed}} \neq u_{\text{applied}}$，则存在不匹配。使用该不匹配来纠正 积分器 状态。
 
-### 5.1 The back-calculation equation
+### 5.1 反算方程
 
-Define the saturation error:
+定义 饱和 错误：
 
 $$\tilde{u}(t) = u_{\text{applied}}(t) - u_{\text{computed}}(t)$$
 
-Add a feedback term to the integrator dynamics:
+向 积分器 动态添加反馈项：
 
 $$\dot{u}_I(t) = K_i \, e(t) + \frac{1}{T_t} \, \tilde{u}(t)$$
 
-where $T_t$ is the **tracking time constant**. When the actuator is not saturated, $\tilde{u} = 0$ and the integrator behaves normally. When the actuator saturates, $\tilde{u} \neq 0$ feeds back and pulls the integrator toward the value that would make $u_{\text{computed}}$ equal to the saturated output.
+其中 $T_t$ 是 **跟踪时间常数**。当执行器未饱和时，$\tilde{u} = 0$ 和 积分器 表现正常。当执行器饱和时，$\tilde{u} \neq 0$ 进行反馈并将 积分器 拉向使 $u_{\text{computed}}$ 等于饱和输出的值。
 
-### 5.2 How $T_t$ controls the behavior
+### 5.2 $T_t$ 如何控制行为
 
-$T_t$ determines how aggressively the integrator is corrected:
+$T_t$ 确定 积分器 的纠正程度：
 
-| $T_t$ | Behavior |
+|ZZToken0ZZ|行为|
 |-------|----------|
-| $T_t \to 0$ | Instant reset — the integrator jumps to the correct value in one step. Equivalent to conditioning. |
-| $T_t \approx T_i$ | The integrator corrects at roughly the same rate it integrates. Balanced. |
-| $T_t \gg T_i$ | Weak correction — the integrator winds up almost as badly as no anti-windup |
-| $T_t$ too small | The integrator is jerked around by every saturation event; can cause chattering |
+|ZZToken0ZZ|即时重置 — 积分器 一步跳转至正确值。相当于调理。|
+|ZZToken0ZZ|积分器 的纠正速度与其集成的速度大致相同。均衡。|
+|ZZToken0ZZ|弱修正——积分器 发生积分饱和 几乎和没有 抗积分饱和 一样糟糕|
+|$T_t$ 太小|积分器 会因每个 饱和 事件而受到影响；可能会引起喋喋不休|
 
-A common heuristic: set $T_t = \sqrt{T_i \cdot T_d}$ for PID, or $T_t = T_i$ for PI. In practice, $T_t \approx 0.5\,T_i$ to $2\,T_i$ works for most systems.
+常见的启发式方法：为 PID 设置 $T_t = \sqrt{T_i \cdot T_d}$，或为 PI 设置 $T_t = T_i$。实际上，$T_t \approx 0.5\,T_i$ 到 $2\,T_i$ 适用于大多数系统。
 
-### 5.3 Back-calculation in discrete time
+### 5.3 离散时间反算
 
 ```c
 // PI with back-calculation anti-windup
@@ -350,201 +368,201 @@ u_tilde = u - u_raw;                    // saturation error
 integral += Ts * (Ki * error + (1.0 / Tt) * u_tilde);
 ```
 
-The key difference from clamping: the integrator **always runs**. It never freezes. Instead, the saturation error term $(1/T_t) \tilde{u}$ counteracts the error integration term $K_i e$ when they conflict. The result: smooth desaturation without mode-switching transients.
+与钳位的主要区别：积分器 **始终运行**。它永远不会结冰。相反，当它们发生冲突时，饱和 误差项 $(1/T_t) \tilde{u}$ 会抵消误差积分项 $K_i e$。结果：平滑 de饱和，没有模式切换瞬态。
 
 ---
 
-## 6. The general anti-windup framework: conditioning
+## 6.抗积分饱和通用框架：调理
 
-Clamping and back-calculation are ad-hoc fixes for PID. The deeper principle — and the one that generalizes to any controller with internal state — is **conditioning**.
+钳位和反算是针对 PID 的临时修复。更深层的原理——也是泛化到任何具有内部状态的控制器的原理——是**调节**。
 
-### 6.1 The abstract problem
+### 6.1 抽象问题
 
-Every dynamic controller can be written in state-space form:
+每个动态控制器都可以写成状态空间形式：
 
 $$\dot{x}_c = A_c x_c + B_c e$$
 $$u = C_c x_c + D_c e$$
 
-where $x_c$ is the controller state (integrators, filters, observer states). The controller evolves $x_c$ assuming $u$ is applied to the plant. When the plant receives $\text{sat}(u)$ instead, the controller state drifts away from the value that would be consistent with the physical situation.
+其中 $x_c$ 是控制器状态（积分器、过滤器、观测器 状态）。假设 $u$ 应用于 被控对象，控制器将演变为 $x_c$。当 被控对象 接收到 $\text{sat}(u)$ 时，控制器状态会偏离与物理情况一致的值。
 
-The universal anti-windup question: **given that the actuator applied $u_{\text{sat}}$, what controller state $x_c$ would have produced that output?**
+通用 抗积分饱和 问题：**假设执行器应用了 $u_{\text{sat}}$，什么控制器状态 $x_c$ 会产生该输出？**
 
-### 6.2 The conditioned controller
+### 6.2 条件控制器
 
-The answer is to run a **conditioned copy** of the controller in parallel. The real controller runs normally, computing $u$. When $u$ saturates, we compute what controller state *would* have produced the saturated output, and feed that correction into the real controller.
+答案是并行运行控制器的**条件副本**。真实控制器正常运行，计算$u$。当 $u$ 饱和时，我们计算什么控制器状态*会*产生饱和输出，并将该校正馈送到实际控制器中。
 
-Formally, we augment the controller with a correction term:
+形式上，我们用修正项来增强控制器：
 
 $$\dot{x}_c = A_c x_c + B_c e + L \, (u_{\text{sat}} - u)$$
 
-where $L$ is a **conditioning gain** chosen to make the corrected state converge quickly to consistency. $L = B_c / D_c$ is one natural choice (realizable when $D_c \neq 0$).
+其中 $L$ 是选择的**调节增益**，以使校正后的状态快速收敛到一致性。 $L = B_c / D_c$ 是一种自然选择（当 $D_c \neq 0$ 时可实现）。
 
-This is the general form. Clamping is a degenerate case where the correction is infinite ($L \to \infty$) but only applied in one direction. Back-calculation is the case where $L$ is finite and scalar ($L = 1/T_t$).
+这是一般形式。钳位是一种退化情况，其中校正是无限的 ($L \to \infty$) 但仅应用于一个方向。反算是$L$是有限标量（$L = 1/T_t$）的情况。
 
-### 6.3 Why this matters beyond PID
+### 6.3 为什么这比 PID 更重要
 
-Any controller with state — LQG observers, H∞ controllers, lead-lag filters, resonant controllers — suffers from windup when the actuator saturates. The conditioning framework handles all of them uniformly:
+当执行器饱和时，任何具有状态的控制器（LQG 观测器、H∞ 控制器、超前滞后滤波器、谐振控制器）都会遭受 积分饱和 的影响。调节框架统一处理所有这些：
 
-1. Write the controller in state-space form
-2. Identify the output equation (how the state maps to $u$)
-3. Add a conditioning term proportional to $(u_{\text{sat}} - u)$
-4. Choose $L$ to set the conditioning speed
+1. 将控制器写成状态空间形式
+2. 确定输出方程（状态如何映射到 $u$）
+3. 添加与 $(u_{\text{sat}} - u)$ 成比例的条件项
+4. 选择$L$设置调节速度
 
-No special cases. No mode-switching logic. One framework, every controller.
+无特殊情况。没有模式切换逻辑。一个框架，每个控制器。
 
 ---
 
-## 7. Why MPC doesn't need anti-windup
+## 7. 为什么MPC不需要抗积分饱和
 
-Model Predictive Control solves a constrained optimization at every time step:
+模型预测控制在每个时间步求解约束优化：
 
 $$\min_{u_0, \ldots, u_{N-1}} \sum_{k=0}^{N-1} \left( x_k^T Q x_k + u_k^T R u_k \right) + x_N^T P x_N$$
 
 $$\text{subject to} \quad x_{k+1} = A x_k + B u_k, \quad u_{\min} \leq u_k \leq u_{\max}$$
 
-The actuator limits $u_{\min}$ and $u_{\max}$ are inside the optimization. **The solver knows it's constrained.** It doesn't compute an unbounded $u$ and hope — it finds the best $u$ *given the limits.*
+执行器限制 $u_{\min}$ 和 $u_{\max}$ 位于优化范围内。 **解算器知道它受到限制。** 它不会计算无界的 $u$ 并希望 — 它会找到最好的 $u$ *给定限制。*
 
-This means:
+这意味着：
 
-- The optimal control sequence already accounts for saturation — it plans trajectories that respect actuator limits at every step
-- There is no "wound-up state" because the optimization has no persistent memory of past constraint violations — each solve is fresh, starting from the current measured state
-- The internal prediction model uses $u_k$ (which respects constraints), not some imaginary unbounded signal
+- 最佳控制序列已经考虑了 饱和 - 它规划的轨迹在每一步都遵循执行器限制
+- 不存在“已发生积分饱和的 状态”，因为优化没有过去约束违规的持久记忆 - 每个求解都是新鲜的，从当前测量的状态开始
+- 内部预测模型使用 $u_k$ （尊重约束），而不是一些虚构的无界信号
 
-MPC doesn't "add anti-windup." The constrained optimization *is* anti-windup — it's baked into the problem formulation. This is one of the strongest arguments for MPC in systems with significant actuator constraints: it eliminates an entire class of failure modes that plague linear controllers.
+MPC 不会“添加 抗积分饱和”。约束优化*是* 抗积分饱和 — 它已融入问题表述中。这是 MPC 在具有显着执行器约束的系统中最有力的论据之一：它消除了困扰线性控制器的一整类故障模式。
 
-### 7.1 The catch: computational cost
+### 7.1 问题：计算成本
 
-The price MPC pays: solving a QP at every time step. A PI controller with clamping takes ~10 floating-point operations. An MPC controller with a small QP takes thousands. The choice between "PID + anti-windup" and "MPC" is fundamentally a choice between patching a linear controller and embracing constrained optimization — and the right answer depends on your computational budget.
+MPC 付出的代价：在每个时间步求解 QP。带有钳位功能的 PI 控制器需要大约 10 次浮点运算。具有小 QP 的 MPC 控制器需要数千个。 “PID + 抗积分饱和”和“MPC”之间的选择从根本上来说是修补线性控制器和接受约束优化之间的选择 - 正确的答案取决于您的计算预算。
 
 ---
 
-## 8. Why LQR does need anti-windup
+## 8. 为什么LQR需要抗积分饱和
 
-LQR computes a static state feedback gain:
+LQR 计算静态 状态反馈 增益：
 
 $$u = -K x$$
 
-This is a linear law with **no internal state.** There's no integrator to wind up. So why would LQR need anti-windup?
+这是一个线性定律，**没有内部状态。** 没有 积分器 可以结束。那么为什么 LQR 需要 抗积分饱和 呢？
 
-### 8.1 The hidden integrator: the observer
+### 8.1 隐藏的积分器：观测器
 
-In practice, LQR rarely has full state measurement. You run an observer (Luenberger or Kalman filter):
+在实践中，LQR 很少有完整的状态测量。您运行 观测器（Luenberger 或 Kalman 滤波器）：
 
 $$\hat{x}_{k+1} = A \hat{x}_k + B u_k + L(y_k - C \hat{x}_k)$$
 
-The observer evolves based on $u_k$. If $u_k$ is the **saturated** control — the value actually applied — the observer tracks reality. If $u_k$ is the **unsaturated** control — the value the controller wanted to apply — the observer diverges.
+观测器是在$u_k$的基础上进化而来的。如果 $u_k$ 是**饱和**控制（实际应用的值），则 观测器 跟踪现实。如果 $u_k$ 是 **不饱和** 控制（控制器想要应用的值），则 观测器 会发散。
 
-The observer is a dynamic system with memory. Its state estimate $\hat{x}$ accumulates error when fed the wrong $u$. This is **observer windup** — exactly the same phenomenon as integrator windup, but in the state estimate instead of the integrator.
+观测器 是一个带内存的动态系统。当输入错误的 $u$ 时，其状态估计 $\hat{x}$ 会累积误差。这是 **观测器 积分饱和** — 与 积分饱和 完全相同的现象，但在状态估计中而不是 积分器。
 
-### 8.2 The LQG windup problem
+### 8.2 LQG 积分饱和 问题
 
-The combination LQR + Kalman filter = LQG. The Kalman filter estimates state; LQR computes control from that estimate. When the actuator saturates:
+LQR + 卡尔曼滤波器的组合 = LQG。卡尔曼滤波器估计状态； LQR 根据该估计计算控制。当执行器饱和时：
 
-1. The LQR gain produces $u = -K \hat{x}$ that exceeds actuator limits
-2. The actuator clips: $u_{\text{applied}} \neq u_{\text{computed}}$
-3. If the Kalman filter uses $u_{\text{computed}}$ in its prediction step, $\hat{x}$ diverges from $x$
-4. The divergent state estimate produces worse control signals
-5. The loop degrades — potentially to instability
+1. LQR 增益产生超出执行器限制的 $u = -K \hat{x}$
+2. 执行器夹：$u_{\text{applied}} \neq u_{\text{computed}}$
+3. 如果卡尔曼滤波器在其预测步骤中使用 $u_{\text{computed}}$，则 $\hat{x}$ 与 $x$ 不同
+4. 发散的状态估计产生更差的控制信号
+5. 循环性能下降——可能导致不稳定
 
-The fix: feed $u_{\text{applied}}$ (the actual saturated control) into the observer, never $u_{\text{computed}}$:
+解决方法：将 $u_{\text{applied}}$（实际饱和控制）输入 观测器，而不是 $u_{\text{computed}}$：
 
 $$\hat{x}_{k+1} = A \hat{x}_k + B \, \text{sat}(-K \hat{x}_k) + L(y_k - C \hat{x}_k)$$
 
-This is the **observer anti-windup** rule: **always feed the observer the signal the plant actually received.** Then the observer tracks reality even during saturation. When saturation ends, the state estimate is accurate and the LQR gain produces the correct control immediately.
+这是 **观测器 抗积分饱和** 规则：**始终向 观测器 提供 被控对象 实际接收到的信号。** 然后，即使在 饱和 期间，观测器 也会跟踪现实。当饱和结束时，状态估计是准确的并且LQR增益立即产生正确的控制。
 
-### 8.3 The deeper pattern
+### 8.3 更深层次的模式
 
-The LQR anti-windup rule and the PI anti-windup rule are the same rule seen from different angles:
+LQR 抗积分饱和规则和PI 抗积分饱和规则从不同角度看是同一个规则：
 
-| Controller | Internal state | Anti-windup rule |
+|控制器|内部状态|抗积分饱和规则|
 |-----------|---------------|-----------------|
-| PI | Integrator $u_I$ | Freeze/condition integrator so it's consistent with saturated $u$ |
-| LQR + observer | State estimate $\hat{x}$ | Feed saturated $u$ to the observer so $\hat{x}$ stays consistent with reality |
-| General dynamic controller | Controller state $x_c$ | Condition $x_c$ using $(u_{\text{sat}} - u)$ so the state reflects what was actually applied |
+|PI|积分器 $u_I$|冻结/条件 积分器，使其与饱和 $u$ 一致|
+|LQR + 观测器|状态估计 $\hat{x}$|将饱和的 $u$ 馈送到 观测器，以便 $\hat{x}$ 与现实保持一致|
+|通用动态控制器|控制器状态 $x_c$|使用 $(u_{\text{sat}} - u)$ 条件 $x_c$ 以便状态反映实际应用的内容|
 
-The unifying principle: **every piece of controller state that depends on what $u$ "should have been" must be corrected to reflect what $u$ actually was.** This is what conditioning does.
+统一原则：**依赖于 $u$“应该是”的每一个控制器状态都必须进行纠正，以反映 $u$ 实际是什么。**这就是条件作用的作用。
 
 ---
 
-## 9. Real-world windup: beyond the textbook
+## 9.真实世界的积分饱和：超越教科书
 
-### 9.1 Rate saturation
+### 9.1 给饱和评分
 
-Actuators don't just saturate in magnitude — they saturate in *rate*. A valve can't move from 10% to 90% in one sample. A motor's torque can't reverse instantly. Rate saturation causes windup just like magnitude saturation, but it's harder to detect because the control signal looks plausible while the actuator lags behind.
+执行器不只是在幅度上饱和——它们在*速率*上饱和。阀门无法在一个样品中从 10% 移动到 90%。电机的扭矩不能立即反转。速率 饱和 会导致 积分饱和，就像幅度 饱和 一样，但它更难检测，因为控制信号看起来合理，而执行器滞后。
 
-The fix: include rate constraints in the saturation model. The saturation function becomes:
+修复方法：在 饱和 模型中包含速率约束。 饱和 函数变为：
 
 $$u_{\text{applied}}(k) = \text{sat}_{\text{rate}}\left( \text{sat}_{\text{mag}}(u_{\text{computed}}(k)), \; u_{\text{applied}}(k-1) \right)$$
 
-Feed $u_{\text{applied}}$ (after both magnitude and rate limiting) back to the anti-windup mechanism.
+将 $u_{\text{applied}}$（在幅度和速率限制之后）反馈回 抗积分饱和 机制​​。
 
-### 9.2 Multi-input saturation (direction-dependent limits)
+### 9.2 多输入 饱和（方向相关限制）
 
-Some systems have limits that depend on the *direction* of actuation. A quadrotor can produce more upward thrust than downward. A motor can accelerate faster than it can brake (regeneration limits). Anti-windup must handle asymmetric saturation:
+某些系统的限制取决于驱动的“方向”。四旋翼飞行器可以产生比向下更大的推力。电机的加速速度快于制动速度（再生限制）。 抗积分饱和 必须处理非对称 饱和：
 
 $$u_{\text{applied},i} = \begin{cases} \text{sat}(u_i, u_{i,\min}, u_{i,\max}) & \text{scalar saturation} \\ \text{project onto feasible set} & \text{coupled constraints} \end{cases}$$
 
-For coupled constraints (e.g., total power budget shared across actuators), the saturated $u$ is the projection of $u_{\text{computed}}$ onto the feasible polytope. MPC handles this natively. PID + anti-windup can approximate it but the projection becomes a small optimization problem of its own.
+对于耦合约束（例如，执行器之间共享的总功率预算），饱和 $u$ 是 $u_{\text{computed}}$ 在可行多面体上的投影。 MPC 本身就可以处理这个问题。 PID + 抗积分饱和 可以近似它，但投影本身就变成了一个小的优化问题。
 
-### 9.3 Anti-windup in cascaded loops
+### 9.3 级联循环中的抗积分饱和
 
-Cascaded control (e.g., position → velocity → current) creates a chain of saturation points. If the velocity loop saturates the current command, the position loop's integrator must not wind up. The anti-windup signal must propagate **upstream**: saturation in an inner loop must condition the outer loop's state.
+级联控制（例如，位置 → 速度 → 电流）创建 饱和 点链。如果速度环使当前命令饱和，则位置环的 积分器 不得结束。 抗积分饱和 信号必须向**上游传播**：内部循环中的 饱和 必须调节外部循环的状态。
 
-The general rule for cascaded loops: **the saturated output of each inner loop becomes the anti-windup feedback to the outer loop that commands it.** This is sometimes called "back-calculation cascading" and is standard practice in industrial servo drives.
+级联环路的一般规则： **每个内环路的饱和输出成为对发出命令的外环路的 抗积分饱和 反馈。** 这有时称为“反算级联”，是工业伺服驱动器中的标准做法。
 
 ---
 
-## 10. Choosing an anti-windup strategy
+## 10. 选择 抗积分饱和 策略
 
-| Scenario | Recommended strategy |
+|设想|推荐策略|
 |----------|---------------------|
-| Simple PI(D) on a microcontroller, occasional saturation | Clamping — zero cost, handles 80% of cases |
-| PI(D) with frequent or deep saturation | Back-calculation with $T_t \approx T_i$ — smooth, no mode switches |
-| LQR/LQG with observer | Feed saturated $u$ to observer — one-line change, eliminates observer windup |
-| General dynamic controller | Conditioning with $L$ designed for the controller's state-space form |
-| Severe constraints, frequent saturation, high performance | MPC — constraints enter the optimization, windup is structurally impossible |
-| Cascaded loops | Back-calculation propagated upstream through the cascade |
-| Rate + magnitude saturation | Augmented saturation model; feed rate-limited $u$ to anti-windup |
+|微控制器上的简单 PI(D)，偶尔为 饱和|夹紧——零成本，处理 80% 的情况|
+|具有频繁或深度 饱和 的 PI(D)|使用 $T_t \approx T_i$ 进行反算 — 平滑，无模式切换|
+|LQR/LQG 与 观测器|将饱和的 $u$ 馈送到 观测器 — 一行更改，消除 观测器 积分饱和|
+|通用动态控制器|使用专为控制器的状态空间形式设计的 $L$ 进行调节|
+|约束严格，饱和频繁，性能高|MPC — 约束进入优化，积分饱和 结构上不可能|
+|级联循环|反算通过级联向上游传播|
+|比率+幅度 饱和|增强型饱和模型；进给速率受限 $u$ 至 抗积分饱和|
 
 ---
 
-## 11. Connection to this project
+## 11. 与本项目的连接
 
-| Doc | The anti-windup connection |
+|医生|抗积分饱和 连接|
 |-----|---------------------------|
-| `core_problems_controller_design.md` | Problem #3 (Constraints) — anti-windup is the minimal solution for actuator saturation; MPC is the maximal solution |
-| `servo_motor_pid.html` | The PID simulator demonstrates integrator windup on large setpoint steps; clamping and back-calculation are both implemented and visually compared |
-| `servo_qp_mpc.html` | MPC handles constraints in the optimization — no anti-windup needed. The transition from PID+anti-windup to MPC is the transition from patching constraints to embracing them |
-| `lqr_explorer.html` | LQR + observer needs the saturated $u$ fed to the observer. The explorer shows the divergence when this isn't done and the clean recovery when it is |
-| `ip_controller.md` | The IP controller's filter-on-reference architecture reduces proportional kick, which in turn reduces the likelihood of saturation from aggressive proportional action — complementary to anti-windup |
-| `lead_lag_compensator_design.md` | Lag compensators approximate integral action with a slow pole near the origin. They can wind up too — the conditioning framework applies to compensator states just as it does to integrators |
-| `trajectory_tracking_lqr_mpc.md` | Tracking controllers add feedforward terms that can push actuators into saturation — anti-windup must account for feedforward contributions when computing saturation error |
-| `youla_parameterization.md` | Bumpless transfer between controllers in $Q$-space assumes controllers can switch without state inconsistency. Anti-windup ensures each controller's state is consistent with the saturated plant before the switch occurs |
+|ZZToken0ZZ|问题#3（约束）——抗积分饱和 是 执行器饱和 的最小解决方案； MPC是最大解|
+|ZZToken0ZZ|PID 模拟器在大设定点步长上演示 积分饱和；钳位和反算均已实现并进行直观比较|
+|ZZToken0ZZ|MPC 处理优化中的约束——不需要 抗积分饱和。从PID+抗积分饱和到MPC的转变是从修补约束到拥抱约束的转变|
+|ZZToken0ZZ|LQR + 观测器 需要将饱和的 $u$ 馈送到 观测器。当未完成此操作时，资源管理器会显示差异，而当完成此操作时，资源管理器会显示干净的恢复|
+|ZZToken0ZZ|IP 控制器的参考滤波器架构可减少比例冲击，从而降低因激进比例操作而导致 饱和 的可能性 — 与 抗积分饱和 互补|
+|ZZToken0ZZ|滞后补偿器近似于 积分作用，在原点附近有一个慢极点。它们也可能会结束——调节框架适用于补偿器状态，就像它适用于 积分器 一样|
+|ZZToken0ZZ|跟踪控制器添加了 前馈 项，可以将执行器推入 饱和 - 在计算 饱和 误差时，抗积分饱和 必须考虑 前馈 的贡献|
+|ZZToken0ZZ|$Q$ 空间中控制器之间的无扰传输假设控制器可以在没有状态不一致的情况下进行切换。 抗积分饱和 确保每个控制器的状态与切换发生前的饱和 被控对象 一致|
 
 ---
 
-## 12. Further reading
+## 12. 进一步阅读
 
-**The definitive survey:**
-- Åström, K.J. & Rundqwist, L. (1989). "Integrator windup and how to avoid it." *Proc. American Control Conference*, 1693–1698. The paper that systematized anti-windup; still the best starting point.
+**最终调查：**
+- 奥斯特罗姆，K.J. & Rundqwist, L. (1989)。 “积分饱和 以及如何避免它。” *过程。美国控制会议*，1693–1698。 抗积分饱和系统化的论文；仍然是最好的起点。
 
-**The conditioning framework:**
-- Hanus, R., Kinnaert, M., & Henrotte, J.L. (1987). "Conditioning technique, a general anti-windup and bumpless transfer method." *Automatica*, 23(6), 729–739. Introduced the general conditioning approach; shows how PID back-calculation is a special case.
+**调节框架：**
+- Hanus, R.、Kinnaert, M. 和 Henrotte, J.L. (1987)。 “调节技术，一般的抗积分饱和和无扰动传输方法。” *自动机*，23(6)，729–739。介绍了一般调节方法；显示 PID 反演是一种特殊情况。
 
-**Comprehensive treatment:**
-- Åström, K.J. & Hägglund, T. (2006). *Advanced PID Control.* ISA. Chapter 3 — the definitive reference on PID anti-windup with tuning rules, implementation details, and industrial case studies.
+**综合治疗：**
+- 奥斯特罗姆，K.J. ＆Hägglund，T.（2006）。 *先进的 PID 控制。* ISA。第 3 章 — PID 抗积分饱和 的权威参考，包括调整规则、实现细节和工业案例研究。
 
-- Visioli, A. (2006). *Practical PID Control.* Springer. Chapter 4 — practical anti-windup methods with MATLAB/Simulink examples.
+- 维西奥利，A.（2006）。 *实用PID控制。*施普林格。第 4 章 — 实用的 抗积分饱和 方法以及 MATLAB/Simulink 示例。
 
-**State-space anti-windup:**
-- Hippe, P. (2006). *Windup in Control: Its Effects and Their Prevention.* Springer. The complete treatment of windup for state-space controllers; covers observer windup, MIMO saturation, and the conditioning framework in full mathematical detail.
+**状态空间抗积分饱和：**
+- 希佩，P.（2006）。 *控制中的积分饱和：其影响及其预防。*施普林格。 积分饱和对于状态空间控制器的完整处理；涵盖了 观测器 积分饱和、MIMO 饱和 以及完整数学细节的调节框架。
 
-**MPC as the anti-windup solution:**
-- Maciejowski, J.M. (2002). *Predictive Control with Constraints.* Prentice-Hall. Shows how MPC subsumes anti-windup by incorporating constraints into the optimization; makes the case that for severely constrained systems, MPC is the right tool, not PID + patches.
+**MPC 作为 抗积分饱和 解决方案：**
+- Maciejowski，J.M.（2002）。 *带约束的预测控制。* Prentice-Hall。展示 MPC 如何通过将约束纳入优化来包含 抗积分饱和；证明对于严重受限的系统，MPC 是正确的工具，而不是 PID + 补丁。
 
-**The online resources:**
-- This project's `pid_explorer.html` — see integrator windup happen in real time. Toggle clamping and back-calculation on/off and watch the step response change. The most direct way to build intuition.
-- This project's `servo_motor_pid.html` — full servo motor simulation with saturation. Compare PID with and without anti-windup on large step responses.
+**在线资源：**
+- 该项目的 `pid_explorer.html` — 查看 积分饱和 实时发生。打开/关闭钳位和反算并观察阶跃响应变化。建立直觉最直接的方法。
+- 该项目的 `servo_motor_pid.html` — 使用 饱和 进行全伺服电机仿真。比较带有和不带有 抗积分饱和 的 PID 对大阶跃响应的影响。
 
 </script>
 
@@ -574,6 +592,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

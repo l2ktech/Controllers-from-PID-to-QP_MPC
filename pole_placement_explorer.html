@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pole Placement Explorer — Eigenvalue Design</title>
+<title>Pole Placement 探索器 — Eigenvalue Design</title>
 <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
 <style>
 :root {
@@ -91,12 +91,19 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
   .insight { font-size: 0.75rem; padding: 10px 14px; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>拖动目标极点或调 K，检查极点是否全在左半平面。它直接指定线性闭环特征值，需要系统可控；极点过快会放大控制量和噪声。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 
 <div class="header">
   <a href="index.html">&larr; Back</a>
-  <h1>Pole Placement Explorer — <span>Eigenvalue Design</span></h1>
+  <h1>Pole Placement 探索器 — <span>Eigenvalue Design</span></h1>
   <span class="sub">Choose K to place the eigenvalues of A−BK</span>
 </div>
 
@@ -104,10 +111,10 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
   <!-- SIDEBAR -->
   <div class="sidebar">
     <div class="param-group">
-      <h3>Interaction Mode</h3>
+      <h3>交互方式</h3>
       <div class="mode-tabs">
-        <button class="mode-tab active" id="tabK">Tune Gains K</button>
-        <button class="mode-tab" id="tabPoles">Place Poles</button>
+        <button class="mode-tab active" id="tabK">调节增益 K</button>
+        <button class="mode-tab" id="tabPoles">配置极点</button>
       </div>
       <div id="kPanel">
         <div class="param-row">
@@ -140,7 +147,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
     </div>
 
     <div class="param-group">
-      <h3>Closed-Loop Readout</h3>
+      <h3>闭环 Readout</h3>
       <div class="readout-grid">
         <div class="readout-item"><div class="rv cyan" id="rvEig1">-4.0</div><div class="rl">lambda1</div></div>
         <div class="readout-item"><div class="rv cyan" id="rvEig2">-5.0</div><div class="rl">lambda2</div></div>
@@ -154,7 +161,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
     </div>
 
     <div class="param-group">
-      <h3>Open-Loop Plant</h3>
+      <h3>开环被控对象</h3>
       <div class="info-box">
         <b>A</b> = [[0, 1], [-2, -3]]  <b>B</b> = [[0], [1]]<br>
         <b>open-loop lambda:</b> -1, -2<br>
@@ -163,27 +170,27 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
     </div>
 
     <div class="param-group">
-      <h3>Presets</h3>
+      <h3>预设</h3>
       <div class="preset-row" id="presets">
-        <button class="preset-btn" data-k1="0" data-k2="0">Open-Loop</button>
+        <button class="preset-btn" data-k1="0" data-k2="0">开环</button>
         <button class="preset-btn" data-k1="18" data-k2="6">Doc Example</button>
-        <button class="preset-btn" data-k1="2" data-k2="1">Slow</button>
-        <button class="preset-btn" data-k1="30" data-k2="12">Fast</button>
+        <button class="preset-btn" data-k1="2" data-k2="1">慢</button>
+        <button class="preset-btn" data-k1="30" data-k2="12">快</button>
         <button class="preset-btn" data-k1="8" data-k2="-1">Oscillatory</button>
         <button class="preset-btn" data-k1="-1" data-k2="-2">Barely Stable</button>
-        <button class="preset-btn" data-k1="50" data-k2="16">Aggressive</button>
+        <button class="preset-btn" data-k1="50" data-k2="16">激进</button>
       </div>
     </div>
 
     <div class="param-group">
-      <h3>Simulation</h3>
+      <h3>仿真</h3>
       <div class="param-row">
         <label style="width:auto;flex:1;">Initial x(0)=[1,0]</label>
         <input type="checkbox" id="initCond" checked style="accent-color:var(--accent);">
       </div>
       <div class="param-row" id="refRow" style="opacity:0.4;">
         <label style="width:auto;">Ref step (r=1)</label>
-        <input type="checkbox" id="refStep" style="accent-color:var(--accent);">
+        <input type="checkbox" id="ref阶跃" style="accent-color:var(--accent);">
       </div>
     </div>
   </div>
@@ -193,8 +200,8 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
     <div class="plot-label">s-Plane Pole Map — click to place desired poles</div>
     <div class="click-hint" id="clickHint"></div>
   </div>
-  <div class="plot-box" id="plotStep" style="grid-column:2;">
-    <div class="plot-label">Closed-Loop Response</div>
+  <div class="plot-box" id="plot阶跃" style="grid-column:2;">
+    <div class="plot-label">闭环 Response</div>
   </div>
 
   <!-- INSIGHT -->
@@ -206,7 +213,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); }
 <script>
 // =========================================================================
 // SYSTEM DEFINITION — from eigenvalues_eigenvectors.md Section 5 & 15
-// Plant: x'' + 3x' + 2x = u   =>   x' = Ax + Bu
+// 被控对象: x'' + 3x' + 2x = u   =>   x' = Ax + Bu
 // A = [[0,1],[-2,-3]]   B = [[0],[1]]   C = [1,0]
 // Open-loop eigenvalues: -1, -2
 // =========================================================================
@@ -329,7 +336,7 @@ var layoutPZ = {
   ]
 };
 
-var layoutStep = {
+var layout阶跃 = {
   xaxis: {title: 'Time [s]', gridcolor: '#21262d', zerolinecolor: '#30363d'},
   yaxis: {title: 'y(t)', gridcolor: '#21262d', zerolinecolor: '#30363d'},
   paper_bgcolor: '#161b22', plot_bgcolor: '#161b22',
@@ -395,11 +402,11 @@ function renderPZMap(Acl) {
     {responsive: true});
 }
 
-function renderStep(Acl, useIC) {
+function render阶跃(Acl, useIC) {
   var tMax = useIC ? 5 : 6;
   var dt = 0.005;
   var sim = simulate(Acl, tMax, dt, useIC);
-  var label = useIC ? 'IC: x(0)=[1,0]' : 'Step ref r=1';
+  var label = useIC ? 'IC: x(0)=[1,0]' : '阶跃 ref r=1';
 
   var traces = [{
     x: sim.t, y: sim.y, type: 'scatter', mode: 'lines',
@@ -417,8 +424,8 @@ function renderStep(Acl, useIC) {
      line: {color: '#30363d', width: 1, dash: 'dash'}, layer: 'below'}
   );
 
-  Plotly.react('plotStep', traces,
-    Object.assign({}, layoutStep, {shapes: shapes}),
+  Plotly.react('plot阶跃', traces,
+    Object.assign({}, layout阶跃, {shapes: shapes}),
     {responsive: true});
 }
 
@@ -461,14 +468,14 @@ function updateAll() {
 
   // Plots
   renderPZMap(Acl);
-  renderStep(Acl, useIC);
+  render阶跃(Acl, useIC);
 }
 
 function updateInsight(eigs, zo) {
   var olEigs = eig2x2(A);
   var text = '';
   if (eigs.some(function(e) { return e.re > 0; })) {
-    text = 'UNSTABLE! An eigenvalue is in the RHP. Response diverges. Increase k1 (stiffness) or k2 (damping) to pull poles left.';
+    text = '不稳定! An eigenvalue is in the RHP. Response diverges. Increase k1 (stiffness) or k2 (damping) to pull poles left.';
   } else if (Math.abs(eigs[0].im) > 0.1 && zo.zeta < 0.3) {
     text = 'Highly oscillatory (zeta=' + zo.zeta.toFixed(2) + '). Poles at ' + formatEig(eigs[0]) + ' have large imaginary parts. Increase k2 to add damping.';
   } else if (zo.zeta < 0.7 && Math.abs(eigs[0].im) > 0.1) {
@@ -499,7 +506,7 @@ for (var gx = -12; gx <= 3; gx += 0.3) {
 Plotly.newPlot('plotPZ', [{x: gridX, y: gridY, type: 'scatter', mode: 'markers',
   marker: {size: 1, opacity: 0}, showlegend: false, hoverinfo: 'none'}],
   layoutPZ, {responsive: true, displayModeBar: false});
-Plotly.newPlot('plotStep', [], layoutStep, {responsive: true, displayModeBar: false});
+Plotly.newPlot('plot阶跃', [], layout阶跃, {responsive: true, displayModeBar: false});
 updateAll();
 
 // =========================================================================
@@ -607,7 +614,7 @@ document.getElementById('omega').addEventListener('input', function() {
 });
 
 // =========================================================================
-// EVENT: Presets
+// EVENT: 预设
 // =========================================================================
 document.getElementById('presets').addEventListener('click', function(e) {
   if (!e.target.classList.contains('preset-btn')) return;
@@ -620,15 +627,15 @@ document.getElementById('presets').addEventListener('click', function(e) {
 });
 
 // =========================================================================
-// EVENT: Simulation mode
+// EVENT: 仿真 mode
 // =========================================================================
 document.getElementById('initCond').addEventListener('change', function() {
-  document.getElementById('refStep').checked = !this.checked;
+  document.getElementById('ref阶跃').checked = !this.checked;
   document.getElementById('refRow').style.opacity = this.checked ? '0.4' : '1';
   updateAll();
 });
 
-document.getElementById('refStep').addEventListener('change', function() {
+document.getElementById('ref阶跃').addEventListener('change', function() {
   document.getElementById('initCond').checked = !this.checked;
   document.getElementById('refRow').style.opacity = this.checked ? '1' : '0.4';
   updateAll();

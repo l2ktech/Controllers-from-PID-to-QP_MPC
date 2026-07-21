@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Core Problems in Controller Design</title>
+<title>控制器设计的核心问题</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,416 +169,416 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# Core Problems in Controller Design
+# 控制器设计的核心问题
 
-**Every controller, from PID to nonlinear MPC, is an answer to a set of fundamental problems. Understanding these problems is understanding why the field evolved the way it did.**
+**从 PID 到非线性 MPC，每个控制器都是一系列基本问题的答案。理解这些问题就是理解为什么这个领域会如此发展。**
 
 ---
 
-## 1. Overview
+## 1. 概述
 
-Strip away the math, and every control system faces the same obstacles standing between you and perfect tracking. Each one has generated an entire branch of control theory:
+抛开数学因素，每个控制系统都面临着阻碍完美跟踪的相同障碍。每一个都产生了控制理论的一个完整分支：
 
-| # | Problem | What it means | What it generates |
+| # |问题|这意味着什么|它生成什么|
 |---|---------|--------------|-------------------|
-| 1 | **Measurement** | You don't know the true state — noise, delay, partial sensing | Kalman filter, Luenberger observer, Smith predictor |
-| 2 | **Inertia / delay** | The plant doesn't respond immediately — energy must move, mass must accelerate | Damping control, model-based design, feedforward |
-| 3 | **Constraints** | The actuator has hard limits — voltage, current, torque, rate | Constrained optimization, MPC, anti-windup |
-| 4 | **Model uncertainty** | The model is always wrong — parameters drift, dynamics are unmodeled | Robust control (H∞), adaptive control, sliding mode |
-| 5 | **Disturbances** | Unknown external forces act on the plant — wind, load changes, friction | Disturbance observer, ADRC, internal model principle |
-| 6 | **Nonlinearity** | The real world isn't linear — friction, saturation, aerodynamics | Gain scheduling, feedback linearization, nonlinear MPC |
-| 7 | **Stability** | You need guarantees the system won't blow up | Lyapunov theory, passivity, small-gain theorem |
-| 8 | **Computation** | The controller must run in real time on real hardware | Explicit MPC, warm starting, efficient QP solvers |
-| 9 | **Multi-objective trade-offs** | You can't have everything — speed vs overshoot, energy vs accuracy | Pareto-optimal control, H₂/H∞ trade-off, Q/R tuning |
+| 1 |**测量**|你不知道真实状态——噪声、延迟、部分感知|卡尔曼滤波器、Luenberger 观测器、Smith 预测器|
+| 2 |**惯性/延迟**|被控对象 不会立即响应 - 能量必须移动，质量必须加速|阻尼控制，基于模型的设计，前馈|
+| 3 |**限制**|执行器具有硬限制——电压、电流、扭矩、速率|约束优化、MPC、抗积分饱和|
+| 4 |**模型不确定性**|模型总是错误的——参数漂移，动态未建模|鲁棒控制（H∞）、自适应控制、滑模|
+| 5 |**干扰**|未知的外力作用在 被控对象 上 — 风、负载变化、摩擦|扰动观测器、ADRC、内模原理|
+| 6 |**非线性**|现实世界不是线性的——摩擦、饱和、空气动力学|增益调度、反馈线性化、非线性 MPC|
+| 7 |**稳定**|你需要保证系统不会崩溃|李雅普诺夫理论、无源性、小增益定理|
+| 8 |**计算**|控制器必须在真实硬件上实时运行|显式 MPC、热启动、高效 QP 求解器|
+| 9 |**多目标权衡**|你不可能拥有一切——速度与超调，能量与准确性|帕累托最优控制、H2/H∞ 权衡、Q/R 调谐|
 
-These are not separate problems. They compound. A rocket landing has all nine active simultaneously: noisy hypersonic GPS, massive booster inertia, engine throttle limits, uncertain aerodynamics, wind gusts, nonlinear drag, stability-critical failure modes, millisecond control deadlines, and competing fuel-vs-accuracy objectives. No single technique solves all of them — which is why production controllers compose multiple solutions.
+这些不是单独的问题。他们复合。火箭着陆时会同时启用所有九个功能：嘈杂的高超音速 GPS、巨大的助推器惯性、发动机油门限制、不确定的空气动力学、阵风、非线性阻力、稳定性关键故障模式、毫秒控制期限以及相互竞争的燃料与精度目标。没有一种技术可以解决所有问题——这就是生产控制器组成多种解决方案的原因。
 
 ---
 
-## 2. Measurement — you don't know the true state
+## 2. 测量——你不知道真实状态
 
-### The problem
+### 问题
 
-A controller computes `u = f(measured state)`. But what you have is:
+控制器计算 `u = f(measured state)`。但你拥有的是：
 
-- **Noise:** sensor readings are corrupted — thermal noise, quantization, vibration
-- **Delay:** measurement arrives late — sensor latency, communication bus, computation time
-- **Partial measurement:** you measure motor position but not velocity; room temperature at one point but not the whole thermal field
+- **噪声：** 传感器读数损坏 — 热噪声、量化、振动
+- **延迟：**测量延迟到达 - 传感器延迟、通信总线、计算时间
+- **部分测量：** 您测量电机位置，但不测量速度；某一点的室温，但不是整个热场
 
-Using the raw measurement as if it were the true state produces wrong control actions. Worse, feeding noisy derivatives (e.g., differencing position to get velocity) amplifies high-frequency noise. Derivative action in PID is famous for this — it's why many industrial PID loops are PI-only.
+将原始测量值当作真实状态使用会产生错误的控制操作。更糟糕的是，输入噪声导数（例如，不同位置以获得速度）会放大高频噪声。 PID 中的微分作用因此而闻名 — 这就是为什么许多工业 PID 回路仅采用 PI 的原因。
 
-### The solution: estimate the state
+### 解决方案：估计状态
 
-The core idea: run a **model of the plant** in parallel, and correct its state using measurements.
+核心思想：并行运行 **被控对象** 模型，并使用测量值纠正其状态。
 
-**Luenberger observer** (1964). Run a copy of the plant model with a correction term:
+**Luenberger 观测器** (1964)。运行带有修正项的 被控对象 模型的副本：
 
 $$\hat{x}_{k+1} = A \hat{x}_k + B u_k + L (y_k - C \hat{x}_k)$$
 
-The gain $L$ is designed by pole placement — place observer poles 2–5× faster than the controller poles. The **separation principle** guarantees you can design estimator and controller independently.
+增益 $L$ 通过极点放置来设计 — 观测器 极点的放置速度比控制器极点的速度快 2-5 倍。 **分离原则**保证您可以独立设计估计器和控制器。
 
-**Kalman filter** (1960). Same structure, but $L$ is chosen *optimally* given statistical noise models:
+**卡尔曼滤波器** (1960)。相同的结构，但在给定统计噪声模型的情况下“最佳”选择了 $L$：
 
-| | Control (LQR) | Estimation (Kalman) |
+| |控制（LQR）|估计（卡尔曼）|
 |---|---|---|
-| **Riccati direction** | Backward | Forward |
-| **Weights** | $Q$ (state cost), $R$ (control cost) | $Q$ (process noise), $R$ (measurement noise) |
-| **What it minimizes** | State error + control effort | Estimation error covariance |
+|**里卡蒂方向**|落后|向前|
+|**重量**|$Q$（状态成本），$R$（控制成本）|$Q$（过程噪声）、$R$（测量噪声）|
+|**它最大限度地减少了**|状态错误+控制量|估计误差协方差|
 
-The Kalman + LQR combination is **LQG** — optimal estimation + optimal control, for linear systems with Gaussian noise. Duality: estimation and control are the same mathematics running in opposite directions.
+卡尔曼 + LQR 组合是 **LQG** — 最优估计 + 最优控制，适用于具有高斯噪声的线性系统。对偶性：估计和控制是相同的数学，但方向相反。
 
-**Smith predictor** (1957). A specialized solution for pure measurement delay $\tau$. Run a model *without* delay for feedback, add a correction term for the delayed model mismatch. Developed for chemical process control (minutes of pipe transport delay). Still used.
+**史密斯预测器** (1957)。纯测量延迟 $\tau$ 的专用解决方案。运行模型*无*延迟反馈，为延迟模型失配添加修正项。专为化学过程控制（管道传输延迟分钟）而开发。还在用。
 
-### Why this drives controller evolution
+### 为什么这会推动控制器的发展
 
-- **PID** assumes measurement = truth. Derivative action amplifies noise; low-pass filtering is ad-hoc.
-- **LQR** assumes full state feedback. In practice → LQG (Kalman + LQR).
-- **MPC** typically runs a separate estimator (Kalman filter, moving horizon estimation) upstream.
-
----
-
-## 3. Inertia / delay — the plant doesn't respond immediately
-
-### The problem
-
-Apply voltage to a motor. It doesn't instantly reach speed — the rotor has inertia. Open a valve — the fluid column has momentum. Turn on a heater — thermal mass absorbs energy.
-
-Inertia stores energy and releases it over time. From the controller's perspective, this feels like delay: you command something, nothing happens for a while.
-
-### Why inertia is essentially a delay problem
-
-Phase lag is the common mechanism:
-
-- First-order lag $1/(\tau s + 1)$: phase $\to -90^\circ$
-- Second-order system: phase $\to -180^\circ$
-- Pure delay $e^{-\tau s}$: phase drops linearly without bound
-
-All three destabilize feedback the same way. The controller pushes, sees no response, pushes harder — by the time the plant moves, the controller has pushed too far. Overshoot, oscillation, instability.
-
-### The solution: damping + prediction
-
-**Damping** — PID's derivative term, LQR's velocity penalty ($q_\omega$), MPC's terminal cost ($P$) — all say the same thing: *slow down before you get there.*
-
-**Feedforward** — instead of waiting for error, compute the control that *should* produce the desired output: $u_{\text{ff}} = G^{-1}(0) \cdot r$. PID's $K_p r$ term is zeroth-order feedforward. Higher-order versions invert the full plant model.
-
-**Prediction** — for large inertia, feedback alone is too slow. By the time you see an error, it's already too late. You must predict where the plant is going. This is why MPC's receding horizon matters: it plans a trajectory that accounts for the plant's sluggishness.
-
-### The model-pays-off threshold
-
-- Small inertia → feedback alone works → PID sufficient
-- Moderate inertia → need damping → PID with derivative, LQR
-- Large inertia → need prediction → model-based feedforward, MPC
-- Massive inertia + delay → full prediction + constraints → MPC + observers
-
-The central insight: **inertia makes the model matter.** When the plant responds quickly, ignorance is cheap. When it's slow, ignorance kills.
+- **PID** 假设测量值 = 真实值。微分作用会放大噪音；低通滤波是临时的。
+- **LQR** 假设完整的 状态反馈。实践中→LQG（卡尔曼+LQR）。
+- **MPC** 通常在上游运行单独的估计器（卡尔曼滤波器、移动水平估计）。
 
 ---
 
-## 4. Constraints — the actuator has limits
+## 3. 惯性/延迟——被控对象 没有立即响应
 
-### The problem
+### 问题
 
-Every physical actuator saturates: voltage rails, current ratings, torque limits, temperature ceilings, slew rates. A controller that asks for 30V from a 12V supply is asking the impossible.
+向电机施加电压。它不会立即达到速度——转子具有惯性。打开阀门——液柱有动量。打开加热器——热质量吸收能量。
 
-### Why naive saturation fails
+惯性储存能量并随着时间的推移释放能量。从控制器的角度来看，这感觉就像延迟：你发出命令，一段时间内什么也没有发生。
 
-The obvious fix — compute, then clip — fails for three reasons:
+### 为什么惯性本质上是一个延迟问题
 
-1. **The controller doesn't know it's saturated.** The internal state (integrator, estimator) assumes the commanded $u$ was applied. The plant received less. Model divergence.
+相位滞后是常见的机制：
 
-2. **Integrator windup.** The integral term accumulates while saturated. When the error crosses zero, the wound-up integrator causes massive overshoot. Anti-windup patches this but doesn't solve the root cause.
+- 一阶滞后 $1/(\tau s + 1)$：相位 $\to -90^\circ$
+- 二阶系统：相位$\to -180^\circ$
+- 纯延迟$e^{-\tau s}$：相位线性无界下降
 
-3. **The constrained optimum has a different shape.** When the solver knows about the constraint, it finds a *structurally different* control sequence — pre-emptively backing off, avoiding unnecessary saturation. Naive saturation clips; constrained optimization reroutes.
+这三个因素都会以同样的方式破坏反馈的稳定性。控制器推动，看不到响应，更用力地推动——当 被控对象 移动时，控制器已经推动得太远了。超调、振荡、不稳定。
 
-### The solution: bake constraints into the optimization
+### 解决方案：阻尼+预测
 
-MPC solves a Quadratic Program at each time step:
+**阻尼** - PID 的导数项、LQR 的速度损失 ($q_\omega$)、MPC 的终端成本 ($P$) - 都说同样的事情：*在到达目的地之前放慢速度。*
+
+**前馈** — 不要等待错误，而是计算“应该”产生所需输出的控制：$u_{\text{ff}} = G^{-1}(0) \cdot r$。 PID 的 $K_p r$ 项是零阶 前馈。高阶版本反转完整的 被控对象 模型。
+
+**预测** - 对于大惯性，仅反馈太慢。当您看到错误时，已经太晚了。您必须预测 被控对象 的去向。这就是为什么 MPC 的 滚动时域 很重要：它规划了一条轨迹来解释 被控对象 的低迷。
+
+### 模型回报阈值
+
+- 惯量小→单独反馈即可→PID足够
+- 中等惯量 → 需要阻尼 → 带微分的 PID，LQR
+- 大惯量→需求预测→基于模型的前馈、MPC
+- 大惯性+延迟→全预测+约束→MPC + 观测器s
+
+核心见解：**惯性使模型变得重要。**当 被控对象 快速响应时，无知就很便宜。当它缓慢时，无知就会致命。
+
+---
+
+## 4. 限制——执行器有限制
+
+### 问题
+
+每个物理执行器都会饱和：电压轨、额定电流、扭矩限制、温度上限、转换速率。要求 12V 电源提供 30V 电压的控制器是在问不可能的事情。
+
+### 为什么天真的 饱和 会失败
+
+显而易见的修复方法——计算，然后剪辑——失败了，原因有以下三个：
+
+1. **控制器不知道它已饱和。** 内部状态（积分器，估计器）假设应用了命令的 $u$。 被控对象 收到的较少。模型分歧。
+
+2. **积分饱和.** 积分项在饱和时累积。当误差过零时，已发生积分饱和的 积分器 会导致大量超调。 抗积分饱和 修补了这个问题，但没有解决根本原因。
+
+3. **受约束的最优值具有不同的形状。**当求解器了解约束时，它会找到一个“结构上不同的”控制序列 - 预先后退，避免不必要的 饱和。天真的饱和剪辑；受约束的优化重新路由。
+
+### 解决方案：将约束纳入优化中
+
+MPC 在每个时间步求解二次规划：
 
 $$\min_u J(x, u) \quad \text{s.t.} \quad u_{\min} \leq u \leq u_{\max}$$
 
-The constraints enter the optimization, not the post-processing. The solver sees the walls and plans around them.
+约束进入优化，而不是后处理。求解器可以看到墙壁及其周围的平面图。
 
-**Cost:** LQR solves one Riccati equation offline. MPC solves a QP online at every time step. The history of real-time optimization — interior-point, active-set, operator splitting, warm starting — is the history of making this fast enough.
+**成本：** LQR 离线求解一个 Riccati 方程。 MPC 在每个时间步在线求解 QP。实时优化的历史——内点、活动集、算子分割、热启动——就是让其足够快的历史。
 
 ---
 
-## 5. Model uncertainty — the model is always wrong
+## 5. 模型不确定性——模型总是错误的
 
-### The problem
+### 问题
 
-Every controller uses a model, explicit or implicit. PID's model is "P, I, and D terms will work." LQR's model is the A and B matrices. MPC's model is the full prediction dynamics.
+每个控制器都使用一个显式或隐式模型。 PID 的模型是“P、I 和 D 项都有效”。 LQR的模型是A和B矩阵。 MPC的模型是完整的预测动力学。
 
-All models are wrong. Parameters drift (motor resistance heats up, battery voltage drops). Dynamics are simplified (flexible modes treated as rigid, friction modeled as linear viscous). Operating points change (aircraft at sea level vs 40,000 ft).
+所有模型都是错误的。参数漂移（电机电阻升温，电池电压下降）。动力学得到简化（柔性模式被视为刚性模式，摩擦被建模为线性粘性）。操作点发生变化（飞机在海平面与 40,000 英尺处）。
 
-An optimal controller for the wrong model can be worse than a suboptimal controller for the right one. This is the **robustness problem**.
+针对错误模型的最优控制器可能比针对正确模型的次优控制器更糟糕。这就是**鲁棒性问题**。
 
-### The solution spectrum
+### 溶液谱
 
-**Robust control** (1980s–). Design the controller to tolerate a specified uncertainty set. If the real plant lies within some bounded perturbation of the nominal model, stability and performance are guaranteed. Tools: H∞ synthesis, μ-synthesis, small-gain theorem, gap metric.
+**稳健的控制**（1980 年代–）。设计控制器以承受指定的不确定性集。如果真实的 被控对象 位于 标称 模型的某些有界扰动范围内，则稳定性和性能得到保证。工具：H∞综合、μ综合、小增益定理、间隙度量。
 
-The H∞ problem: find a controller $K$ that minimizes the worst-case gain from disturbance to error, over all plants in the uncertainty set:
+H∞ 问题：找到一个控制器 $K$，在不确定性集中的所有 被控对象 上，最小化从干扰到误差的最坏情况增益：
 
 $$\min_K \| T_{zw} \|_\infty$$
 
-This produces controllers that are deliberately conservative — they trade nominal performance for guaranteed robustness.
+这产生了故意保守的控制器——它们以 标称 性能换取有保证的鲁棒性。
 
-**Adaptive control** (1950s–). Instead of designing for worst-case uncertainty, *estimate the parameters online* and update the controller. Model Reference Adaptive Control (MRAC): force the plant to behave like a reference model by adjusting controller gains in real time. Self-tuning regulators: estimate plant parameters, recompute controller, apply.
+**自适应控制**（20世纪50年代–）。不要针对最坏情况的不确定性进行设计，而是“在线估计参数”并更新控制器。模型参考自适应控制 (MRAC)：通过实时调整控制器增益，强制 被控对象 表现得像参考模型一样。自整定调节器：估计被控对象参数，重新计算控制器，应用。
 
-The trade-off: robust control guarantees stability but is conservative. Adaptive control can achieve higher performance but risks instability during transients (parameter estimates can drift, excitation can be insufficient).
+权衡：稳健的控制保证稳定性，但比较保守。自适应控制可以实现更高的性能，但存在瞬态期间不稳定的风险（参数估计可能会漂移，激励可能不足）。
 
-**Sliding mode control** (1970s–). A different philosophy: instead of modeling uncertainty, *dominate* it. Apply a discontinuous control law that forces the state onto a "sliding surface" and keeps it there, regardless of bounded uncertainty. The price: chattering (high-frequency switching), which mechanical systems hate.
+**滑模控制**（1970 年代–）。不同的哲学：不是对不确定性进行建模，而是“主宰”它。应用不连续控制律，迫使状态进入“滑动表面”并保持在那里，无论有界不确定性如何。代价：机械系统讨厌的颤振（高频开关）。
 
-**Gain scheduling.** The practical compromise. Design controllers at multiple operating points, interpolate gains based on a measured scheduling variable (airspeed, altitude, temperature). Widely used in aerospace. Not theoretically elegant — stability between design points isn't guaranteed — but it works.
+**获得调度。**实际的妥协。在多个操作点设计控制器，根据测量的调度变量（空速、高度、温度）插入增益。广泛应用于航空航天领域。理论上并不优雅——无法保证设计点之间的稳定性——但它确实有效。
 
-### Why this matters
+### 为什么这很重要
 
-A controller that's optimal for the nominal model and fragile to uncertainty is useless in practice. Every real deployment grapples with robustness. LQR's guaranteed margins (≥60° PM, ∞ GM) were a major reason for its adoption — they're *automatic*, not something the designer must verify separately.
+对于 标称 模型而言最优且对不确定性脆弱的控制器在实践中是无用的。每个真正的部署都需要考虑稳健性。 LQR 的保证裕度（≥60° PM，∞ GM）是其采用的主要原因 - 它们是“自动的”，而不是设计人员必须单独验证的东西。
 
 ---
 
-## 6. Disturbances — the world pushes back
+## 6. 干扰——世界的抵制
 
-### The problem
+### 问题
 
-Disturbances are external forces you don't control:
+干扰是您无法控制的外部力量：
 
-- Wind gusts on a drone
-- Load torque on a motor (a robot picking up a part)
-- Supply voltage fluctuations
-- Friction changes (wear, temperature)
-- Sensor bias drift over time
+- 无人机上刮风
+- 电机上的负载扭矩（机器人拾取零件）
+- 电源电压波动
+- 摩擦变化（磨损、温度）
+- 传感器偏置随时间漂移
 
-Disturbances are different from measurement noise. Noise corrupts what you *see*. Disturbances corrupt what the plant *does*. A Kalman filter handles measurement noise. It does not handle an unexpected load torque — unless you model the disturbance as an augmented state (which is exactly what disturbance observers do).
+干扰不同于测量噪声。噪音会破坏你“看到”的东西。干扰会破坏 被控对象 *所做的事情*。卡尔曼滤波器处理测量噪声。它不会处理意外的负载扭矩 - 除非您将干扰建模为增强状态（这正是干扰 观测器 所做的）。
 
-### The solution: estimate and cancel
+### 解决办法：估计并取消
 
-**Integral action** is the oldest disturbance rejection technique. The integrator accumulates persistent error and adjusts the control to cancel it. Internal Model Principle: to reject a disturbance, the controller must contain a model of that disturbance. A constant disturbance requires an integrator ($1/s$). A sinusoidal disturbance requires a resonator ($\omega/(s^2 + \omega^2)$).
+**积分作用** 是最古老的干扰抑制技术。 积分器 累积持续误差并调整控制以取消它。内模型原理：为了抑制干扰，控制器必须包含该干扰的模型。持续的干扰需要 积分器 ($1/s$)。正弦扰动需要谐振器 ($\omega/(s^2 + \omega^2)$)。
 
-**Disturbance Observer (DOB)** (1980s–). Estimate the disturbance by comparing the actual plant output to what the model predicted:
+**干扰 观测器 (DOB)** (1980 年代–)。通过将实际 被控对象 输出与模型预测的输出进行比较来估计干扰：
 
 $$\hat{d} = G_{\text{model}}^{-1}(y) - u$$
 
-Feed the estimate forward to cancel it. Simple, effective, widely used in motion control (robot joints, hard disk drives).
+向前馈送估计值以取消它。简单、有效，广泛应用于运动控制（机器人关节、硬盘驱动器）。
 
-**Active Disturbance Rejection Control (ADRC)** (Han, 1990s). Extend the plant state with a "total disturbance" term that lumps together unknown dynamics, external forces, and nonlinearities. Estimate everything with an Extended State Observer (ESO). Cancel the disturbance with feedforward. The remaining dynamics are approximately a pure integrator chain — trivial to control. ADRC is remarkably effective with almost no model information.
+**主动抗扰控制 (ADRC)**（Han，1990 年代）。使用“总扰动”项扩展 被控对象 状态，该项将未知动力学、外力和非线性综合在一起。使用扩展状态 观测器 (ESO) 估算一切。使用 前馈 取消干扰。剩下的动态大约是一个纯粹的 积分器 链——控制起来很简单。 ADRC 在几乎没有模型信息的情况下非常有效。
 
-**Feedforward** from a measured disturbance source. If you can measure the disturbance (wind speed, incoming material temperature), feed it forward to pre-compensate before the feedback loop even sees the error.
+**前馈** 来自测量的干扰源。如果您可以测量干扰（风速、进料温度），则可以在反馈环路发现误差之前将其前馈以进行预补偿。
 
-### Why this matters
+### 为什么这很重要
 
-Disturbance rejection is what separates a toy controller from an industrial one. PID's integrator is the minimal viable solution. ADRC and DOB are more principled. MPC can incorporate disturbance models into the prediction — but only if the disturbance is known or estimated.
-
----
-
-## 7. Nonlinearity — the real world isn't linear
-
-### The problem
-
-Every physical system is nonlinear. Friction has stiction and Coulomb components (not just linear viscous). Aerodynamic drag scales with $v^2$. Chemical reaction rates follow Arrhenius ($e^{-E/RT}$). Transistors saturate. Gears have backlash.
-
-Linear control theory works near an operating point (Taylor expansion: $\sin\theta \approx \theta$ for small $\theta$). Far from that point, it fails. An aircraft at high angle of attack, a robot at high speed, a chemical reactor near runaway — linear assumptions break.
-
-### The solution spectrum
-
-**Gain scheduling** (practical, widely used). Design linear controllers at many operating points, interpolate between them. No theoretical guarantee, but it works in practice (aircraft flight control, engine management).
-
-**Feedback linearization** (1980s–). Find a nonlinear change of variables and a control law that makes the closed-loop system exactly linear. Then apply linear control theory to the linearized system. Requires an accurate model. Fails if the model is uncertain.
-
-**Sliding mode control** (1970s–). Don't model the nonlinearity. Dominate it. Drive the state to a sliding surface with high-gain switching, then slide to the origin. Robust to bounded uncertainty. Chattering is the practical problem.
-
-**Backstepping** (1990s–). For systems in "strict feedback form" (cascaded integrators with nonlinearities at each stage), recursively design Lyapunov functions and virtual controls from the innermost loop outward. Systematic and constructive — unlike feedback linearization, it can handle some classes of uncertainty.
-
-**Nonlinear MPC** (2000s–). Solve the full nonlinear optimal control problem online. At each step, minimize $J$ subject to $x_{k+1} = f(x_k, u_k)$ and constraints — using DDP (Differential Dynamic Programming), SQP (Sequential Quadratic Programming), or direct collocation. Computationally expensive but increasingly practical (SpaceX rocket landing, Boston Dynamics robots).
-
-### Why this matters
-
-Nonlinearity is the frontier. PID, LQR, and linear MPC handle systems near equilibrium. When the system moves through large regions of state space — swinging up a pendulum, landing a rocket, aggressive maneuvering — you need nonlinear tools. The progression from linear MPC to nonlinear MPC mirrors the progression from LQR to linear MPC: each step handles more problems simultaneously, and pays with computation.
+抗干扰能力是玩具控制器与工业控制器的区别。 PID 的 积分器 是最小可行的解决方案。 ADRC和DOB更有原则性。 MPC 可以将扰动模型纳入预测中——但前提是扰动是已知的或估计的。
 
 ---
 
-## 8. Stability — you need guarantees
+## 7. 非线性——现实世界不是线性的
 
-### The problem
+### 问题
 
-It's not enough for a controller to work in simulation. You need to *prove* the closed-loop system won't blow up, even when:
+每个物理系统都是非线性的。摩擦具有静摩擦力和库仑分量（不仅仅是线性粘性）。使用 $v^2$ 的空气动力阻力秤。化学反应速率遵循阿伦尼乌斯 ($e^{-E/RT}$)。晶体管饱和。齿轮有齿隙。
 
-- The model is approximate (robust stability)
-- The system starts far from equilibrium (region of attraction)
-- Disturbances are present (input-to-state stability)
-- The controller is implemented in discrete time on a continuous plant (sampled-data stability)
+线性控制理论在工作点附近起作用（泰勒展开式：$\sin\theta \approx \theta$ 对于小的 $\theta$）。离那一点还很远，它就失败了。一架处于高迎角的飞机、一个高速行驶的机器人、一个接近失控的化学反应堆——线性假设被打破。
 
-A controller without stability guarantees is a liability. PID can be destabilized by aggressive tuning — there's no automatic protection. This is why LQR was revolutionary: it guarantees 60° phase margin and infinite gain margin *automatically*, no matter what Q and R you choose.
+### 溶液谱
 
-### The solution: Lyapunov theory and its descendants
+**增益调度**（实用，广泛使用）。在多个工作点设计线性控制器，并在它们之间进行插值。没有理论保证，但它在实践中有效（飞机飞行控制、发动机管理）。
 
-**Lyapunov stability** (1892). Find a scalar function $V(x) > 0$ for $x \neq 0$ that decreases along trajectories ($\dot{V} < 0$). If such a function exists, the origin is stable. This is the foundation of nearly all nonlinear stability analysis.
+**反馈线性化**（1980 年代–）。找到变量的非线性变化和使 闭环 系统精确线性的控制律。然后将线性控制理论应用于线性化系统。需要一个准确的模型。如果模型不确定，则会失败。
 
-For LQR, the optimal cost $V(x) = x^T P x$ *is* a Lyapunov function — the Riccati equation guarantees it decreases. This is one of the most elegant results in control theory: optimality implies stability.
+**滑模控制**（1970 年代–）。不要对非线性建模。统治它。将状态驱动到高增益切换的滑动面，然后滑动到原点。对有界不确定性具有鲁棒性。喋喋不休是实际问题。
 
-**Passivity** (1970s–). If the plant is passive (it doesn't generate energy), and the controller is passive, the interconnection is stable. Passivity-based control designs controllers to shape the energy function, especially for mechanical and electrical systems.
+**后退**（1990 年代–）。对于“严格反馈形式”的系统（在每个阶段都具有非线性的级联 积分器），从最内层循环向外递归地设计 Lyapunov 函数和虚拟控制。系统性和建设性——与反馈线性化不同，它可以处理某些类别的不确定性。
 
-**Small-gain theorem** (1960s). If the loop gain is less than 1, the closed loop is stable. This generalizes the Bode intuition (gain margin) to nonlinear and interconnected systems. Used heavily in robust control.
+**非线性 MPC**（2000 年代–）。在线求解完全非线性最优控制问题。在每一步中，使用 DDP（微分动态规划）、SQP（顺序二次规划）或直接搭配，最小化受 $x_{k+1} = f(x_k, u_k)$ 和约束影响的 $J$。计算成本昂贵但越来越实用（SpaceX 火箭着陆、波士顿动力机器人）。
 
-**Barrier functions** (2010s–). For safety-critical systems, stability isn't enough — you need to guarantee the state never enters an unsafe region. Control Barrier Functions (CBFs) constrain the control input to keep the system in the safe set. Combined with Control Lyapunov Functions (CLFs), they produce controllers that are both stable and safe — used in autonomous driving, legged robots, drone swarms.
+### 为什么这很重要
 
-### Why this matters
-
-Stability is non-negotiable. Aerospace, medical devices, autonomous vehicles — failure means death. The progression from "works in simulation" to "provably safe" is the hardest and most important step in controller design. It's also where control theory earns its keep: without Lyapunov, you're just hoping.
+非线性是前沿。 PID、LQR 和线性 MPC 处理接近平衡的系统。当系统穿过状态空间的大区域时（摆锤摆动、火箭着陆、激进的机动），您需要非线性工具。从线性 MPC 到非线性 MPC 的进展反映了从 LQR 到线性 MPC 的进展：每个步骤同时处理更多问题，并付出计算代价。
 
 ---
 
-## 9. Computation — the controller has limits too
+## 8. 稳定性——你需要保证
 
-### The problem
+### 问题
 
-The controller runs on real hardware with finite resources:
+控制器仅用于模拟工作是不够的。您需要“证明”闭环 系统不会崩溃，即使在以下情况下：
 
-- **Time:** the control loop has a deadline (1 ms, 100 µs, 10 µs)
-- **Memory:** embedded microcontrollers have kilobytes, not gigabytes
-- **Power:** battery-powered devices can't run heavy optimization
-- **Numerical precision:** fixed-point DSPs, single-precision floats
+- 该模型是近似的（鲁棒稳定性）
+- 系统开始时远离平衡（吸引区域）
+- 存在干扰（输入状态稳定性）
+- 控制器在连续 被控对象 上以离散时间实现（采样数据稳定性）
 
-A controller that's mathematically perfect but takes 10 ms to compute on a 1 ms loop is useless. Computation is a constraint on the controller itself.
+没有稳定性保证的控制器是一种责任。过度调节可能会导致 PID 不稳定——没有自动保护。这就是 LQR 具有革命性的原因：无论您选择什么 Q 和 R，它都能*自动*保证 60° 相位裕度和无限增益裕度。
 
-### The solution spectrum
+### 解决方案：李雅普诺夫理论及其衍生理论
 
-**Offline pre-computation.** LQR's appeal is that the Riccati equation is solved once offline — the online controller is just $u = -Kx$ (a dot product). This is why LQR runs on anything.
+**李雅普诺夫稳定性**（1892）。找到 $x \neq 0$ 的标量函数 $V(x) > 0$，该函数沿轨迹 ($\dot{V} < 0$) 递减。如果存在这样的函数，则原点是稳定的。这是几乎所有非线性稳定性分析的基础。
 
-**Explicit MPC** (2002). Pre-solve the QP for *all possible* states offline. The result is a partition of the state space into polyhedral regions, each with a pre-computed affine control law $u = K_i x + b_i$. Online: find which region the state is in (point location), apply the law. Handles constraints with LQR-level online cost. Explodes in complexity for large problems (number of regions grows exponentially with horizon).
+对于 LQR，最优成本 $V(x) = x^T P x$ *是*一个 Lyapunov 函数——Riccati 方程保证它会减少。这是控制理论中最优雅的结果之一：最优性意味着稳定性。
 
-**Warm starting.** The state changes by one time step. Last step's optimal control sequence is very close to this step's. Initialize the solver there — often cuts iterations by 80%+. Both OSQP and DAQP support it.
+**被动**（1970 年代–）。如果被控对象是无源的（它不产生能量），并且控制器是无源的，则互连是稳定的。基于无源性的控制设计控制器来塑造能量函数，特别是对于机械和电气系统。
 
-**Efficient solvers.** The choice of QP solver dominates online computation:
-- **Active-set methods** (qpOASES, DAQP): few iterations, good for small problems
-- **Interior-point methods** (CVXOPT, ECOS): more iterations but predictable
-- **Operator splitting** (OSQP, SCS): first-order, certifiable, GPU-friendly
+**小增益定理**（1960 年代）。如果环路增益小于1，则闭环稳定。这将波特直觉（增益裕度）推广到非线性和互连系统。大量用于鲁棒控制。
 
-**Event-triggered and self-triggered control.** Don't compute at a fixed rate. Compute only when the state has changed enough to warrant it. Reduces average computation by 10–100× in sparse-event regimes.
+**屏障功能**（2010 年代–）。对于安全关键的系统，仅仅稳定性是不够的——你需要保证状态永远不会进入不安全的区域。控制屏障函数 (CBF) 约束控制输入以将系统保持在安全集中。与控制李亚普诺夫函数 (CLF) 相结合，他们生产出既稳定又安全的控制器——用于自动驾驶、腿式机器人、无人机群。
 
-**Multi-rate control.** Run the fast inner loop (current control) at 100 kHz with a simple PI controller. Run the slow outer loop (position MPC) at 100 Hz. The fast loop hides the slow loop's latency.
+### 为什么这很重要
 
-### Why this matters
-
-The gap between "proven in MATLAB" and "running on a microcontroller" is where most academic controllers die. Real-time implementation is a first-class design constraint, not an afterthought. This is why PID survived for a century — it costs essentially zero computation.
+稳定是不容谈判的。航空航天、医疗设备、自动驾驶汽车——失败就意味着死亡。从“模拟工作”到“可证明安全”的进展是控制器设计中最困难也是最重要的一步。这也是控制理论发挥作用的地方：没有李亚普诺夫，你只是希望。
 
 ---
 
-## 10. Multi-objective trade-offs — you can't have everything
+## 9. 计算——控制器也有限制
 
-### The problem
+### 问题
 
-Every controller balances competing objectives:
+控制器在资源有限的真实硬件上运行：
 
-- **Speed vs overshoot** — faster rise means more overshoot (waterbed effect in linear systems)
-- **Tracking vs energy** — aggressive tracking burns power (LQR's Q vs R encodes this)
-- **Robustness vs nominal performance** — designing for worst-case uncertainty sacrifices best-case performance
-- **Simplicity vs optimality** — PID is simple but suboptimal; nonlinear MPC is near-optimal but complex
-- **Exploration vs exploitation** — in learning-based control, trying new actions risks poor immediate performance
+- **时间：**控制环路有截止时间（1 ms、100 µs、10 µs）
+- **内存：**嵌入式微控制器的单位是千字节，而不是千兆字节
+- **电源：**电池供电的设备无法运行大量优化
+- **数值精度：** 定点 DSP、单精度浮点数
 
-These are not just implementation details. They are incommensurable — there is no single number that captures "goodness." You must choose where to sit on each Pareto frontier.
+数学上完美但在 1 ms 循环上需要 10 ms 进行计算的控制器毫无用处。计算是对控制器本身的约束。
 
-### The solution: make the trade-offs explicit
+### 溶液谱
 
-**LQR weights** (Q, R) are the most elegant encoding of a trade-off in control theory. $Q$ penalizes state error, $R$ penalizes control effort. The ratio $Q/R$ determines aggressiveness. The Riccati solution finds the mathematically optimal compromise. You don't need to *design* the compromise — you declare what you care about, and the math returns the best possible controller given those priorities.
+**离线预计算。** LQR 的吸引力在于 Riccati 方程一旦离线即可求解 - 在线控制器只是 $u = -Kx$ （点积）。这就是 LQR 可以在任何东西上运行的原因。
 
-**Multi-objective MPC.** Instead of a scalar cost, optimize over multiple objectives with explicit weighting. Some formulations use lexicographic ordering (safety first, then performance, then comfort). Others use constrained optimization (minimize energy subject to tracking error ≤ ε).
+**显式 MPC** (2002)。离线预求解“所有可能”状态的 QP。结果是将状态空间划分为多面体区域，每个区域都有一个预先计算的仿射控制律 $u = K_i x + b_i$。在线：查找该州位于哪个区域（点位置），应用法律。处理 LQR 级在线成本的约束。大型问题的复杂性呈爆炸式增长（区域数量随范围呈指数增长）。
 
-**H₂ / H∞ trade-off.** H₂ optimizes nominal performance (expected behavior). H∞ optimizes worst-case robustness. Mixed H₂/H∞ designs balance the two — good nominal performance with guaranteed robustness to a specified uncertainty bound.
+**热启动。** 状态按一个时间步长变化。最后一步的最优控制序列与这一步的最优控制序列非常接近。在那里初始化求解器 — 通常可将迭代次数减少 80% 以上。 OSQP 和 DAQP 都支持它。
 
-**The fundamental problem:** no controller can transcend the trade-offs imposed by the plant physics. Bode's integral formula says the integral of the sensitivity function is conserved — reducing error at one frequency increases it at another. The waterbed is a law of nature, not an engineering limitation. Good controller design is not about eliminating trade-offs. It's about making them visible and choosing deliberately.
+**高效的求解器。** QP 求解器的选择主导在线计算：
+- **主动集方法**（qpOASES、DAQP）：迭代次数少，适合解决小问题
+- **内点方法**（CVXOPT、ECOS）：迭代次数更多但可预测
+- **算子分裂**（OSQP、SCS）：一阶、可认证、GPU 友好
+
+**事件触发和自触发控制。** 不要以固定速率计算。仅当状态发生足以保证其变化的情况时才进行计算。在稀疏事件情况下，平均计算量减少 10–100 倍。
+
+**多速率控制。** 使用简单的 PI 控制器以 100 kHz 运行快速内环（电流控制）。以 100 Hz 运行慢速外环（位置 MPC）。快速循环隐藏了慢速循环的延迟。
+
+### 为什么这很重要
+
+“在 MATLAB 中经过验证”和“在微控制器上运行”之间的差距是大多数学术控制器死亡的地方。实时实现是一流的设计约束，而不是事后的想法。这就是 PID 存在了一个世纪的原因——它的计算成本基本上为零。
 
 ---
 
-## 11. How these problems interact
+## 10. 多目标权衡——你不可能拥有一切
 
-The problems compound. Each one makes the others harder:
+### 问题
 
-| Scenario | Measurement | Inertia | Constraints | Model uncert. | Disturb. | Nonlinearity | What you need |
+每个控制器都会平衡相互竞争的目标：
+
+- **速度与过冲** - 上升越快意味着过冲越多（线性系统中的水床效应）
+- **跟踪与能量** — 激进的跟踪会消耗功率（LQR 的 Q 与 R 对此进行编码）
+- **稳健性与 标称 性能** — 针对最坏情况的不确定性进行设计会牺牲最佳情况的性能
+- **简单性与最优性** — PID 很简单，但不是最优的；非线性 MPC 接近最优但很复杂
+- **探索与利用** - 在基于学习的控制中，尝试新的行动可能会导致即时绩效不佳
+
+这些不仅仅是实施细节。它们是不可通约的——没有一个数字可以体现“善”。您必须选择位于每个帕累托边界上的位置。
+
+### 解决方案：明确权衡
+
+**LQR 权重**（Q，R）是控制理论中最优雅的权衡编码。 $Q$ 惩罚状态错误，$R$ 惩罚 控制量。比率 $Q/R$ 决定攻击性。 Riccati 解决方案找到了数学上的最佳折衷方案。您不需要“设计”妥协 - 您声明您关心的内容，并且数学会根据这些优先级返回最佳的控制器。
+
+**多目标 MPC。** 使用显式权重来优化多个目标，而不是标量成本。一些配方使用字典顺序（安全第一，然后性能，然后舒适）。其他人则使用约束优化（在跟踪误差 ≤ ε 的情况下最小化能量）。
+
+**H2 / H∞ 权衡。** H2 优化 标称 性能（预期行为）。 H∞ 优化最坏情况下的鲁棒性。混合 H2/H∞ 设计平衡了两者 — 良好的 标称 性能，并保证对指定不确定性界限的鲁棒性。
+
+**根本问题：** 没有控制器可以超越 被控对象 物理原理所带来的权衡。伯德积分公式表示灵敏度函数的积分是守恒的——减少一个频率下的误差会增加另一个频率下的误差。水床是自然法则，而不是工程限制。良好的控制器设计并不是要消除权衡。这是为了让它们可见并谨慎选择。
+
+---
+
+## 11. 这些问题如何相互作用
+
+问题变得更加复杂。每一个都让其他的变得更难：
+
+|设想|测量|惯性|约束条件|型号不确定。|打扰。|非线性|你需要什么|
 |----------|-------------|---------|-------------|---------------|----------|-------------|---------------|
-| Fast motor, good encoder, oversized amp | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | PID |
-| Same, noisy encoder | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | PI + filter, or LQG |
-| Heavy arm, good encoder | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | LQR with feedforward |
-| Heavy arm, variable load | ✗ | ✓ | ✗ | ✗ | ✓ | ✗ | LQR + disturbance observer |
-| Motor with tight voltage limit | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | MPC or PID + anti-windup |
-| Aging battery (varying params) | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | Adaptive MPC |
-| Wind turbine (flexible, gusty) | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | Gain-scheduled robust MPC |
-| Rocket landing | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Nonlinear MPC + EKF |
+|快速电机，良好的编码器，超大的放大器| ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |PID|
+|相同的、嘈杂的编码器| ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |PI + 滤波器，或 LQG|
+|重臂，良好的编码器| ✗ | ✓ | ✗ | ✗ | ✗ | ✗ |LQR 与 前馈|
+|重臂，可变负载| ✗ | ✓ | ✗ | ✗ | ✓ | ✗ |LQR + 干扰 观测器|
+|具有严格电压限制的电机| ✗ | ✗ | ✓ | ✗ | ✗ | ✗ |MPC 或 PID + 抗积分饱和|
+|电池老化（参数变化）| ✗ | ✗ | ✓ | ✓ | ✗ | ✗ |自适应MPC|
+|风力涡轮机（柔性、阵风）| ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |增益调度的稳健 MPC|
+|火箭着陆| ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |非线性 MPC + EKF|
 
-### Where the separation principle breaks
+### 分离原则被打破的地方
 
-The separation principle (estimator + controller designed independently = stable combined system) holds for linear systems. It breaks when:
+分离原理（估计器 + 独立设计的控制器 = 稳定的组合系统）适用于线性系统。它会在以下情况下中断：
 
-- **Constraints are active** — the controller didn't apply what it said. The estimator assumes it did. Estimate diverges.
-- **The model is wrong** — the estimator and controller use the same wrong model. Errors correlate and amplify.
-- **The system is nonlinear** — there is no general separation principle for nonlinear systems.
+- **约束处于活动状态** - 控制器没有应用它所说的内容。估计者假设确实如此。估计出现偏差。
+- **模型是错误的** - 估计器和控制器使用相同的错误模型。错误会相互关联并放大。
+- **系统是非线性的** — 非线性系统没有通用的分离原理。
 
-This is why constrained MPC + Kalman filter can fail despite both components being perfectly tuned in isolation. And why robust MPC and moving horizon estimation (MHE) are active research areas — they address the interaction explicitly.
+这就是为什么受限 MPC + 卡尔曼滤波器可能会失败，尽管这两个组件都经过完美的隔离调整。以及为什么稳健的 MPC 和移动地平线估计 (MHE) 是活跃的研究领域——它们明确地解决了交互问题。
 
 ---
 
-## 12. The evolutionary arc
+## 12. 进化弧
 
-Control theory didn't evolve randomly. Each generation is a response to a growing set of problems it can handle:
+控制理论并不是随机发展的。每一代都是对其可以处理的越来越多问题的回应：
 
-| Generation | Meas. | Inertia | Constraints | Model uncert. | Disturb. | Nonlinearity | Key tools |
+|一代|测量。|惯性|约束条件|型号不确定。|打扰。|非线性|关键工具|
 |------------|-------|---------|-------------|---------------|----------|-------------|-----------|
-| **PID** (1920s–) | Assumes clean | D-term damping | Anti-windup (patch) | Manual retuning | Integrator | None | 3-term error feedback |
-| **LQR/LQG** (1960s–) | Kalman filter | Riccati → optimal damping | None | Guaranteed margins (automatic) | Integrator (LQI) | None | State-space, Riccati |
-| **Robust** (1980s–) | H∞ estimation | Structured uncertainty | Included in design | **Core focus** | H∞ disturbance atten. | Small-gain theorem | H∞ synthesis, μ-synthesis |
-| **Adaptive** (1950s–90s) | Online param est. | Adjusts to changing inertia | Can adapt to sat. limits | **Core focus** | Estimates & cancels | Some classes (MRAC) | Online estimation, MRAC |
-| **QP-MPC** (1980s–) | Separate estimator | Prediction over horizon | **Core focus** | Min-max variants | Measured disturb. model | None (linear only) | Receding-horizon QP |
-| **Nonlinear MPC** (2000s–) | Moving horizon est. | Nonlinear prediction | Nonlinear constraints | Robust NMPC variants | Disturbance models | **Core focus** | DDP, SQP, real-time iter. |
-| **Learning-based** (2010s–) | Learned observation | Learned dynamics | Learned safety filters | Learned uncertainty sets | Learned disturbance patterns | **Handles implicitly** | RL, GP-MPC, neural ODEs |
+|**PID**（1920 年代–）|假设干净|D项阻尼|抗积分饱和（补丁）|手动重调|ZZToken0ZZ|没有任何|3项错误反馈|
+|**LQR/LQG** (1960 年代–)|卡尔曼滤波器|Riccati → 最佳阻尼|没有任何|保证利润（自动）|积分器 (LQI)|没有任何|状态空间，里卡蒂|
+|**稳健**（1980 年代–）|H∞估计|结构性不确定性|包含在设计中|**核心焦点**|H∞ 扰动衰减。|小增益定理|H∞ 合成、μ 合成|
+|**适应性**（1950 年代–90 年代）|在线参数|适应不断变化的惯性|能适应坐。限制|**核心焦点**|预估及取消|部分课程（MRAC）|在线估算，MRAC|
+|**QP-MPC**（1980 年代–）|单独的估计器|超范围预测|**核心焦点**|最小-最大变体|测量干扰。模型|无（仅限线性）|后退QP|
+|**非线性 MPC** (2000s–)|移动地平线 est。|非线性预测|非线性约束|强大的 NMPC 变体|干扰模型|**核心焦点**|DDP、SQP、实时迭代器。|
+|**基于学习**（2010 年代–）|习得的观察|学习动态|学习安全过滤器|习得的不确定性集|习得的干扰模式|**隐式处理**|RL、GP-MPC、神经常微分方程|
 
-The progression is toward handling more problems simultaneously, paying with computation. 1960 couldn't solve a QP at 1 kHz. 2020 can. The question is always: *given the problems my system actually has, what's the simplest controller that handles them?*
+进展是同时处理更多问题，并以计算为代价。 1960 年无法求解 1 kHz 的 QP。 2020年可以。问题始终是：*考虑到我的系统实际存在的问题，处理这些问题的最简单的控制器是什么？*
 
-Most systems don't need the full stack. A temperature controller with slow dynamics and loose specs is fine with PI. An automotive engine needs gain-scheduled MPC. A rocket landing needs everything.
+大多数系统不需要完整的堆栈。动态缓慢且规格宽松的温度控制器适合 PI。汽车发动机需要增益调度 MPC。火箭着陆需要一切。
 
 ---
 
-## 13. Further reading
+## 13. 进一步阅读
 
-**General:**
-- Åström, K.J. & Murray, R.M. (2021). *Feedback Systems.* Princeton. — The best single-volume introduction to the full landscape.
+**一般的：**
+- 奥斯特罗姆，K.J. &穆雷，R.M. （2021）。 *反馈系统。*普林斯顿大学。 — 最好的单卷完整景观介绍。
 
-**Measurement:**
-- Simon, D. (2006). *Optimal State Estimation.* Wiley. — Kalman filter, EKF, UKF, particle filters.
-- Smith, O.J.M. (1957). "Closer control of loops with dead time." *Chemical Engineering Progress.*
+**测量：**
+- 西蒙，D.（2006）。 *最佳状态估计。* Wiley。 — 卡尔曼滤波器、EKF、UKF、粒子滤波器。
+- 史密斯，O.J.M. （1957）。 “通过死区时间更紧密地控制循环。” *化学工程进展。*
 
-**Model uncertainty:**
-- Zhou, K., Doyle, J.C., Glover, K. (1996). *Robust and Optimal Control.* Prentice-Hall. — H∞, μ-synthesis, the definitive reference.
-- Åström, K.J. & Wittenmark, B. (2013). *Adaptive Control.* Dover. — MRAC, self-tuning regulators.
+**模型不确定性：**
+- 周，K.，多伊尔，J.C.，格洛弗，K.（1996）。 *稳健且最佳的控制。* Prentice-Hall。 — H∞，μ-合成，权威参考。
+- 奥斯特罗姆，K.J. ＆维滕马克，B.（2013）。 *自适应控制。*多佛。 — MRAC，自调节调节器。
 
-**Disturbances:**
-- Han, J. (2009). "From PID to Active Disturbance Rejection Control." *IEEE Trans. Industrial Electronics.*
-- Chen, W.H. et al. (2016). "Disturbance Observer-Based Control." *IEEE Trans. Industrial Electronics.*
+**干扰：**
+- 韩杰（2009）。 “从 PID 到有源抗扰控制。” *IEEE 传输。工业电子产品。*
+- 陈W.H.等人。 （2016）。 “基于 观测器 的干扰控制。” *IEEE 传输。工业电子产品。*
 
-**Nonlinearity:**
-- Khalil, H.K. (2015). *Nonlinear Control.* Pearson. — Lyapunov, feedback linearization, sliding mode, backstepping.
-- Slotine, J.J. & Li, W. (1991). *Applied Nonlinear Control.* Prentice-Hall.
+**非线性：**
+- 大同，H.K. （2015）。 *非线性控制。*皮尔逊。 — Lyapunov，反馈线性化，滑动模式，反步。
+- 斯洛廷，J.J. ＆李W.（1991）。 *应用非线性控制。* Prentice-Hall。
 
-**Constraints:**
-- Rawlings, J.B., Mayne, D.Q., Diehl, M. (2017). *Model Predictive Control: Theory, Computation, and Design.* Nob Hill.
+**限制：**
+- 罗林斯，J.B.，梅恩，D.Q.，迪尔，M.（2017）。 *模型预测控制：理论、计算和设计。* Nob Hill。
 
-**Stability & safety:**
-- Sontag, E.D. (1998). *Mathematical Control Theory.* Springer. — Lyapunov theory, input-to-state stability.
-- Ames, A.D. et al. (2019). "Control Barrier Functions." *Annual Review of Control, Robotics, and Autonomous Systems.*
+**稳定性和安全性：**
+- 桑塔格，E.D. （1998）。 *数学控制理论。*施普林格。 — 李亚普诺夫理论，输入状态稳定性。
+- 艾姆斯，AD 等人。 （2019）。 “控制屏障功能。” *控制、机器人和自主系统年度回顾。*
 
-**This project (related docs):**
-- `bellman_to_lqr.md` — DP to Riccati derivation
-- `care_vs_dare.md` — discrete vs continuous Riccati
-- `from_lp_to_qp_to_lqr.md` — the optimization engine under MPC
-- `nonlinear_mpc.md` — what happens when dynamics go nonlinear
-- `trajectory_tracking_lqr_mpc.md` — tracking vs regulation
-- `poles_zeros_ode.md` — the transfer-function view of dynamics
+**这个项目（相关文档）：**
+- `bellman_to_lqr.md` — DP 到 Riccati 的推导
+- `care_vs_dare.md` — 离散与连续 Riccati
+- `from_lp_to_qp_to_lqr.md` — MPC下的优化引擎
+- `nonlinear_mpc.md` — 当动态非线性时会发生什么
+- `trajectory_tracking_lqr_mpc.md` — 跟踪与监管
+- `poles_zeros_ode.md` — 动力学的传递函数视图
 
 </script>
 
@@ -590,6 +608,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 
