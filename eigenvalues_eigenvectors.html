@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Eigenvalues and Eigenvectors in Control Engineering</title>
+<title>控制工程中的特征值和特征向量</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,1050 +169,1050 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# Eigenvalues and Eigenvectors in Control Engineering
+# 控制工程中的特征值和特征向量
 
-**They torment every control engineering student, and for good reason. Modern control theory is fundamentally asking one question: inside a multi-dimensional system, which directions stay pointing the same way when the dynamics act on them? And along those directions, does the system decay, grow, oscillate, or hold steady? The answer is eigenvalues and eigenvectors.**
+**他们折磨每一个控制工程专业的学生，​​这是有充分理由的。现代控制理论从根本上提出一个问题：在多维系统内，当动力学作用于它们时，哪些方向保持指向相同的方向？沿着这些方向，系统会衰减、增长、振荡还是保持稳定？答案是特征值和特征向量。**
 
 ---
 
-## 1. The core intuition: a matrix is not a table of numbers — it's a transformation
+## 1. 核心直觉：矩阵不是一个数字表——它是一个变换
 
-Take a matrix $A$ acting on a vector $x$:
+将矩阵 $A$ 作用于向量 $x$：
 
 $$Ax$$
 
-Don't read this as multiplication. Read it as:
+不要将其理解为乘法。读作：
 
-> The matrix $A$ takes a vector $x$ in space and turns it into another vector $Ax$.
+> 矩阵 $A$ 将空间中的向量 $x$ 转换为另一个向量 $Ax$。
 
-In a 2D plane, a matrix can:
+在 2D 平面中，矩阵可以：
 
-- Stretch some directions
-- Compress others
-- Rotate the whole plane
-- Shear space
-- Flip certain directions
-- Mix different coordinates together
+- 拉伸一些方向
+- 压缩别人
+- 旋转整个平面
+- 剪切空间
+- 翻转某些方向
+- 将不同的坐标混合在一起
 
-Generally, when a matrix acts on a vector, the direction changes:
+一般来说，当矩阵作用于向量时，方向会发生变化：
 
 $$x \quad \longrightarrow \quad Ax$$
 
-But some very special vectors, when acted on by $A$, **do not change direction — only their length changes**.
+但是一些非常特殊的向量，当 $A$ 作用时，**不会改变方向 - 只是它们的长度发生变化**。
 
-These are the eigenvectors.
+这些是特征向量。
 
 ---
 
-## 2. Definition of eigenvector and eigenvalue
+## 2.特征向量和特征值的定义
 
-If there exists a non-zero vector $v$ such that:
+如果存在非零向量 $v$ 使得：
 
 $$Av = \lambda v$$
 
-then:
+然后：
 
-- $v$ is an **eigenvector** of $A$
-- $\lambda$ is the corresponding **eigenvalue**
+- $v$ 是 $A$ 的 **特征向量**
+- $\lambda$ 是对应的**特征值**
 
-In words:
+用言语来说：
 
-> When the matrix $A$ acts along the direction $v$, the result stays along $v$ — only scaled by a factor of $\lambda$.
+> 当矩阵 $A$ 沿 $v$ 方向作用时，结果保持沿 $v$ 方向 — 仅按 $\lambda$ 因子缩放。
 
-$v$ cannot be the zero vector, because the zero vector has no direction.
+$v$ 不能是零向量，因为零向量没有方向。
 
 ---
 
-## 3. A concrete example
+## 3.具体例子
 
-Take:
+拿：
 
 $$A = \begin{bmatrix} 2 & 0 \\ 0 & 3 \end{bmatrix}$$
 
-It acts on a generic vector as:
+它作用于通用向量：
 
 $$\begin{bmatrix} x \\ y \end{bmatrix} \longrightarrow \begin{bmatrix} 2x \\ 3y \end{bmatrix}$$
 
-The $x$-direction is stretched by 2×, the $y$-direction by 3×.
+$x$方向拉伸2倍，$y$方向拉伸3倍。
 
-For the vector:
+对于向量：
 
 $$v_1 = \begin{bmatrix} 1 \\ 0 \end{bmatrix}$$
 
-we have:
+我们有：
 
 $$Av_1 = \begin{bmatrix} 2 \\ 0 \end{bmatrix} = 2\begin{bmatrix} 1 \\ 0 \end{bmatrix}$$
 
-So $\lambda_1 = 2$, with eigenvector along the $x$-axis.
+因此 $\lambda_1 = 2$，特征向量沿 $x$ 轴。
 
-For:
+为了：
 
 $$v_2 = \begin{bmatrix} 0 \\ 1 \end{bmatrix}$$
 
-we have:
+我们有：
 
 $$Av_2 = \begin{bmatrix} 0 \\ 3 \end{bmatrix} = 3\begin{bmatrix} 0 \\ 1 \end{bmatrix}$$
 
-So $\lambda_2 = 3$, with eigenvector along the $y$-axis.
+因此 $\lambda_2 = 3$，特征向量沿 $y$ 轴。
 
-This matrix is easy to understand because it doesn't mix $x$ and $y$.
+这个矩阵很容易理解，因为它没有混合 $x$ 和 $y$。
 
-But control system matrices usually look like this:
+但控制系统矩阵通常如下所示：
 
 $$A = \begin{bmatrix} 0 & 1 \\ -2 & -3 \end{bmatrix}$$
 
-It mixes the state variables together. The eigenvector search is asking:
+它将状态变量混合在一起。特征向量搜索要求：
 
-> Even though the coordinates get mixed, are there some *intrinsic directions* that don't get mixed?
+> 即使坐标混合，是否有一些“内在方向”不会混合？
 
-There usually are. These directions are the system's **modal directions**.
+通常有。这些方向是系统的**模态方向**。
 
 ---
 
-## 4. How to compute eigenvalues
+## 4. 如何计算特征值
 
-Start from the definition:
+从定义开始：
 
 $$Av = \lambda v$$
 
-Rearrange:
+重新排列：
 
 $$Av - \lambda v = 0$$
 
-Since $\lambda v = \lambda I v$:
+自 $\lambda v = \lambda I v$ 起：
 
 $$(A - \lambda I)v = 0$$
 
-For this equation to have a non-zero solution $v$, the matrix $(A - \lambda I)$ must be singular — its determinant must be zero:
+为了使该方程具有非零解 $v$，矩阵 $(A - \lambda I)$ 必须是奇异的 — 其行列式必须为零：
 
 $$\det(A - \lambda I) = 0$$
 
-This is the **characteristic equation**. Solve it for $\lambda$, and you have the eigenvalues.
+这就是**特征方程**。求解 $\lambda$，您就得到了特征值。
 
 ---
 
-## 5. A worked example from control systems
+## 5. 控制系统的一个实例
 
-Consider:
+考虑：
 
 $$A = \begin{bmatrix} 0 & 1 \\ -2 & -3 \end{bmatrix}$$
 
-This comes from the second-order ODE:
+这来自二阶 ODE：
 
 $$\ddot{x} + 3\dot{x} + 2x = 0$$
 
-In state-space form, let $x_1 = x$, $x_2 = \dot{x}$:
+在状态空间形式中，设 $x_1 = x$, $x_2 = \dot{x}$：
 
 $$\dot{x}_1 = x_2$$
 $$\dot{x}_2 = -2x_1 - 3x_2$$
 
-So:
+所以：
 
 $$\dot{x} = \begin{bmatrix} 0 & 1 \\ -2 & -3 \end{bmatrix} x$$
 
-Now find the eigenvalues:
+现在求特征值：
 
 $$A - \lambda I = \begin{bmatrix} -\lambda & 1 \\ -2 & -3-\lambda \end{bmatrix}$$
 
-Determinant:
+行列式：
 
 $$\det(A-\lambda I) = (-\lambda)(-3-\lambda) - (1)(-2) = \lambda(3+\lambda) + 2 = \lambda^2 + 3\lambda + 2$$
 
-Set to zero:
+设置为零：
 
 $$\lambda^2 + 3\lambda + 2 = 0$$
 
-Factor:
+因素：
 
 $$(\lambda+1)(\lambda+2)=0$$
 
-Therefore:
+所以：
 
 $$\lambda_1 = -1,\qquad \lambda_2 = -2$$
 
-These two eigenvalues tell us:
+这两个特征值告诉我们：
 
-> This system has two natural modes. One decays as $e^{-t}$, the other decays as $e^{-2t}$.
+> 该系统有两种自然模式。一个衰减为 $e^{-t}$，另一个衰减为 $e^{-2t}$。
 
-This is already deeply control-theoretic.
+这已经是深刻的控制理论了。
 
 ---
 
-## 6. How to compute eigenvectors
+## 6. 如何计算特征向量
 
-Start with $\lambda_1 = -1$. Substitute into $(A-\lambda I)v = 0$:
+以 $\lambda_1 = -1$ 开头。代入$(A-\lambda I)v = 0$：
 
 $$A - (-1)I = A + I = \begin{bmatrix} 1 & 1 \\ -2 & -2 \end{bmatrix}$$
 
-Let $v = \begin{bmatrix} v_1 \\ v_2 \end{bmatrix}$. Then:
+让$v = \begin{bmatrix} v_1 \\ v_2 \end{bmatrix}$。然后：
 
 $$\begin{bmatrix} 1 & 1 \\ -2 & -2 \end{bmatrix} \begin{bmatrix} v_1 \\ v_2 \end{bmatrix} = 0$$
 
-The first row gives $v_1 + v_2 = 0$, so $v_2 = -v_1$. Taking $v_1 = 1$:
+第一行给出 $v_1 + v_2 = 0$，因此 $v_2 = -v_1$。服用$v_1 = 1$：
 
 $$v^{(1)} = \begin{bmatrix} 1 \\ -1 \end{bmatrix}$$
 
-So $\lambda_1 = -1$, with $v^{(1)} = \begin{bmatrix} 1 \\ -1 \end{bmatrix}$.
+所以 $\lambda_1 = -1$，与 $v^{(1)} = \begin{bmatrix} 1 \\ -1 \end{bmatrix}$。
 
-Now $\lambda_2 = -2$:
+现在$\lambda_2 = -2$：
 
 $$A - (-2)I = A + 2I = \begin{bmatrix} 2 & 1 \\ -2 & -1 \end{bmatrix}$$
 
-The equation: $2v_1 + v_2 = 0$, so $v_2 = -2v_1$. Taking $v_1 = 1$:
+等式：$2v_1 + v_2 = 0$，所以 $v_2 = -2v_1$。服用$v_1 = 1$：
 
 $$v^{(2)} = \begin{bmatrix} 1 \\ -2 \end{bmatrix}$$
 
-So $\lambda_2 = -2$, with $v^{(2)} = \begin{bmatrix} 1 \\ -2 \end{bmatrix}$.
+所以 $\lambda_2 = -2$，与 $v^{(2)} = \begin{bmatrix} 1 \\ -2 \end{bmatrix}$。
 
 ---
 
-## 7. What these eigenvectors mean in a control system
+## 7. 这些特征向量在控制系统中意味着什么
 
-The system is:
+该系统是：
 
 $$\dot{x} = Ax$$
 
-If the initial state lies exactly along the first eigenvector:
+如果初始状态正好位于第一个特征向量上：
 
 $$x(0) = c\begin{bmatrix} 1 \\ -1 \end{bmatrix}$$
 
-then the motion stays on that direction forever, only its magnitude decays as $e^{-t}$:
+那么运动将永远保持在该方向上，只是其幅度衰减为 $e^{-t}$：
 
 $$x(t) = c e^{-t}\begin{bmatrix} 1 \\ -1 \end{bmatrix}$$
 
-If the initial state lies along the second eigenvector:
+如果初始状态位于第二特征向量上：
 
 $$x(0) = c\begin{bmatrix} 1 \\ -2 \end{bmatrix}$$
 
-then:
+然后：
 
 $$x(t) = c e^{-2t}\begin{bmatrix} 1 \\ -2 \end{bmatrix}$$
 
-So:
+所以：
 
-- **Eigenvectors** are the system's **natural directions of motion**.
-- **Eigenvalues** are the **natural rates of motion** along those directions.
+- **特征向量**是系统的**自然运动方向**。
+- **特征值**是沿这些方向的**自然运动速率**。
 
 ---
 
-## 8. This is what "modes" means
+## 8. 这就是“模式”的含义
 
-Control theory constantly talks about:
+控制理论不断谈论：
 
-- modes
-- modal decomposition
-- modal coordinates
-- dominant pole
-- fast mode / slow mode
-- unstable mode
-- oscillatory mode
+- 模式
+- 模态分解
+- 模态坐标
+- 主导极点
+- 快速模式/慢速模式
+- 不稳定模式
+- 振荡模式
 
-All of these are about eigenvalues and eigenvectors.
+所有这些都与特征值和特征向量有关。
 
-| Eigenvalue | Mode behavior |
+|特征值|模式行为|
 |---|---|
-| $\lambda = -1$ | Decays as $e^{-t}$ |
-| $\lambda = -10$ | Decays quickly as $e^{-10t}$ |
-| $\lambda = 2$ | Blows up as $e^{2t}$ — unstable |
-| $\lambda = -1 \pm j5$ | Oscillates at ~5 rad/s with envelope $e^{-t}$ |
+|ZZToken0ZZ|衰变为 $e^{-t}$|
+|ZZToken0ZZ|快速衰减如 $e^{-10t}$|
+|ZZToken0ZZ|爆炸为 $e^{2t}$ — 不稳定|
+|ZZToken0ZZ|以 ~5 rad/s 的速度振荡，包络 $e^{-t}$|
 
-A complex conjugate pair $\lambda = -1 \pm j5$ gives two real solution components:
+复共轭对 $\lambda = -1 \pm j5$ 给出两个实数解分量：
 
 $$e^{-t}\cos(5t),\qquad e^{-t}\sin(5t)$$
 
-The system oscillates at roughly $5\text{ rad/s}$ while the envelope decays as $e^{-t}$.
+系统大约以 $5\text{ rad/s}$ 振荡，而包络则以 $e^{-t}$ 衰减。
 
 ---
 
-## 9. Continuous-time: eigenvalues and stability
+## 9. 连续时间：特征值和稳定性
 
-For a continuous-time system:
+对于连续时间系统：
 
 $$\dot{x} = Ax$$
 
-Stability is determined by the eigenvalues of $A$.
+稳定性由 $A$ 的特征值决定。
 
-- If **all** eigenvalues have negative real parts: $\operatorname{Re}(\lambda_i) < 0$ → **asymptotically stable**.
-- If **any** eigenvalue has positive real part: $\operatorname{Re}(\lambda_i) > 0$ → **unstable**.
-- If eigenvalues lie on the imaginary axis, e.g. $\lambda = \pm j\omega$: further analysis needed (repeated roots, Jordan structure). In simple cases: constant-amplitude oscillation; in degenerate cases: possible instability.
+- 如果**所有**特征值都有负实部：$\operatorname{Re}(\lambda_i) < 0$ → **渐近稳定**。
+- 如果 **任何** 特征值具有正实部：$\operatorname{Re}(\lambda_i) > 0$ → **不稳定**。
+- 如果特征值位于虚轴上，例如$\lambda = \pm j\omega$：需要进一步分析（重复根、乔丹结构）。简单情况下：恒幅振荡；在退化情况下：可能不稳定。
 
-**Continuous-time stability region: the open left half-plane.**
+**连续时间稳定区域：开放的左半平面。**
 
 ---
 
-## 10. Discrete-time: eigenvalues and stability
+## 10.离散时间：特征值和稳定性
 
-For a discrete-time system:
+对于离散时间系统：
 
 $$x_{k+1} = A x_k$$
 
-Each time step multiplies by $A$ once.
+每个时间步乘以 $A$ 一次。
 
-- If an eigenvalue is $\lambda = 0.8$: each step shrinks the mode to 80% → decays.
-- If $\lambda = 1.2$: each step grows it to 120% → diverges.
+- 如果特征值为 $\lambda = 0.8$：每一步都会将众数缩小到 80% → 衰减。
+- 如果 $\lambda = 1.2$：每一步都会增长到 120% → 发散。
 
-**Discrete-time stability condition:** $|\lambda_i| < 1$ for all $i$.
+**离散时间稳定性条件：** $|\lambda_i|< 1$ for all $i$。
 
-All eigenvalues must lie inside the unit circle.
+所有特征值必须位于单位圆内。
 
-The mapping between continuous and discrete domains is:
+连续域和离散域之间的映射为：
 
 $$z = e^{sT}$$
 
-The continuous left half-plane maps to the interior of the unit circle.
+连续的左半平面映射到单位圆的内部。
 
 ---
 
-## 11. Why eigenvalues are poles
+## 11.为什么特征值是极点
 
-This is critical.
+这很关键。
 
-For a state-space system:
+对于状态空间系统：
 
 $$\dot{x} = Ax + Bu$$
 $$y = Cx + Du$$
 
-The transfer function is:
+传递函数为：
 
 $$G(s) = C(sI - A)^{-1}B + D$$
 
-The term $(sI - A)^{-1}$ blows up precisely when:
+$(sI - A)^{-1}$ 一词恰好在以下情况下爆炸：
 
 $$\det(sI - A) = 0$$
 
-And $\det(sI - A) = 0$ is exactly the characteristic equation of $A$, with $s$ in place of $\lambda$.
+而$\det(sI - A) = 0$正是$A$的特征方程，用$s$代替$\lambda$。
 
-Therefore:
+所以：
 
-> The eigenvalues of the state matrix $A$ are the **internal poles** of the system dynamics.
+> 状态矩阵 $A$ 的特征值是系统动力学的**内部极点**。
 
-More precisely:
+更准确地说：
 
-- The eigenvalues of $A$ are the system's **internal poles**.
-- If some modes are uncontrollable or unobservable, they may be hidden in the input-output transfer function — but they still exist inside the state.
-- This is why state-space control is "deeper" than classical transfer functions: it sees hidden internal modes.
+- $A$ 的特征值是系统的**内部极点**。
+- 如果某些模式是不可控制或不可观察的，它们可能隐藏在输入输出传递函数中 - 但它们仍然存在于状态内部。
+- 这就是为什么状态空间控制比经典传递函数“更深”：它看到隐藏的内部模式。
 
 ---
 
-## 12. The real power of eigenvectors: change of coordinates
+## 12.特征向量的真正威力：坐标的变化
 
-### 12.1 Where we are
+### 12.1 我们在哪里
 
-We have the original system in **physical coordinates**:
+我们在**物理坐标**中有原始系统：
 
 $$\dot{x} = Ax$$
 
-Here $x$ is the physical state (positions, velocities, voltages — whatever the system is made of), and $A$ is a matrix that **couples** those states together. In general, every $\dot{x}_i$ depends on multiple $x_j$ — the system is tangled.
+这里 $x$ 是物理状态（位置、速度、电压——无论系统是由什么组成的），而 $A$ 是一个将这些状态**耦合**在一起的矩阵。一般来说，每个$\dot{x}_i$都依赖于多个$x_j$——系统是纠结的。
 
-What we want:
+我们想要什么：
 
-> Find a **smarter set of coordinates** where the system becomes simple.
+> 找到一组**更智能的坐标**，使系统变得简单。
 
-We want to change variables. Not because $x$ is wrong — but because $x$ is inconvenient.
+我们想要改变变量。不是因为 $x$ 是错误的，而是因为 $x$ 不方便。
 
-### 12.2 The key idea: use eigenvectors as new coordinate axes
+### 12.2 关键思想：使用特征向量作为新的坐标轴
 
-Suppose $A$ has $n$ linearly independent eigenvectors $v_1, v_2, \dots, v_n$. Stack them as columns into a matrix:
+假设 $A$ 具有 $n$ 线性无关特征向量 $v_1, v_2, \dots, v_n$。将它们作为列堆叠到矩阵中：
 
 $$V = \begin{bmatrix} | & | & & | \\ v_1 & v_2 & \cdots & v_n \\ | & | & & | \end{bmatrix}$$
 
-$V$ is not just any matrix. **Each column of $V$ is a new coordinate axis.** The axes are the directions the system "likes" — its eigenvectors. Together they span a new coordinate system.
+$V$ 不仅仅是任何矩阵。 **$V$ 的每一列都是一个新的坐标轴。** 这些轴是系统“喜欢”的方向——它的特征向量。它们一起跨越了一个新的坐标系。
 
-Because each column is an eigenvector ($A v_i = \lambda_i v_i$), stacking them gives the compact relationship:
+因为每一列都是一个特征向量 ($A v_i = \lambda_i v_i$)，所以将它们堆叠起来可以得到紧凑的关系：
 
 $$AV = V\Lambda$$
 
-where:
+在哪里：
 
 $$\Lambda = \begin{bmatrix} \lambda_1 & 0 & \cdots & 0 \\ 0 & \lambda_2 & \cdots & 0 \\ \vdots & \vdots & \ddots & \vdots \\ 0 & 0 & \cdots & \lambda_n \end{bmatrix}$$
 
-Thus:
+因此：
 
 $$A = V\Lambda V^{-1}$$
 
-This is **diagonalization**.
+这就是**对角化**。
 
-### 12.3 So what is $z$? (This is where textbooks lose people)
+### 12.3 那么$z$是什么？ （这就是教科书丢人的地方）
 
-Here is the step that many textbooks skip. We **define a new variable $z$** by:
+这是许多教科书跳过的步骤。我们**定义一个新变量 $z$** 通过：
 
 $$\boxed{x = Vz}$$
 
-or equivalently:
+或等价：
 
 $$\boxed{z = V^{-1}x}$$
 
-This is not pulling $z$ out of thin air. It is a **coordinate transformation**:
+这并不是凭空拉出$z$。这是一个**坐标变换**：
 
-- $x$ — describes the state in the **original coordinate system** (physical axes)
-- $z$ — describes the **same state** in the **eigenvector coordinate system** (modal axes)
+- $x$ — 描述**原始坐标系**（物理轴）中的状态
+- $z$ — 描述**特征向量坐标系**（模态轴）中的**相同状态**
 
-> $z$ is the projection of $x$ onto the eigenvector basis. Each $z_i$ is "how much of mode $i$ is present in the current state."
+> $z$ 是 $x$ 在特征向量基础上的投影。每个$z_i$都是“当前状态下存在多少模式$i$”。
 
-**Analogy.** This is exactly like switching coordinate systems in geometry:
+**类比。** 这就像几何中切换坐标系一样：
 
-| Transformation | Original coordinates | New coordinates |
+|转型|原始坐标|新坐标|
 |---|---|---|
-| Cartesian → polar | $(x, y)$ | $(r, \theta)$ |
-| World → robot joint | world-frame position | joint angles |
-| Physical → modal | $x$ (coupled states) | $z$ (decoupled modes) |
+|笛卡尔 → 极坐标|ZZToken0ZZ|ZZToken0ZZ|
+|世界→机器人关节|世界框架位置|关节角度|
+|物理 → 模态|$x$（耦合状态）|$z$（解耦模式）|
 
-The only difference: here the "axes" we're rotating to are the eigenvectors — the directions the system naturally moves along.
+唯一的区别：这里我们旋转的“轴”是特征向量——系统自然移动的方向。
 
-### 12.4 Derivation: how $z$ emerges from the algebra
+### 12.4 推导：$z$ 如何从代数中出现
 
-We don't know ahead of time that $z$ will work. We *try* the transformation $x = Vz$ and see what happens.
+我们提前不知道 $z$ 是否会起作用。我们“尝试”转换 $x = Vz$ 并看看会发生什么。
 
-**Step 1 — Differentiate the transformation.** From $x = Vz$, take the time derivative ( $V$ is constant, so it passes through):
+**步骤 1 — 对变换求微分。** 从 $x = Vz$ 中取时间导数（ $V$ 是常数，因此它会通过）：
 
 $$\dot{x} = V\dot{z}$$
 
-**Step 2 — Substitute into the original system.** The original system is $\dot{x} = Ax$. Substitute $x = Vz$ on the right and $\dot{x} = V\dot{z}$ on the left:
+**步骤 2 — 替换到原始系统中。** 原始系统是 $\dot{x} = Ax$。替换右侧的 $x = Vz$ 和左侧的 $\dot{x} = V\dot{z}$：
 
 $$V\dot{z} = A(Vz)$$
 
-**Step 3 — Left-multiply by $V^{-1}$.** This isolates $\dot{z}$:
+**步骤 3 — 左乘 $V^{-1}$。** 这会隔离 $\dot{z}$：
 
 $$\dot{z} = V^{-1}AV\,z$$
 
-**Step 4 — The eigenvector magic happens.** Because $AV = V\Lambda$, multiplying on the left by $V^{-1}$ gives:
+**第 4 步 — 特征向量魔法发生了。** 因为 $AV = V\Lambda$，在左侧乘以 $V^{-1}$ 得出：
 
 $$V^{-1}AV = V^{-1}V\Lambda = \Lambda$$
 
-**Step 5 — The result.** The system in $z$-coordinates is:
+**第 5 步 — 结果。** $z$ 坐标中的系统是：
 
 $$\dot{z} = \Lambda z$$
 
-Writing it out row by row:
+一行一行写出来：
 
 $$\dot{z}_1 = \lambda_1 z_1$$
 $$\dot{z}_2 = \lambda_2 z_2$$
 $$\cdots$$
 $$\dot{z}_n = \lambda_n z_n$$
 
-Each $z_i$ evolves independently of all the others. The coupled system has become $n$ separate first-order systems.
+每个 $z_i$ 的演化都独立于其他所有 $z_i$。耦合系统已成为 $n$ 分离的一阶系统。
 
-### 12.5 Why this decoupling happens
+### 12.5 为什么会发生这种脱钩
 
-In the original $x$-space, $A$ mixes all the states together. $\dot{x}_1$ depends on $x_2$, $x_3$, and so on.
+在原始 $x$ 空间中，$A$ 将所有状态混合在一起。 $\dot{x}_1$ 依赖于 $x_2$、$x_3$ 等。
 
-In the $z$-space, $\Lambda$ is **diagonal**. A diagonal matrix means:
+在 $z$ 空间中，$\Lambda$ 是**对角线**。对角矩阵意味着：
 
-> Each row only references its own variable.
+> 每行仅引用其自己的变量。
 
-$\dot{z}_1$ depends only on $z_1$. $\dot{z}_2$ depends only on $z_2$. The cross-coupling is gone.
+$\dot{z}_1$ 仅依赖于 $z_1$。 $\dot{z}_2$ 仅依赖于 $z_2$。交叉耦合消失了。
 
-In the $x$ coordinate system, the axes are arbitrary (position, velocity, etc.) and the dynamics couple across them. In the $z$ coordinate system, the axes are the system's own natural motion directions — and along each axis, the dynamics are self-contained.
+在 $x$ 坐标系中，轴是任意的（位置、速度等），并且它们之间的动力学耦合。在 $z$ 坐标系中，轴是系统自身的自然运动方向，并且沿着每个轴，动力学是独立的。
 
-### 12.6 What $z$ physically represents
+### 12.6 $z$ 物理上代表什么
 
-Now we can say precisely what $z_i$ is:
+现在我们可以准确地说 $z_i$ 是什么：
 
-> $z_i$ = the component of the system's state along the $i$-th eigenvector direction.
+> $z_i$ = 系统状态沿第 $i$ 特征向量方向的分量。
 
-These are called **modal coordinates**. In control engineering, the $z_i$ are the quantities behind every term you hear:
+这些称为**模态坐标**。在控制工程中，$z_i$ 是您听到的每个术语背后的数量：
 
-- **slow mode** — the $z_i$ with eigenvalue near the imaginary axis
-- **fast mode** — the $z_i$ with eigenvalue far into the left half-plane
-- **unstable mode** — the $z_i$ with eigenvalue in the right half-plane
-- **oscillatory mode** — a pair of $z_i$ corresponding to a complex conjugate eigenvalue pair
+- **慢模式** — 特征值位于虚轴附近的 $z_i$
+- **快速模式** — $z_i$ 的特征值深入左半平面
+- **不稳定模式** — 特征值位于右半平面的 $z_i$
+- **振荡模式** — 一对 $z_i$ 对应于复共轭特征值对
 
-When you do modal analysis, vibration decoupling, or system decomposition, you are working in $z$-space — whether the textbook calls it that or not.
+当您进行模态分析、振动解耦或系统分解时，您正在 $z$ 空间中工作——无论教科书是否这么称呼。
 
-### 12.7 The one-line summary
+### 12.7 一行总结
 
 $$\boxed{z = V^{-1}x}$$
 
-$z$ is not a variable that appears from nowhere. It is the natural result of asking: *what if we described the system using its own preferred directions instead of our arbitrary physical coordinates?* The answer is: the system becomes diagonal, and each mode becomes independent.
+$z$ 不是一个凭空出现的变量。这是问的自然结果：*如果我们使用系统自己的首选方向而不是我们的任意物理坐标来描述系统会怎么样？*答案是：系统变成对角线，并且每个模式变得独立。
 
 ---
 
-## 13. Why control engineers frame everything as "choosing eigenvalues"
+## 13. 为什么控制工程师将一切都定义为“选择特征值”
 
-Because the closed-loop response is governed by the eigenvalues of the closed-loop matrix.
+因为 闭环 响应由 闭环 矩阵的特征值控制。
 
-Open-loop system:
+开环系统：
 
 $$\dot{x} = Ax + Bu$$
 
-Apply state feedback:
+申请状态反馈：
 
 $$u = -Kx$$
 
-Substitute:
+代替：
 
 $$\dot{x} = Ax + B(-Kx) = (A - BK)x$$
 
-The matrix:
+矩阵：
 
 $$A_{cl} = A - BK$$
 
-is the **closed-loop system matrix**.
+是 **闭环 系统矩阵**。
 
-Stability, speed, oscillation — all determined by the eigenvalues of $A - BK$.
+稳定性、速度、振荡——全部由 $A - BK$ 的特征值决定。
 
-So one of the central problems of controller design is:
+因此控制器设计的核心问题之一是：
 
-> Choose $K$ to place the eigenvalues of $A - BK$ at desired locations.
+> 选择 $K$ 将 $A - BK$ 的特征值放置在所需位置。
 
-This is **pole placement**.
+这是**极点放置**。
 
 ---
 
-## 14. Pole placement design
+## 14. 极柱布置设计
 
-Given:
+鉴于：
 
 $$\dot{x} = Ax + Bu$$
 
-Design:
+设计：
 
 $$u = -Kx$$
 
-Goal: make the eigenvalues of $A - BK$ equal to specified closed-loop poles.
+目标：使 $A - BK$ 的特征值等于指定的 闭环 极点。
 
-For example, if we want closed-loop poles at $-4, -5$, we need:
+例如，如果我们想要 闭环 极点位于 $-4, -5$，我们需要：
 
 $$\det(sI - (A - BK)) = (s+4)(s+5) = s^2 + 9s + 20$$
 
-Choose $K$ to make the closed-loop characteristic equation match this.
+选择 $K$ 使 闭环 特征方程与此匹配。
 
 ---
 
-## 15. A complete worked pole-placement example
+## 15. 一个完整的极点放置示例
 
-Same second-order system:
+相同的二阶系统：
 
 $$A = \begin{bmatrix} 0 & 1 \\ -2 & -3 \end{bmatrix},\qquad B = \begin{bmatrix} 0 \\ 1 \end{bmatrix}$$
 
-Let $u = -Kx$ with $K = \begin{bmatrix} k_1 & k_2 \end{bmatrix}$.
+让 $u = -Kx$ 与 $K = \begin{bmatrix} k_1 & k_2 \end{bmatrix}$ 。
 
-Then:
+然后：
 
 $$BK = \begin{bmatrix} 0 \\ 1 \end{bmatrix}\begin{bmatrix} k_1 & k_2 \end{bmatrix} = \begin{bmatrix} 0 & 0 \\ k_1 & k_2 \end{bmatrix}$$
 
 $$A - BK = \begin{bmatrix} 0 & 1 \\ -2 & -3 \end{bmatrix} - \begin{bmatrix} 0 & 0 \\ k_1 & k_2 \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ -2-k_1 & -3-k_2 \end{bmatrix}$$
 
-Its characteristic equation:
+其特征方程：
 
 $$\det(sI - (A-BK)) = \det\begin{bmatrix} s & -1 \\ 2+k_1 & s+3+k_2 \end{bmatrix} = s(s+3+k_2) + (2+k_1)$$
 
 $$= s^2 + (3+k_2)s + (2+k_1)$$
 
-Target: poles at $-4, -5$. Desired characteristic equation:
+目标：$-4, -5$ 处的极点。期望的特征方程：
 
 $$(s+4)(s+5) = s^2 + 9s + 20$$
 
-Match coefficients:
+匹配系数：
 
 $$3 + k_2 = 9 \quad\Rightarrow\quad k_2 = 6$$
 $$2 + k_1 = 20 \quad\Rightarrow\quad k_1 = 18$$
 
-Therefore:
+所以：
 
 $$K = \begin{bmatrix} 18 & 6 \end{bmatrix}$$
 
-Closed-loop matrix:
+闭环 矩阵：
 
 $$A - BK = \begin{bmatrix} 0 & 1 \\ -20 & -9 \end{bmatrix}$$
 
-Its eigenvalues are exactly $-4, -5$. That's pole placement.
+它的特征值恰好是 $-4, -5$。这就是杆位。
 
 ---
 
-## 16. Can you place poles anywhere? No.
+## 16. 杆子可以放在任何地方吗？不。
 
-The key condition: the system must be **controllable**.
+关键条件：系统必须**可控**。
 
-Controllability matrix:
+可控性矩阵：
 
 $$\mathcal{C} = \begin{bmatrix} B & AB & A^2B & \cdots & A^{n-1}B \end{bmatrix}$$
 
-If $\operatorname{rank}(\mathcal{C}) = n$, the system is fully controllable.
+如果$\operatorname{rank}(\mathcal{C}) = n$，则系统完全可控。
 
-This means:
+这意味着：
 
-> The input $u$ can influence **all** internal modes.
+> 输入 $u$ 可以影响**所有**内部模式。
 
-If an eigenmode is uncontrollable, you cannot move it with feedback.
+如果本征模无法控制，则无法通过反馈来移动它。
 
-> The controller does not directly control state variables — it influences system modes through the input. If a mode is unreachable by the input, its eigenvalue cannot be moved.
+> 控制器不直接控制状态变量——它通过输入影响系统模式。如果输入无法到达某个模式，则无法移动其特征值。
 
 ---
 
-## 17. Eigenvectors and controllability: the PBH test
+## 17.特征向量和可控性：PBH检验
 
-Controllability isn't just about eigenvalues — eigenvectors matter too.
+可控性不仅仅与特征值有关——特征向量也很重要。
 
-The **PBH (Popov-Belevitch-Hautus) test**: the system $(A, B)$ is controllable iff for every eigenvalue $\lambda$ of $A$:
+**PBH (Popov-Belevitch-Hautus) 测试**：系统 $(A, B)$ 是可控的 iff 对于 $A$ 的每个特征值 $\lambda$：
 
 $$\operatorname{rank}\begin{bmatrix} \lambda I - A & B \end{bmatrix} = n$$
 
-Intuition:
+直觉：
 
-> For each natural mode, the input matrix $B$ must be able to "reach into" it.
+> 对于每种自然模式，输入矩阵 $B$ 必须能够“触及”它。
 
-There is also a left-eigenvector interpretation. If $w^T A = \lambda w^T$ (so $w$ is a left eigenvector) and:
+还有左特征向量解释。如果 $w^T A = \lambda w^T$ （因此 $w$ 是左特征向量）并且：
 
 $$w^T B = 0$$
 
-then that mode is completely unreachable by the input — uncontrollable.
+那么输入就完全无法达到该模式——无法控制。
 
-This gives better physical intuition than the controllability matrix alone:
+这比单独的可控性矩阵提供了更好的物理直觉：
 
-> If the actuator force direction is perfectly orthogonal to a particular internal vibration direction, you cannot control that vibration.
+> 如果执行器的力方向与特定的内部振动方向完全正交，则无法控制该振动。
 
 ---
 
-## 18. Observer design
+## 18.观测器设计
 
-In real systems, we rarely measure the full state $x$.
+在实际系统中，我们很少测量完整状态的 $x$。
 
-System:
+系统：
 
 $$\dot{x} = Ax + Bu$$
 $$y = Cx$$
 
-The goal of an observer is to construct an estimated state $\hat{x}$.
+观测器 的目标是构建估计状态 $\hat{x}$。
 
-The classic **Luenberger observer**:
+经典 **Luenberger 观测器**：
 
 $$\dot{\hat{x}} = A\hat{x} + Bu + L(y - C\hat{x})$$
 
-where:
+在哪里：
 
-- $\hat{x}$ is the estimated state
-- $y - C\hat{x}$ is the measurement error (the **innovation**)
-- $L$ is the observer gain matrix
+- $\hat{x}$ 是估计状态
+- $y - C\hat{x}$ 是测量误差（**创新**）
+- $L$ 是 观测器 增益矩阵
 
-Define estimation error $e = x - \hat{x}$. The error dynamics:
+定义估计误差 $e = x - \hat{x}$。误差动态：
 
 $$\dot{e} = \dot{x} - \dot{\hat{x}} = (Ax + Bu) - \big(A\hat{x} + Bu + LC(x - \hat{x})\big)$$
 $$\dot{e} = A(x - \hat{x}) - LC(x - \hat{x}) = (A - LC)e$$
 
-So whether the observer error converges depends on the eigenvalues of:
+因此 观测器 误差是否收敛取决于以下特征值：
 
 $$A - LC$$
 
-If all eigenvalues of $A - LC$ are in the left half-plane (and far enough left), estimation error decays quickly.
+如果 $A - LC$ 的所有特征值都位于左半平面（并且足够左），则估计误差会快速衰减。
 
-Observer design is also pole placement:
+观测器设计也是极点布局：
 
-> Choose $L$ to place the eigenvalues of $A - LC$ at desired locations.
+> 选择 $L$ 将 $A - LC$ 的特征值放置在所需位置。
 
 ---
 
-## 19. Controller and observer are duals
+## 19. 控制器和观测器是双重的
 
-| | Controller | Observer |
+| |控制器|ZZToken0ZZ|
 |---|---|---|
-| Closed-loop matrix | $A - BK$ | $A - LC$ |
-| Input/output matrix | $B$ (how input enters) | $C$ (how state is measured) |
-| Design condition | $(A, B)$ controllable | $(A, C)$ observable |
+|闭环矩阵|ZZToken0ZZ|ZZToken0ZZ|
+|输入/输出矩阵|$B$（输入如何进入）|$C$（如何测量状态）|
+|设计条件|$(A, B)$可控|$(A, C)$ 可观察到|
 
-Observability matrix:
+可观测性矩阵：
 
 $$\mathcal{O} = \begin{bmatrix} C \\ CA \\ CA^2 \\ \vdots \\ CA^{n-1} \end{bmatrix}$$
 
-If $\operatorname{rank}(\mathcal{O}) = n$, the system is fully observable.
+如果 $\operatorname{rank}(\mathcal{O}) = n$，则系统是完全可观察的。
 
-Meaning:
+意义：
 
-> All internal modes leave a trace in the output $y$.
+> 所有内部模式都会在输出 $y$ 中留下痕迹。
 
-If a mode is invisible to the output, the observer cannot estimate it.
+如果某个模式对于输出不可见，则 观测器 无法估计它。
 
 ---
 
-## 20. Eigenvectors and observability: the PBH test
+## 20.特征向量和可观测性：PBH检验
 
-System $(A, C)$ is observable iff for every eigenvalue $\lambda$ of $A$:
+系统 $(A, C)$ 是可观察的 iff 对于 $A$ 的每个特征值 $\lambda$：
 
 $$\operatorname{rank}\begin{bmatrix} \lambda I - A \\ C \end{bmatrix} = n$$
 
-Intuition:
+直觉：
 
-> Every natural mode must be visible to the sensors.
+> 每个自然模式都必须对传感器可见。
 
-If a right eigenvector $v$ satisfies $Av = \lambda v$ but:
+如果右特征向量 $v$ 满足 $Av = \lambda v$ 但是：
 
 $$Cv = 0$$
 
-then that mode exists inside the system but produces zero output. It is **unobservable**.
+那么该模式存在于系统内部但产生零输出。这是**不可观察的**。
 
-Example: a mechanical structure has an internal vibration mode, but your sensor is mounted exactly at the node of that mode — it cannot see that vibration.
+示例：机械结构具有内部振动模式，但您的传感器恰好安装在该模式的节点上 - 它无法看到该振动。
 
 ---
 
-## 21. Observer-based controller: the separation principle
+## 21.基于观测器的控制器：分离原理
 
-When you cannot measure $x$ directly, use the estimate $\hat{x}$ for feedback:
+当您无法直接测量 $x$ 时，请使用估计值 $\hat{x}$ 进行反馈：
 
 $$u = -K\hat{x}$$
 
-Combined system — controller + observer:
+组合系统——控制器+观测器：
 
 $$u = -K\hat{x}$$
 $$\dot{\hat{x}} = A\hat{x} + Bu + L(y - C\hat{x})$$
 
-The overall closed-loop eigenvalues have a beautiful property:
+整体 闭环 特征值有一个漂亮的属性：
 
 $$\text{eig(total)} = \text{eig}(A - BK) \;\cup\; \text{eig}(A - LC)$$
 
-This is the **separation principle**.
+这就是**分离原则**。
 
-> You can design $K$ first to make the control loop stable, then design $L$ to make the estimation error converge fast. In linear systems, these two designs are independent.
+> 可以先设计$K$使控制环稳定，然后设计$L$使估计误差快速收敛。在线性系统中，这两种设计是独立的。
 
-This is one of the most important results in modern control theory.
+这是现代控制理论最重要的成果之一。
 
 ---
 
-## 22. Eigenvalues in LQR
+## 22.LQR中的特征值
 
-LQR does not directly specify eigenvalues. It minimizes a cost function:
+LQR 不直接指定特征值。它最小化成本函数：
 
 $$J = \int_0^\infty (x^T Q x + u^T R u)\,dt$$
 
-Solving the algebraic Riccati equation yields $P$, and the optimal gain is:
+求解代数 Riccati 方程得到 $P$，最优增益为：
 
 $$K = R^{-1} B^T P$$
 
-The closed-loop matrix is still $A - BK$, and LQR produces a set of closed-loop eigenvalues.
+闭环 矩阵仍然是 $A - BK$，LQR 生成一组 闭环 特征值。
 
-The difference from pole placement:
+与极点放置的区别：
 
-- **Pole placement**: you say "put the poles here."
-- **LQR**: you say "I care about state error and control effort — please find the best trade-off automatically," and LQR picks the eigenvalues for you.
+- **杆子放置**：你说“把杆子放在这里”。
+- **LQR**：你说“我关心状态错误和 控制量 - 请自动找到最佳权衡”，LQR 会为你选择特征值。
 
-The result still comes down to $\operatorname{eig}(A - BK)$:
+结果仍然归结为 $\operatorname{eig}(A - BK)$：
 
-- Eigenvalues too far left → fast response, potentially large control effort
-- Eigenvalues near the imaginary axis → slow response, more energy-efficient
+- 特征值太左 → 快速响应，可能很大 控制量
+- 虚轴附近的特征值→响应慢，更节能
 
 ---
 
-## 23. Eigenvalues in the Kalman filter
+## 23.卡尔曼滤波器中的特征值
 
-The Kalman filter is the statistically optimal observer under noise assumptions. Its structure mirrors the Luenberger observer:
+卡尔曼滤波器是噪声假设下统计上最优的 观测器。其结构与 Luenberger 观测器 相同：
 
 $$\dot{\hat{x}} = A\hat{x} + Bu + K_f(y - C\hat{x})$$
 
-where $K_f$ is the Kalman gain.
+其中 $K_f$ 是卡尔曼增益。
 
-Error dynamics:
+误差动态：
 
 $$\dot{e} = (A - K_f C)e + \text{noise terms}$$
 
-The filter's convergence speed and estimation error dynamics are governed by the eigenvalues of $A - K_f C$.
+滤波器的收敛速度和估计误差动态由 $A - K_f C$ 的特征值控制。
 
-- Trust measurements more → larger Kalman gain → faster observer poles → more noise enters the estimate
-- Trust the model more → smaller gain → smoother estimate → slower response
+- 更多地信任测量 → 更大的卡尔曼增益 → 更快的 观测器 极点 → 更多的噪声进入估计
+- 更信任模型 → 更小的增益 → 更平滑的估计 → 更慢的响应
 
-Duality:
+二元性：
 
-| | LQR | Kalman Filter |
+| |线性QR|卡尔曼滤波器|
 |---|---|---|
-| Trade-off | State error vs. control energy | Model prediction vs. measurement noise |
-| Gain from | Riccati equation | Riccati equation |
-| Closed-loop | $A - BK$ | $A - K_f C$ |
+|权衡|状态误差与控制能量|模型预测与测量噪声|
+|获益于|黎卡提方程|黎卡提方程|
+|ZZToken0ZZ|ZZToken0ZZ|ZZToken0ZZ|
 
-Combined, they form **LQG** (Linear Quadratic Gaussian) control.
+它们结合起来形成**LQG**（线性二次高斯）控制。
 
 ---
 
-## 24. Complex eigenvalues: control interpretation
+## 24.复特征值：控制解释
 
-Many control systems are second-order oscillators. If the closed-loop poles are:
+许多控制系统都是二阶振荡器。如果 闭环 极点是：
 
 $$\lambda = -\sigma \pm j\omega_d$$
 
-the response looks like:
+响应如下所示：
 
 $$e^{-\sigma t}\cos(\omega_d t)$$
 
-where:
+在哪里：
 
-- $\sigma$ — decay rate (more negative = faster decay)
-- $\omega_d$ — oscillation frequency (larger = faster oscillation)
+- $\sigma$ — 衰减率（负值越大 = 衰减越快）
+- $\omega_d$ — 振荡频率（越大 = 振荡越快）
 
-In second-order standard form:
+采用二阶标准形式：
 
 $$s^2 + 2\zeta\omega_n s + \omega_n^2$$
 
-Poles:
+极数：
 
 $$s = -\zeta\omega_n \pm j\omega_n\sqrt{1 - \zeta^2}$$
 
-where $\zeta$ is the damping ratio and $\omega_n$ is the natural frequency.
+其中 $\zeta$ 是阻尼比，$\omega_n$ 是固有频率。
 
-Reading eigenvalues at a glance:
+特征值一目了然：
 
-| Eigenvalues | Interpretation |
+|特征值|解释|
 |---|---|
-| $-2 \pm j10$ | High oscillation frequency, moderate decay |
-| $-10 \pm j2$ | Fast decay, light oscillation |
-| $-1 \pm j1$ | Balanced — decay and oscillation at similar rates |
-| $0.1 \pm j5$ | Very slow decay, persistent high-frequency oscillation |
+|ZZToken0ZZ|振荡频率高，衰减适中|
+|ZZToken0ZZ|快速衰减、光振荡|
+|ZZToken0ZZ|平衡——以相似的速率衰减和振荡|
+|ZZToken0ZZ|衰减非常缓慢，持续高频振荡|
 
 ---
 
-## 25. Common misconception: eigenvalue ≠ eigenvector
+## 25. 常见误解：特征值≠特征向量
 
-Many students confuse the two.
+很多同学混淆了两者。
 
-**Eigenvalue is a number.**
+**特征值是一个数字。**
 
 $$\lambda = -3$$
 
-It tells you the temporal behavior of that mode: $e^{-3t}$.
+它告诉您该模式的时间行为：$e^{-3t}$。
 
-**Eigenvector is a direction.**
+**特征向量是一个方向。**
 
 $$v = \begin{bmatrix} 1 \\ -3 \end{bmatrix}$$
 
-It tells you the shape of that mode in state space.
+它告诉您该模式在状态空间中的形状。
 
-In a mechanical system:
+在机械系统中：
 
-- Eigenvalue ≈ "this mode's frequency and damping"
-- Eigenvector ≈ "what this mode shape looks like"
+- 特征值 ≈“该模式的频率和阻尼”
+- 特征向量 ≈“模态振型是什么样的”
 
-For a multi-degree-of-freedom spring-mass system:
+对于多自由度弹簧质量系统：
 
-- One mode: both masses move in phase
-- Another mode: masses move out of phase
+- 一种模式：两个质量同相移动
+- 另一种模式：质量异相移动
 
-These "in-phase / out-of-phase shapes" are the physical meaning of eigenvectors.
+这些“同相/异相形状”就是特征向量的物理意义。
 
 ---
 
-## 26. Another misconception: eigenvectors are not unique
+## 26.另一个误解：特征向量不是唯一的
 
-If $v$ is an eigenvector, then so are:
+如果 $v$ 是特征向量，则：
 
 $$2v,\quad 10v,\quad -v$$
 
-They all point in the same direction — just different lengths.
+它们都指向同一个方向——只是长度不同。
 
-An eigenvector fundamentally represents a **direction**, not a fixed-length vector.
+特征向量从根本上表示**方向**，而不是固定长度的向量。
 
 $$\begin{bmatrix} 1 \\ -2 \end{bmatrix} \quad\text{and}\quad \begin{bmatrix} 10 \\ -20 \end{bmatrix}$$
 
-represent the same eigen-direction.
+代表相同的本征方向。
 
 ---
 
-## 27. Yet another: not all matrices are diagonalizable
+## 27. 还有一个：并非所有矩阵都可对角化
 
-If $A$ has $n$ linearly independent eigenvectors, it can be diagonalized:
+如果 $A$ 具有 $n$ 线性无关特征向量，则可以将其对角化：
 
 $$A = V\Lambda V^{-1}$$
 
-But some matrices don't have enough eigenvectors. For example:
+但有些矩阵没有足够的特征向量。例如：
 
 $$A = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$$
 
-It has only one independent eigenvector and cannot be diagonalized in the usual way. This requires the **Jordan canonical form**.
+它只有一个独立的特征向量，不能以通常的方式对角化。这需要 **Jordan 规范形式**。
 
-In control, Jordan blocks are messier, but the intuition is:
+在控制中，乔丹的盖帽更加混乱，但直觉是：
 
-> The system response isn't just pure $e^{\lambda t}$ — you may get terms like $t e^{\lambda t}$, $t^2 e^{\lambda t}$, etc.
+> 系统响应不仅仅是纯粹的 $e^{\lambda t}$ — 您可能会得到 $t e^{\lambda t}$、$t^2 e^{\lambda t}$ 等术语。
 
-This is why repeated roots and non-diagonalizable matrices produce more complicated dynamics.
+这就是为什么重复根和不可对角化矩阵会产生更复杂的动力学。
 
 ---
 
-## 28. Connection to poles and the homogeneous solution
+## 28. 极点连接和均质解
 
-For the unforced system (homogeneous system):
+对于非受迫系统（均质系统）：
 
 $$\dot{x} = Ax$$
 
-The solution is:
+解决办法是：
 
 $$x(t) = e^{At}x(0)$$
 
-If $A$ is diagonalizable ($A = V\Lambda V^{-1}$):
+如果 $A$ 可对角化 ($A = V\Lambda V^{-1}$)：
 
 $$e^{At} = V e^{\Lambda t} V^{-1}$$
 
-where:
+在哪里：
 
 $$e^{\Lambda t} = \begin{bmatrix} e^{\lambda_1 t} & 0 & \cdots \\ 0 & e^{\lambda_2 t} & \cdots \\ \vdots & \vdots & \ddots \end{bmatrix}$$
 
-So the natural solution is a sum of modal contributions:
+所以自然的解决方案是模态贡献的总和：
 
 $$\boxed{x(t) = \sum_i c_i\, e^{\lambda_i t}\, v_i}$$
 
-where:
+在哪里：
 
-- $c_i$ — how much this mode is excited (depends on initial conditions)
-- $\lambda_i$ — how this mode evolves in time (exponential rate / frequency)
-- $v_i$ — the shape of this mode in state space
+- $c_i$ — 该模式被激发的程度（取决于初始条件）
+- $\lambda_i$ — 这种模式如何随时间演变（指数率/频率）
+- $v_i$ — 该模式在状态空间中的形状
 
-This is the most beautiful summary:
+这是最美的总结：
 
 $$\boxed{\text{System response} = \sum \text{(modal amplitude)} \times e^{\lambda_i t} \times \text{(modal shape)}}$$
 
 ---
 
-## 29. How control engineers actually use eigenvalues and eigenvectors
+## 29. 控制工程师如何实际使用特征值和特征向量
 
-### Category 1: Assess natural stability
+### 第一类：评估自然稳定性
 
-Compute $\operatorname{eig}(A)$. All in the left half-plane → open-loop stable. Any in the right half-plane → open-loop unstable.
+计算 $\operatorname{eig}(A)$。全部在左半平面→开环稳定。任意右半平面→开环 不稳定。
 
-### Category 2: Assess response speed and oscillation
+### 第 2 类：评估响应速度和振荡
 
-Read eigenvalue positions:
+读取特征值位置：
 
-- More negative real part → faster decay
-- Real part near zero → slow response
-- Larger imaginary part → higher oscillation frequency
-- Right half-plane → divergence
-- Near the origin → slow modes
-- **Dominant poles** (closest to the imaginary axis) determine the overall response shape
+- 负实部越大→衰减越快
+- 实部接近于零→响应缓慢
+- 虚部越大→振荡频率越高
+- 右半平面→散度
+- 接近原点→慢速模式
+- **主极点**（最接近虚轴）决定整体响应形状
 
-### Category 3: Design state feedback
+### 类别3：设计状态反馈
 
-Choose $K$ to shape the eigenvalues of $A - BK$. This is the core of pole placement and LQR.
+选择 $K$ 来塑造 $A - BK$ 的特征值。这就是极点配置和LQR的核心。
 
-### Category 4: Design observers
+### 类别 4：设计 观测器s
 
-Choose $L$ to shape the eigenvalues of $A - LC$. Make estimation error decay fast.
+选择 $L$ 来塑造 $A - LC$ 的特征值。使估计误差快速衰减。
 
-### Category 5: Check controllability and observability
+### 类别 5：检查可控性和可观察性
 
-Use eigenvectors (via PBH tests) to determine:
+使用特征向量（通过 PBH 测试）来确定：
 
-- Which modes the input can reach → controllable
-- Which modes the output can see → observable
+- 输入可以达到哪些模式→可控
+- 输出可以看到哪些模式 → 可观察
 
-Uncontrollable modes cannot be moved by $K$. Unobservable modes cannot be estimated by $L$.
+无法控制的模式无法通过 $K$ 移动。不可观测模式无法通过 $L$ 进行估计。
 
-### Category 6: Modal analysis
+### 第 6 类：模态分析
 
-In mechanical, structural, robotics, and aerospace systems, eigenvectors reveal mode shapes:
+在机械、结构、机器人和航空航天系统中，特征向量揭示模态振型：
 
-- Which part of a flexible robot joint vibrates
-- Aircraft short-period and phugoid modes
-- Power system low-frequency oscillation modes
-- Coupled vibrations at a particular robot arm posture
-- Mode shapes of multi-mass-spring systems
+- 柔性机器人关节的哪一部分会振动
+- 飞机短周期模式和长周期模式
+- 电力系统低频振荡模式
+- 特定机器人手臂姿势下的耦合振动
+- 多质量弹簧系统的振型
 
 ---
 
-## 30. The intuition every control engineer should develop
+## 30. 每个控制工程师都应该培养的直觉
 
-When you see:
+当你看到：
 
 $$\dot{x} = Ax$$
 
-think:
+思考：
 
-> The system's natural dynamics are hidden in the eigenvalues and eigenvectors of $A$.
+> 系统的自然动力学隐藏在 $A$ 的特征值和特征向量中。
 
-When you see:
+当你看到：
 
 $$\dot{x} = Ax + Bu$$
 
-think:
+思考：
 
-> Can the input $B$ reach those eigenmodes? If so, I can move them with feedback.
+> 输入 $B$ 能否达到那些本征模？如果是这样，我可以通过反馈来推动他们。
 
-When you see:
+当你看到：
 
 $$y = Cx$$
 
-think:
+思考：
 
-> Can the output $C$ see those eigenmodes? If so, I can design an observer to estimate them.
+> Can the output $C$ see those eigenmodes?如果是这样，我可以设计一个 观测器 来估计它们。
 
-When you see:
+当你看到：
 
 $$u = -Kx$$
 
-think:
+思考：
 
 $$A \rightarrow A - BK$$
 
-The controller changed the system's eigenvalues.
+控制器改变了系统的特征值。
 
-When you see:
+当你看到：
 
 $$\dot{\hat{x}} = A\hat{x} + Bu + L(y - C\hat{x})$$
 
-think:
+思考：
 
 $$A \rightarrow A - LC$$
 
-The observer changed the estimation error's eigenvalues.
+观测器 更改了估计误差的特征值。
 
 ---
 
-## 31. The one-sentence summary
+## 31.一句话总结
 
-**Eigenvectors are the directions the system naturally likes to move along.**
+**特征向量是系统自然喜欢移动的方向。**
 
-**Eigenvalues are the growth rate, decay rate, or oscillation frequency along each of those directions.**
+**特征值是沿每个方向的增长率、衰减率或振荡频率。**
 
-In modern control:
+在现代控制中：
 
-| Matrix | Meaning |
+|矩阵|意义|
 |---|---|
-| $A$ | Determines open-loop modes |
-| $A - BK$ | Determines closed-loop (controller) modes |
-| $A - LC$ | Determines observer error modes |
+|ZZToken0ZZ|确定 开环 模式|
+|ZZToken0ZZ|确定 闭环（控制器）模式|
+|ZZToken0ZZ|确定 观测器 错误模式|
 
-Modern control theory is built on eigenvalues and eigenvectors because the essence of control is:
+现代控制理论建立在特征值和特征向量的基础上，因为控制的本质是：
 
-> Find the system's own modes. Judge whether they're stable. Use inputs to move bad modes to good locations. Use sensors to estimate hidden modes.
+> 找到系统自己的模式。判断是否稳定。使用输入将不良模式移至良好位置。使用传感器来估计隐藏模式。
 
 ---
 
-## References
+## 参考
 
-### Foundational papers
+### 基础论文
 
-1. **R. E. Kalman**, "A New Approach to Linear Filtering and Prediction Problems," *Transactions of the ASME — Journal of Basic Engineering*, vol. 82, no. 1, pp. 35–45, 1960. DOI: [10.1115/1.3662552](https://doi.org/10.1115/1.3662552).  
-   The paper that introduced the Kalman filter — the statistically optimal state estimator. Section 23 of this document discusses its eigenvalue structure.
+1. **R。 E. Kalman**，“线性滤波和预测问题的新方法”，*ASME 汇刊 — 基础工程杂志*，卷。 82、没有。 1，第 35–45 页，1960 年。DOI：[10.1115/1.3662552](https://doi.org/10.1115/1.3662552)。
+介绍卡尔曼滤波器的论文——统计最优状态估计器。本文档第 23 节讨论了其特征值结构。
 
-2. **D. G. Luenberger**, "Observing the State of a Linear System," *IEEE Transactions on Military Electronics*, vol. 8, no. 2, pp. 74–80, April 1964. DOI: [10.1109/TME.1964.4323124](https://doi.org/10.1109/TME.1964.4323124).  
-   The paper that introduced the Luenberger observer. Section 18 derives the error dynamics $\dot{e} = (A-LC)e$ that this paper first formulated.
+2. **D。 G. Luenberger**，“观察线性系统的状态”，*IEEE 军事电子学报*，卷。 8、不。 2，第 74–80 页，1964 年 4 月。DOI：[10.1109/TME.1964.4323124](https://doi.org/10.1109/TME.1964.4323124)。
+介绍 Luenberger 观测器 的论文。第 18 节推导了本文首次提出的误差动态 $\dot{e} = (A-LC)e$。
 
-3. **W. M. Wonham**, "On Pole Assignment in Multi-Input Controllable Linear Systems," *IEEE Transactions on Automatic Control*, vol. 12, no. 6, pp. 660–665, December 1967. DOI: [10.1109/TAC.1967.1098739](https://doi.org/10.1109/TAC.1967.1098739).  
-   Proved that controllability is equivalent to arbitrary pole assignability via state feedback — the theorem that justifies Sections 13–15 of this document.
+3. **W。 M. Wonham**，“多输入可控线性系统中的极点分配”，*IEEE 自动控制交易*，卷。 12、没有。 6，第 660–665 页，1967 年 12 月。DOI：[10.1109/TAC.1967.1098739](https://doi.org/10.1109/TAC.1967.1098739)。
+通过 状态反馈 证明了可控性相当于任意极点可分配性——该定理证明了本文档第 13-15 节的合理性。
 
-4. **M. L. J. Hautus**, "Controllability and Observability Conditions of Linear Autonomous Systems," *Nederlandse Akademie van Wetenschappen, Proceedings, Series A*, vol. 72, no. 5, pp. 443–448, 1969. Zbl: [0188.46801](https://zbmath.org/?q=an%3A0188.46801).  
-   The PBH (Popov–Belevitch–Hautus) test. Sections 17 and 20 use this eigenvector-based test to determine which modes are controllable or observable.
+4. **M。 L. J. Hautus**，“线性自治系统的可控性和可观测性条件”，*Nederlandse Akademie van Wetenschappen，论文集，A 系列*，卷。 72、没有。 5，第 443–448 页，1969 年。Zbl：[0188.46801](https://zbmath.org/?q=an%3A0188.46801)。
+PBH（Popov-Belevitch-Hautus）测试。第 17 节和第 20 节使用这种基于特征向量的测试来确定哪些模式是可控或可观察的。
 
-5. **J. Ackermann**, "Der Entwurf linearer Regelungssysteme im Zustandsraum," *Regelungstechnik*, vol. 20, no. 1–12, pp. 297–300, 1972. DOI: [10.1524/auto.1972.20.112.297](https://doi.org/10.1524/auto.1972.20.112.297).  
-   Ackermann's formula for single-input pole placement — an alternative to the coefficient-matching approach used in Section 15.
+5. **J。阿克曼**，“Der Entwurf Linearer Regelungssysteme im Zustandsraum”，*Regelungstechnik*，卷。 20、没有。 1–12，第 297–300 页，1972 年。DOI：[10.1524/auto.1972.20.112.297](https://doi.org/10.1524/auto.1972.20.112.297)。
+Ackermann 的单输入极点配置公式——第 15 节中使用的系数匹配方法的替代方法。
 
-### Textbooks
+### 教科书
 
-6. **T. Kailath**, *Linear Systems*, Prentice-Hall, 1980. ISBN: 0-13-536961-4.  
-   The canonical graduate-level text on state-space methods, controllability/observability, state feedback, and observers. The diagonalization and modal decomposition in Section 12 follows Kailath's treatment.
+6. **T。 Kailath**，*线性系统*，Prentice-Hall，1980。ISBN：0-13-536961-4。
+关于状态空间方法、可控性/可观测性、状态反馈 和 观测器 的规范研究生水平文本。第 12 节中的对角化和模态分解遵循 Kailath 的处理。
 
-7. **H. Kwakernaak and R. Sivan**, *Linear Optimal Control Systems*, Wiley Interscience, 1972. ISBN: 0-471-51110-2.  
-   The definitive text on LQR and Kalman filtering. The duality table in Section 23 (LQR ↔ Kalman filter) is drawn from this book's unified treatment.
+7. **H。 Kwakernaak 和 R. Sivan**，*线性最优控制系统*，Wiley Interscience，1972。ISBN：0-471-51110-2。
+关于 LQR 和卡尔曼滤波的权威文本。第23节（LQR↔卡尔曼滤波器）中的对偶表是从本书的统一处理中得出的。
 
-8. **K. Ogata**, *Modern Control Engineering*, 5th ed., Prentice-Hall, 2010. ISBN: 978-0-13-615673-4.  
-   The standard undergraduate introduction to state-space control, pole placement, and observer design. The worked pole-placement example in Section 15 follows the pedagogical style of Ogata's exposition.
+8. **K。 Ogata**，*现代控制工程*，第 5 版，Prentice-Hall，2010 年。ISBN：978-0-13-615673-4。
+标准本科生介绍状态空间控制、极点布局和 观测器 设计。第 15 节中的杆子放置示例遵循绪方阐述的教学风格。
 
-9. **G. Strang**, *Introduction to Linear Algebra*, 5th ed., Wellesley-Cambridge Press, 2016. ISBN: 978-0-9802327-7-6.  
-   The geometric intuition in Sections 1–3 — matrix as transformation, eigenvector as invariant direction — is Strang's signature approach.
+9. **G。 Strang**，*线性代数导论*，第 5 版，韦尔斯利剑桥出版社，2016 年。ISBN：978-0-9802327-7-6。
+第 1-3 节中的几何直觉——矩阵作为变换，特征向量作为不变方向——是斯特朗的标志性方法。
 
-10. **B. Friedland**, *Control System Design: An Introduction to State-Space Methods*, McGraw-Hill, 1986 (Dover reprint, 2005). ISBN: 0-486-44278-0.  
-    An accessible bridge between classical and modern control, with clear treatments of pole placement, observers, and the separation principle (Section 21).
+10. **B。 Friedland**，*控制系统设计：状态空间方法简介*，McGraw-Hill，1986 年（多佛重印，2005 年）。国际标准书号：0-486-44278-0。
+古典与现代控制之间的桥梁，对极点放置、观测器 和分离原则（第 21 节）进行了明确的处理。
 
 </script>
 
@@ -1224,6 +1242,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

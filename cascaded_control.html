@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cascaded Control Loops: Why Real Motor Drives Have Three Controllers, Not One</title>
+<title>级联控制回路：为什么实际电机驱动器具有三个控制器，而不是一个</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,642 +169,642 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# Cascaded Control Loops: Why Real Motor Drives Have Three Controllers, Not One
+# 级联控制回路：为什么实际电机驱动器具有三个控制器，而不是一个
 
-**You already know that the DC motor in `servo_motor_pid.html` has three states — position, velocity, and current — and one PID controller that stares at the position error and outputs a voltage. That works. But walk into any factory, open any industrial servo drive, and you'll find *three* separate controllers arranged in a chain: current, velocity, position. Why triple the complexity? Because cascading isn't just a design choice — it's a way to make the control problem tractable. Each loop fights exactly the disturbances at its own timescale, and no single controller has to see everything at once. The cascade turns one hard problem into three easy ones.**
+**您已经知道 `servo_motor_pid.html` 中的直流电机具有三种状态 - 位置、速度和电流 - 以及一个负责位置误差并输出电压的 PID 控制器。那行得通。但是走进任何一家工厂，打开任何工业伺服驱动器，您都会发现*三个*独立的控制器排列成一条链：电流、速度、位置。为什么复杂性增加三倍？因为级联不仅仅是一种设计选择，它还是一种使控制问题变得易于处理的方法。每个循环都在自己的时间尺度上精确地对抗干扰，并且没有一个控制器必须同时看到所有内容。级联将一个难题变成三个简单问题。**
 
 ---
 
-## 1. The problem with one big controller
+## 1. 一个大控制器的问题
 
-You have a DC motor. You want to control its shaft position $\theta$. The plant is third-order:
+你有一个直流电机。你想要控制它的轴位置$\theta$。 被控对象 是三阶：
 
 $$\frac{\theta(s)}{V(s)} = \frac{K_t}{s\left[(Ls + R)(Js + B) + K_t K_e\right]}$$
 
-In `servo_motor_pid.html`, a single PID controller handles this. It works — the simulator proves it. But look closer at what PID has to do:
+在 `servo_motor_pid.html` 中，单个 PID 控制器可以处理此问题。它有效——模拟器证明了这一点。但仔细看看 PID 必须做什么：
 
-- **Reject load torque disturbances** that hit the mechanical dynamics ($Js + B$) — timescale: milliseconds to tens of milliseconds.
-- **Push current fast enough** to overcome the electrical dynamics ($Ls + R$) — timescale: microseconds to milliseconds.
-- **Keep the integrator from winding up** when the voltage saturates at ±Vmax.
-- **Maintain stability** across three orders of poles — the electrical pole at $R/L$ (typically hundreds of rad/s), the mechanical pole at $B/J$ (tens of rad/s), and the integrator at the origin.
+- **拒绝影响机械动力学的负载扭矩扰动** ($Js + B$) — 时间尺度：毫秒到数十毫秒。
+- **以足够快的速度推动电流**以克服电气动力学 ($Ls + R$) — 时间尺度：微秒到毫秒。
+- **当电压在 ±Vmax 饱和时，防止 积分器 卷起**。
+- **在三个极点上保持稳定性** - $R/L$ 处的电极点（通常为数百弧度/秒）、$B/J$ 处的机械极点（数十弧度/秒）以及原点处的 积分器。
 
-One PID controller does all of this with three gains. The result is always a compromise. If you tune Kp aggressively for fast response, you risk exciting the electrical dynamics. If you add derivative action to damp the mechanical resonance, you amplify measurement noise. If you add integral action for zero steady-state error, you introduce windup.
+一个 PID 控制器可以通过三个增益完成所有这些工作。结果总是妥协。如果您积极调整 Kp 以实现快速响应，则会面临激发电气动力学的风险。如果添加微分作用来抑制机械共振，则会放大测量噪声。如果添加 积分作用 以获得零 稳态 错误，则引入 积分饱和。
 
-The fundamental issue: **a single controller has a single bandwidth.** It sees the plant as one monolithic transfer function. Every design degree of freedom — gain, phase, bandwidth — is shared across all the physics. You can't independently set how fast the current responds, how damped the velocity is, and how accurately the position tracks. Everything couples through three knob turns.
+根本问题是：**单个控制器具有单一带宽。**它将 被控对象 视为一个整体传输函数。每个设计自由度——增益、相位、带宽——在所有物理场中共享。您无法独立设置电流响应速度、速度阻尼程度以及位置跟踪的精确度。一切都通过三个旋钮转动来连接。
 
-Cascaded control solves this by decomposing the plant along its natural timescale boundaries. Instead of one controller for everything, you get a hierarchy of controllers, each with its own bandwidth and its own disturbance rejection task.
+级联控制通过沿自然时间尺度边界分解 被控对象 来解决这个问题。您不再需要一个控制器来处理所有事情，而是获得一个控制器层次结构，每个控制器都有自己的带宽和自己的干扰抑制任务。
 
 ---
 
-## 2. The idea: slice the plant at its timescale boundaries
+## 2. 想法：在 被控对象 的时间尺度边界上进行切片
 
-The DC motor has a natural cascade structure. The voltage $V$ produces current $i$ through the electrical dynamics. The current $i$ produces torque, which drives velocity $\omega$ through the mechanical dynamics. The velocity $\omega$ integrates to position $\theta$. Physically, everything flows one way:
+直流电机具有自然的级联结构。电压 $V$ 通过电气动力学产生电流 $i$。当前的$i$产生扭矩，该扭矩通过机械动力学驱动速度$\omega$。速度 $\omega$ 积分到位置 $\theta$。从物理上来说，一切都以一种方式流动：
 
 $$V \longrightarrow i \longrightarrow \tau \longrightarrow \omega \longrightarrow \theta$$
 
-If the electrical dynamics are much faster than the mechanical dynamics — and they almost always are, because $L/R \ll J/B$ — we can treat the current loop and the velocity loop as operating at different timescales. From the velocity loop's perspective, the current loop is "essentially instantaneous." From the position loop's perspective, the velocity loop is "essentially instantaneous."
+如果电气动力学比机械动力学快得多（而且几乎总是如此，因为 $L/R \ll J/B$），我们可以将电流环和速度环视为在不同的时间尺度上运行。从速度环的角度来看，电流环“基本上是瞬时的”。从位置环的角度来看，速度环“基本上是瞬时的”。
 
-This is the cascade principle: **design the inner loop first, close it, simplify its closed-loop response to a low-order approximate model, then design the next outer loop against that simpler model.** Repeat outward.
+这就是级联原理：**首先设计内循环，关闭它，将其 闭环 响应简化为低阶近似模型，然后针对该更简单的模型设计下一个外循环。** 向外重复。
 
-| Loop | Controls | Bandwidth (typical) | Sees |
+|环形|控制|带宽（典型值）|看到|
 |------|----------|---------------------|------|
-| Current (innermost) | Motor current $i$ | 1–5 kHz | Electrical dynamics ($L$, $R$) |
-| Velocity (middle) | Shaft speed $\omega$ | 100–500 Hz | Mechanical dynamics ($J$, $B$) |
-| Position (outermost) | Shaft angle $\theta$ | 10–50 Hz | Pure integrator + velocity loop |
+|当前（最里面）|电机电流 $i$|1–5 kHz|电气动力学（$L$、$R$）|
+|速度（中）|轴转速 $\omega$|100–500赫兹|机械动力学（$J$、$B$）|
+|位置（最外层）|轴角 $\theta$|10–50 赫兹|纯积分器 + 速度环|
 
-Each loop only has to handle the physics at its own timescale. The current loop fights back-EMF and supply voltage fluctuations. The velocity loop fights load torque disturbances and friction. The position loop fights reference tracking error. No single controller is stretched across three orders of magnitude in dynamics.
+每个循环只需在自己的时间尺度上处理物理现象。电流环路可抵抗反电动势和电源电压波动。速度环可对抗负载扭矩扰动和摩擦。位置环可消除参考跟踪误差。没有任何一个控制器的动态范围可以跨越三个数量级。
 
 ---
 
-## 3. The current loop: making torque on demand
+## 3.电流环：按需产生扭矩
 
-### 3.1 Why it must be the fastest
+### 3.1 为什么它必须是最快的
 
-The current loop is the innermost loop — the one that directly commands the power electronics. Its job is simple: make the actual motor current $i$ track a commanded current $i_{\text{ref}}$ provided by the velocity controller. If the current loop can't follow $i_{\text{ref}}$ quickly, the velocity controller is issuing torque commands the motor can't execute, and the whole cascade degrades.
+电流环路是最内层的环路——直接控制电力电子设备的环路。它的工作很简单：使实际电机电流 $i$ 跟踪速度控制器提供的命令电流 $i_{\text{ref}}$。如果电流环不能快速跟随 $i_{\text{ref}}$，则速度控制器将发出电机无法执行的扭矩命令，并且整个级联性能会下降。
 
-The electrical dynamics of a brushed DC motor:
+有刷直流电机的电气动力学：
 
 $$L \frac{di}{dt} + R i + K_e \omega = V$$
 
-where $K_e \omega$ is the back-EMF term — a disturbance from the current loop's perspective. The transfer function from voltage to current:
+其中 $K_e \omega$ 是反电动势项——从电流环路的角度来看是一种干扰。从电压到电流的传递函数：
 
 $$\frac{i(s)}{V(s)} = \frac{1}{Ls + R} \qquad (\text{ignoring back-EMF for design})$$
 
-The pole is at $s = -R/L$. For a typical servo motor ($R = 4\,\Omega$, $L = 0.02\,\text{H}$), this is 200 rad/s — fast, but not instantaneous. A 12V step produces a current rise with time constant $L/R = 5\,\text{ms}$.
+极点位于 $s = -R/L$。对于典型的伺服电机（$R = 4\,\Omega$、$L = 0.02\,\text{H}$），该速度为 200 rad/s — 速度很快，但不是瞬时的。 12V 阶跃会产生电流上升，时间常数为 $L/R = 5\,\text{ms}$。
 
-### 3.2 PI control for the current loop
+### 3.2 电流环PI控制
 
-Current control is almost always PI — no derivative, because the electrical dynamics are first-order and there's no mechanical resonance to damp:
+电流控制几乎总是 PI - 无导数，因为电气动力学是一阶的，并且没有机械共振来阻尼：
 
 $$C_i(s) = K_{p,i} + \frac{K_{i,i}}{s}$$
 
-The integral term ensures zero steady-state current error even with back-EMF disturbance. The closed-loop current response becomes:
+即使存在反电动势干扰，积分项也能确保 稳态 电流误差为零。 闭环 当前响应变为：
 
 $$T_i(s) = \frac{i(s)}{i_{\text{ref}}(s)} \approx \frac{1}{\tau_i s + 1}$$
 
-where $\tau_i$ is set by the PI gains to be approximately $1/(2\pi \cdot 2000)\, \text{s}$ — a first-order lag with bandwidth around 2 kHz. This is the key simplification: from the velocity loop's perspective, the current loop is just a first-order lag with a pole you placed. You designed it, so you know its dynamics exactly.
+其中 $\tau_i$ 由 PI 增益设置为大约 $1/(2\pi \cdot 2000)\, \text{s}$ — 带宽约为 2 kHz 的一阶滞后。这是关键的简化：从速度环的角度来看，电流环只是您放置的极点的一阶滞后。你设计了它，所以你确切地知道它的动态。
 
-### 3.3 Saturation at the current level
+### 3.3 当前级别的饱和
 
-The current loop also provides the first line of saturation defense. Every motor has a maximum current $i_{\max}$ (set by thermal limits, demagnetization risk, or power electronics). The current loop's output $V_{\text{cmd}}$ is clamped to the DC bus voltage $\pm V_{\text{bus}}$, but the *command* $i_{\text{ref}}$ can also be clamped to $\pm i_{\max}$. This means the velocity loop never sees the electrical limits — it just sees a current source that saturates cleanly at $\pm i_{\max}$. Each loop manages its own actuator limits.
+当前循环还提供了 饱和 防御的第一道防线。每个电机都有一个最大电流 $i_{\max}$（由热限制、退磁风险或电力电子设备设置）。电流环路的输出 $V_{\text{cmd}}$ 被钳位到直流母线电压 $\pm V_{\text{bus}}$，但*命令* $i_{\text{ref}}$ 也可以钳位到 $\pm i_{\max}$。这意味着速度环永远不会看到电气限制 - 它只会看到在 $\pm i_{\max}$ 处完全饱和的电流源。每个循环管理其自己的执行器限制。
 
 ---
 
-## 4. The velocity loop: damping the mechanics
+## 4. 速度环：阻尼力学
 
-### 4.1 What it sees
+### 4.1 它看到了什么
 
-With the current loop closed, the plant seen by the velocity controller is:
+当电流环闭合时，速度控制器看到的 被控对象 为：
 
 $$G_v(s) = T_i(s) \cdot \frac{K_t}{Js + B}$$
 
-If we've tuned the current loop to be fast enough — 5–10× the desired velocity loop bandwidth — we can approximate $T_i(s) \approx 1$, ignoring the small first-order lag. The velocity loop sees a simple first-order plant:
+如果我们将电流环路调整得足够快（所需速度环路带宽的 5-10 倍），我们就可以近似 $T_i(s) \approx 1$，忽略小的一阶滞后。速度环有一个简单的一阶 被控对象：
 
 $$G_v(s) \approx \frac{K_t}{Js + B}$$
 
-This is the payoff of cascading. A third-order plant has been reduced to a first-order one for the velocity designer.
+这就是级联的回报。对于速度设计者来说，三阶 被控对象 已简化为一阶。
 
-### 4.2 PI control for velocity
+### 4.2 速度的PI控制
 
-The velocity loop is also typically PI:
+速度环通常也是 PI：
 
 $$C_v(s) = K_{p,v} + \frac{K_{i,v}}{s}$$
 
-Why PI and not PID? The plant $K_t/(Js + B)$ is first-order, so a PI controller produces a second-order closed loop — we can place both poles exactly where we want them. No derivative term needed; the integral handles steady-state error from friction and load torque.
+为什么是 PI 而不是 PID？ 被控对象 $K_t/(Js + B)$ 是一阶的，因此 PI 控制器会产生二阶闭环 - 我们可以将两个极点精确地放置在我们想要的位置。无需衍生术语；积分处理来自摩擦和负载扭矩的 稳态 误差。
 
-The tuning rule comes from pole placement. With the approximate plant $G_v(s) = K_t / (Js + B)$ and PI controller $K_{p,v} + K_{i,v}/s$, the closed-loop characteristic equation is:
+调音规则来自极点配置。通过近似的 被控对象 $G_v(s) = K_t / (Js + B)$ 和 PI 控制器 $K_{p,v} + K_{i,v}/s$，闭环 特征方程为：
 
 $$s^2 + \frac{B + K_t K_{p,v}}{J} s + \frac{K_t K_{i,v}}{J} = 0$$
 
-Match this to a standard second-order form $s^2 + 2\zeta \omega_n s + \omega_n^2$:
+将其与标准二阶形式 $s^2 + 2\zeta \omega_n s + \omega_n^2$ 相匹配：
 
 $$K_{p,v} = \frac{2\zeta \omega_n J - B}{K_t}, \qquad K_{i,v} = \frac{\omega_n^2 J}{K_t}$$
 
-Choose $\zeta$ (typically 0.7–1.0) and $\omega_n$ (the desired velocity loop bandwidth, e.g., $2\pi \cdot 200$ rad/s). The gains fall out.
+选择 $\zeta$（通常为 0.7–1.0）和 $\omega_n$（所需的速度环带宽，例如 $2\pi \cdot 200$ rad/s）。收益会掉下来。
 
-### 4.3 Disturbance rejection at the mechanical level
+### 4.3 机械层面的抗扰
 
-The velocity loop's key job is rejecting load torque disturbances. A load torque $\tau_L$ enters between the current and the velocity:
+速度环的关键工作是抑制负载扭矩干扰。负载扭矩 $\tau_L$ 在电流和速度之间输入：
 
 $$\omega(s) = \frac{K_t}{Js + B}\, i(s) - \frac{1}{Js + B}\, \tau_L(s)$$
 
-The velocity loop sees $\tau_L$ as an input disturbance. Its PI controller fights it — the integral term forces the average velocity error from a constant load to zero, and the proportional term provides immediate reaction. Because the velocity loop runs at 200+ Hz, it can reject torque disturbances that change over tens of milliseconds — a robot arm encountering varying load, a spindle cutting into material.
+速度环将 $\tau_L$ 视为输入干扰。它的 PI 控制器与之作斗争——积分项将平均速度误差从恒定负载强制为零，而比例项则提供即时反应。由于速度环以 200+ Hz 的频率运行，因此它可以抑制数十毫秒内变化的扭矩扰动 - 机器人手臂遇到变化的负载，主轴切入材料。
 
-Critically: the position loop never sees these disturbances. They're rejected at the velocity level, long before they integrate into a position error. This is the second structural advantage of cascading — **disturbance rejection at the earliest possible point in the physical chain.**
+至关重要的是：位置环永远不会看到这些干扰。早在它们整合成位置误差之前，它们就在速度水平上被拒绝了。这是级联的第二个结构优势 - **在物理链中尽可能早的点抑制干扰。**
 
 ---
 
-## 5. The position loop: tracking the reference
+## 5. 位置环：跟踪参考点
 
-### 5.1 The simplest plant of all
+### 5.1 最简单的 被控对象
 
-After closing the velocity loop and approximating its closed-loop response as a first-order lag:
+关闭速度环并将其 闭环 响应近似为一阶滞后后：
 
 $$T_v(s) = \frac{\omega(s)}{\omega_{\text{ref}}(s)} \approx \frac{1}{\tau_v s + 1}$$
 
-The position loop sees a cascaded plant:
+位置环看到级联的 被控对象：
 
 $$G_p(s) = T_v(s) \cdot \frac{1}{s} = \frac{1}{s(\tau_v s + 1)}$$
 
-This is a second-order plant — a pure integrator followed by the velocity loop's lag. No motor parameters appear at all. The physics have been abstracted away by the inner loops.
+这是一个二阶 被控对象 — 一个纯 积分器，后跟速度环的滞后。根本没有出现任何电机参数。物理原理已被内部循环抽象掉。
 
-### 5.2 P control (often enough)
+### 5.2 P 控制（通常就足够了）
 
-Because the plant already includes a pure integrator (position from velocity), the position loop often uses pure proportional control:
+由于 被控对象 已包含纯 积分器（来自速度的位置），因此位置环通常使用纯比例控制：
 
 $$C_p(s) = K_{p,p}$$
 
-The closed-loop position response becomes:
+闭环 位置响应变为：
 
 $$T_p(s) = \frac{K_{p,p}}{s(\tau_v s + 1) + K_{p,p}} = \frac{\omega_p^2}{s^2 + 2\zeta_p \omega_p s + \omega_p^2}$$
 
-where $\omega_p = \sqrt{K_{p,p} / \tau_v}$ and $\zeta_p = 1/(2\sqrt{K_{p,p} \tau_v})$. This is a standard second-order system. The position gain $K_{p,p}$ directly sets the bandwidth: larger $K_{p,p}$ → faster response → less damping.
+其中 $\omega_p = \sqrt{K_{p,p} / \tau_v}$ 和 $\zeta_p = 1/(2\sqrt{K_{p,p} \tau_v})$。这是一个标准的二阶系统。位置增益$K_{p,p}$直接设置带宽：$K_{p,p}$越大→响应越快→阻尼越小。
 
-When is integral needed in the position loop? Only when the velocity loop isn't perfect — if there's stiction that causes the velocity loop integrator to saturate, or if the velocity measurement has significant offset. In well-designed servo drives, the velocity loop's integral action provides the zero-steady-state-error guarantee, and the position loop stays P-only. Adding integral action at the outermost loop is risky: it adds a slow mode that can wind up and is hard to tame.
+位置环什么时候需要积分？仅当速度环路不完美时 — 如果存在导致速度环路 积分器 饱和的静摩擦力，或者速度测量值存在显着偏移。在精心设计的伺服驱动器中，速度环的 积分作用 提供零 稳态 误差保证，而位置环保持 P-only。在最外层循环添加 积分作用 是有风险的：它添加了一种可能会结束且难以驯服的慢速模式。
 
-### 5.3 Feedforward for tracking
+### 5.3 前馈 用于追踪
 
-The position loop can be dramatically improved with feedforward. If the reference trajectory $\theta_{\text{ref}}(t)$ is known in advance — a CNC toolpath, a robot joint profile — you can compute the required velocity and inject it directly:
+使用 前馈 可以显着改善位置环。如果提前知道参考轨迹 $\theta_{\text{ref}}(t)$（CNC 刀具路径、机器人关节轮廓），您可以计算所需的速度并直接注入：
 
 $$\omega_{\text{ref}} = K_{p,p} (\theta_{\text{ref}} - \theta) + \dot{\theta}_{\text{ref}}$$
 
-The feedforward term $\dot{\theta}_{\text{ref}}$ provides the velocity the motor needs to track the trajectory. The feedback term $K_{p,p} (\theta_{\text{ref}} - \theta)$ only has to cancel the tracking error, not supply the entire control effort. This is standard in industrial motion control — velocity feedforward + acceleration feedforward (injected at the current level) can reduce tracking errors by orders of magnitude.
+前馈 项 $\dot{\theta}_{\text{ref}}$ 提供电机跟踪轨迹所需的速度。反馈项$K_{p,p} (\theta_{\text{ref}} - \theta)$只需消除跟踪误差，而不提供整个控制量。这是工业运动控制中的标准——速度 前馈 + 加速度 前馈（在当前水平注入）可以将跟踪误差减少几个数量级。
 
 ---
 
-## 6. The bandwidth separation rule — derived, not recited
+## 6. 带宽分离规则——推导而来，而非叙述
 
-The cascade works because the loops operate at different timescales. The universal rule:
+级联之所以有效，是因为循环在不同的时间尺度上运行。普遍规则：
 
 $$\boxed{\text{inner loop bandwidth} \geq 5\times \text{next outer loop bandwidth}}$$
 
-This is not an empirical guideline. It falls out of a clean derivation using **pole-zero cancellation** — which reduces the cascaded system to exactly second order, where the damping ratio $\zeta$ is well-defined.
+这不是经验指南。它脱离了使用**零极点消除**的干净推导，这将级联系统精确地降低到二阶，其中阻尼比 $\zeta$ 是明确定义的。
 
-### 6.1 Inner loop: pole-zero cancellation produces a first-order closed loop
+### 6.1 内环：零极点抵消产生一阶闭环
 
-Consider the plant at the current control level — a first-order RL circuit:
+考虑电流控制级别的 被控对象 — 一阶 RL 电路：
 
 $$P(s) = \frac{k}{s/\omega_c + 1}$$
 
-where $\omega_c$ is the plant's corner frequency (e.g., $\omega_c = R/L$). Apply a PI controller with pole-zero cancellation: set the integral time constant equal to the plant time constant, $T_i = 1/\omega_c$. The controller is:
+其中 $\omega_c$ 是 被控对象 的转角频率（例如 $\omega_c = R/L$）。应用具有零极点消除功能的 PI 控制器：将积分时间常数设置为等于 被控对象 时间常数 $T_i = 1/\omega_c$。控制器是：
 
 $$C(s) = k_p \left(1 + \frac{1}{T_i s}\right) = k_p \cdot \frac{T_i s + 1}{T_i s} = k_p \cdot \frac{s/\omega_c + 1}{s/\omega_c}$$
 
-The open-loop transfer function of the inner loop cancels the plant pole exactly:
+内环的 开环 传递函数精确地抵消了 被控对象 极点：
 
 $$L_{\text{in}}(s) = C(s) \cdot P(s) = k_p \cdot \frac{s/\omega_c + 1}{s/\omega_c} \cdot \frac{k}{s/\omega_c + 1} = \frac{k_p k}{s/\omega_c}$$
 
-The inner open loop is a pure integrator. The closed-loop transfer function is therefore first-order:
+内部开环是纯积分器。因此，闭环 传递函数是一阶的：
 
 $$T_{\text{in}}(s) = \frac{L_{\text{in}}(s)}{1 + L_{\text{in}}(s)} = \frac{1}{s/\omega_{\text{in}} + 1}$$
 
-where the **inner closed-loop bandwidth** is $\omega_{\text{in}} = k_p k \, \omega_c$. One design parameter ($k_p$) sets one bandwidth. The inner loop is now a first-order lag with a pole you placed.
+其中**内部 闭环 带宽**是 $\omega_{\text{in}} = k_p k \, \omega_c$。一个设计参数（$k_p$）设置一个带宽。现在，内部循环是带有您放置的极点的一阶滞后。
 
-### 6.2 Outer loop: bandwidth parameters enter the characteristic equation
+### 6.2 外环：带宽参数进入特征方程
 
-The outer loop sees the inner closed-loop as its plant, followed by a pure integrator:
+外层循环将内部 闭环 视为其 被控对象，后跟纯 积分器：
 
 $$G_{\text{out}}(s) = T_{\text{in}}(s) \cdot \frac{1}{s} = \frac{1}{s} \cdot \frac{1}{s/\omega_{\text{in}} + 1}$$
 
-At the outer level, we again apply PI control. After pole-zero cancellation (now canceling the dominant mechanical pole if one exists, or simply tuning for a desired outer bandwidth $\omega_{\text{out}}$), the outer open-loop takes the form:
+在外层，我们再次应用PI控制。零极点取消后（现在取消主导机械极点（如果存在），或者简单地调整所需的外部带宽 $\omega_{\text{out}}$），外部 开环 采取以下形式：
 
 $$L_{\text{out}}(s) = \frac{1}{s/\omega_{\text{out}}} \cdot \frac{1}{s/\omega_{\text{in}} + 1}$$
 
-The outer closed-loop transfer function is then:
+外部 闭环 传递函数为：
 
 $$T_{\text{out}}(s) = \frac{L_{\text{out}}(s)}{1 + L_{\text{out}}(s)} = \frac{\omega_{\text{out}} \, \omega_{\text{in}}}{s^2 + \omega_{\text{in}} \, s + \omega_{\text{out}} \, \omega_{\text{in}}}$$
 
-This is a **second-order system**. Write it in canonical form $T(s) = \omega_n^2 / (s^2 + 2\zeta \omega_n s + \omega_n^2)$:
+这是一个**二阶系统**。以规范形式 $T(s) = \omega_n^2 / (s^2 + 2\zeta \omega_n s + \omega_n^2)$ 编写：
 
 $$\boxed{\omega_n = \sqrt{\omega_{\text{out}} \, \omega_{\text{in}}}, \qquad \zeta = \frac{1}{2}\sqrt{\frac{\omega_{\text{in}}}{\omega_{\text{out}}}}}$$
 
-This is the key result. The natural frequency is the geometric mean of the two bandwidths. The damping ratio is half the square root of their ratio. Everything follows from these two equations.
+这是关键结果。固有频率是两个带宽的几何平均值。阻尼比是它们比的平方根的一半。一切都由这两个方程得出。
 
-### 6.3 What the damping ratio tells us about bandwidth requirements
+### 6.3 阻尼比告诉我们有关带宽要求的信息
 
-From $\zeta = \frac{1}{2}\sqrt{\omega_{\text{in}} / \omega_{\text{out}}}$, the ratio of inner to outer bandwidth directly determines the damping:
+由$\zeta = \frac{1}{2}\sqrt{\omega_{\text{in}} / \omega_{\text{out}}}$可知，内带宽与外带宽之比直接决定了阻尼：
 
-| $\omega_{\text{in}} / \omega_{\text{out}}$ | $\zeta$ | Step response |
+|ZZToken0ZZ|ZZToken0ZZ|阶跃响应|
 |------------------------------------------|---------|---------------|
-| 1 | 0.50 | Severely underdamped — 16% overshoot, pronounced ringing |
-| 2 | 0.707 | **Optimal engineering damping** — 5% overshoot, fastest settling |
-| 3 | 0.87 | Mild overshoot — well damped, slight sluggishness |
-| 4 | 1.00 | Critically damped — no overshoot, monotonic |
-| 5 | 1.12 | Overdamped — conservative, slow rise |
+| 1 | 0.50 |严重欠阻尼 — 16% 超调，明显振铃|
+| 2 | 0.707 |**最佳工程阻尼** — 5% 超调，最快稳定|
+| 3 | 0.87 |轻度过冲——阻尼良好，轻微迟缓|
+| 4 | 1.00 |临界阻尼——无超调，单调|
+| 5 | 1.12 |过阻尼——保守，缓慢上升|
 
-The table reveals three critical regimes:
+该表揭示了三个关键制度：
 
-**$\omega_{\text{in}} \approx \omega_{\text{out}}$ ($\zeta \approx 0.5$).** When the inner and outer loops have similar bandwidth, the system is visibly underdamped. The manager (outer loop) issues commands at the same pace the executor (inner loop) processes them — the inner loop hasn't finished the last command before the next one arrives. Every step response overshoots and rings.
+**$\omega_{\text{in}} \approx \omega_{\text{out}}$ ($\zeta \approx 0.5$)。** 当内环和外环具有相似的带宽时，系统明显欠阻尼。管理器（外循环）发出命令的速度与执行器（内循环）处理命令的速度相同 - 内循环在下一个命令到达之前尚未完成上一个命令。每个阶跃响应都会出现过冲和响铃。
 
-**$\omega_{\text{in}} < \omega_{\text{out}}$ ($\zeta < 0.5$).** The outer loop is *faster* than the inner loop. This is the cascade equivalent of a manager shouting orders faster than the team can execute — the outer integrator accumulates error while the inner loop lags, producing massive overshoot and potential instability.
+**$\omega_{\text{in}} < \omega_{\text{out}}$ ($\zeta < 0.5$)。** 外循环比内循环“更快”。这相当于经理喊命令的速度比团队执行速度快——外部 积分器 累积错误，而内部循环滞后，产生大量超调和潜在的不稳定。
 
-**$\omega_{\text{in}} / \omega_{\text{out}} = 2$ ($\zeta = 1/\sqrt{2} \approx 0.707$).** This is the **optimal engineering damping ratio** — it minimizes the ITAE (integral of time-weighted absolute error) for a second-order system. The step response has 5% overshoot and the fastest settling time. A ratio of 2× is the *theoretical sweet spot*.
+**$\omega_{\text{in}} / \omega_{\text{out}} = 2$ ($\zeta = 1/\sqrt{2} \approx 0.707$)。** 这是**最佳工程阻尼比** - 它最小化二阶系统的 ITAE（时间加权绝对误差积分）。阶跃响应具有 5% 的过冲和最快的稳定时间。 2× 的比率是*理论最佳点*。
 
-**$\omega_{\text{in}} \geq 4\omega_{\text{out}}$ ($\zeta \geq 1$).** The system is critically damped or overdamped — zero overshoot, monotonic convergence. This is the *theoretical floor* for guaranteed no-overshoot behavior.
+**$\omega_{\text{in}} \geq 4\omega_{\text{out}}$ ($\zeta \geq 1$)。** 系统临界阻尼或过阻尼 - 零超调，单调收敛。这是保证无超调行为的“理论下限”。
 
-### 6.4 From theory to practice: why 3–5×, not 2×
+### 6.4 从理论到实践：为什么是 3-5×，而不是 2×
 
-The clean derivation says $\omega_{\text{in}} / \omega_{\text{out}} = 2$ gives $\zeta = 0.707$ — the textbook optimum. So why does every industrial drive use 3–5×?
+干净的推导表明 $\omega_{\text{in}} / \omega_{\text{out}} = 2$ 给出 $\zeta = 0.707$ — 教科书上的最优值。那么为什么每个工业驱动器都使用 3–5× 呢？
 
-Because the derivation assumes a perfect world. In reality:
+因为推导假设了一个完美的世界。现实中：
 
-1. **Cancellation is never perfect.** The PI zero at $-1/T_i$ only approximates the plant pole. Motor resistance drifts with temperature. Inductance varies with saturation. The residual uncanceled dynamics add phase lag that erodes the effective damping. A factor of ~1.5× margin recovers the intended $\zeta$.
+1. **取消永远不会完美。** $-1/T_i$ 处的 PI 零仅近似于 被控对象 极点。电机电阻随温度变化。电感随 饱和 变化。残余的未消除动态增加了相位滞后，从而削弱了有效阻尼。 ~1.5× 保证金的因子可恢复预期的 $\zeta$。
 
-2. **Unmodeled delays exist.** PWM update delay in the current loop, encoder quantization and velocity estimation filter delay in the velocity loop, anti-aliasing filters — each adds phase loss at the outer loop's crossover. A factor of ~1.5× accounts for these.
+2. **存在未建模的延迟。** 电流环路中的 PWM 更新延迟、速度环路中的编码器量化和速度估计滤波器延迟、抗混叠滤波器 — 每个都会​​在外环路交叉处增加相位损耗。大约 1.5× 的因子可以解释这些。
 
-Multiply these together: $2 \times 1.5 \times 1.5 = 4.5$, which rounds to the familiar 3–5× range. At 3×, $\zeta \approx 0.87$ — mildly overdamped, good for most applications. At 5×, $\zeta \approx 1.12$ — conservative, used when robustness margins matter more than raw speed.
+将它们相乘：$2 \times 1.5 \times 1.5 = 4.5$，四舍五入到熟悉的 3–5× 范围。在 3× 时，$\zeta \approx 0.87$ — 轻度过阻尼，适合大多数应用。在 5 倍时，$\zeta \approx 1.12$ — 保守，当鲁棒性裕度比原始速度更重要时使用。
 
-The **3–5× rule** is not folklore. It is the theoretical optimum ($2\times$) with standard industrial derating for the gap between a whiteboard model and a real motor.
+**3–5× 规则**不是民间传说。它是针对白板模型和真实电机之间差距的标准工业降额的理论最佳值 ($2\times$)。
 
-### 6.5 The practical numbers
+### 6.5 实际数字
 
-| Loop | Bandwidth at $3\times$ | Bandwidth at $5\times$ |
+|环形|$3\times$ 的带宽|$5\times$ 的带宽|
 |------|------------------------|------------------------|
-| Current (innermost) | 300 Hz | 500 Hz |
-| Velocity | 100 Hz | 100 Hz |
-| Position | 33 Hz | 20 Hz |
+|当前（最里面）|300赫兹|500赫兹|
+|速度|100赫兹|100赫兹|
+|位置|33赫兹|20赫兹|
 
-At $3\times$, the cascade is at $\zeta \approx 0.87$ — well-damped. At $5\times$, it's at $\zeta \approx 1.12$ — conservative. Below $2\times$, the inner loop's phase lag begins to contaminate the outer loop's dynamics, and the simple "design each loop independently" procedure stops working — which is exactly what LQR does with its full state-feedback gain matrix.
+在 $3\times$ 处，级联位于 $\zeta \approx 0.87$ 处 — 阻尼良好。在$5\times$，它在$\zeta \approx 1.12$——保守。在 $2\times$ 以下，内环路的相位滞后开始影响外环路的动态，并且简单的“独立设计每个环路”程序停止工作——这正是 LQR 对其完整状态反馈增益矩阵所做的事情。
 
-**A real-world confirmation: the VESC open-source motor controller.** The bandwidth separation derived above is not a textbook abstraction — it is exactly how real motor controllers are built. The VESC project (Vedder Electronic Speed Controller) is a widely-used open-source BLDC/PMSM motor controller whose architecture mirrors the cascade structure exactly, down to the execution context.
+**现实世界的确认：VESC 开源电机控制器。** 上面得出的带宽分离不是​​教科书上的抽象概念 - 它正是真实电机控制器的构建方式。 VESC 项目（维德电子速度控制器）是一种广泛使用的开源 BLDC/PMSM 电机控制器，其架构精确反映了级联结构，直至执行上下文。
 
-**Inner loop — ADC interrupt service routine.** The current control loop executes every PWM cycle inside the ADC interrupt handler, at the PWM switching frequency of **20–40 kHz** (period: 25–50 µs). Every ISR call reads phase currents from the ADC, runs the rotor position observer, executes the PI current controller (D/Q axis), computes space-vector modulation, and updates PWM duty cycles.
+**内环 — ADC 中断服务例程。** 电流控制环在 ADC 中断处理程序内执行每个 PWM 周期，PWM 开关频率为 **20–40 kHz**（周期：25–50 µs）。每个 ISR 调用都会从 ADC 读取相电流、运行转子位置 观测器、执行 PI 电流控制器（D/Q 轴）、计算空间矢量调制并更新 PWM 占空比。
 
-**Outer loop — dedicated RTOS thread.** The speed and position PID controllers run in a separate ChibiOS thread that sleeps and wakes at a configurable rate:
+**外环 — 专用 RTOS 线程。** 速度和位置 PID 控制器在单独的 ChibiOS 线程中运行，该线程以可配置的速率休眠和唤醒：
 
-| PID Rate | Sleep Interval | Use Case |
+|PID速率|睡眠间隔|使用案例|
 |----------|---------------|----------|
-| 25 Hz | 40 ms | Very slow positioning |
-| 100 Hz | 10 ms | Moderate speed control |
-| 500 Hz | 2 ms | Responsive speed control |
-| **1000 Hz (default)** | 1 ms | General-purpose |
-| 2500 Hz | 400 µs | High-performance |
-| 5000 Hz | 200 µs | Racing / extreme dynamics |
-| 10000 Hz | 100 µs | Maximum responsiveness |
+|25赫兹|40毫秒|定位非常慢|
+|100赫兹|10毫秒|中等速度控制|
+|500赫兹|2毫秒|反应灵敏的速度控制|
+|**1000 Hz（默认）**|1毫秒|通用型|
+|2500赫兹|400微秒|高性能|
+|5000赫兹|200微秒|赛车/极限动力|
+|10000赫兹|100微秒|最大响应能力|
 
-Each wake, the thread runs both the position PID and the speed PID in sequence — position control goes through the speed PID first, then the current controller. Both position and speed PID share the same loop rate.
+每次唤醒时，线程都会按顺序运行位置 PID 和速度 PID — 位置控制首先通过速度 PID，然后是当前控制器。位置和速度 PID 共享相同的循环速率。
 
-**The concrete numbers:**
+**具体数字：**
 
-| | Inner (Current) Loop | Outer (Speed/Position) Loop |
+| |内（电流）循环|外（速度/位置）环|
 |---|---|---|
-| Execution context | ADC ISR (interrupt) | RTOS thread |
-| Period | PWM period (~25–50 µs) | Configurable (0.1–40 ms) |
-| Frequency | 20–40 kHz | 25 Hz – 10 kHz (default 1 kHz) |
-| Ratio | — | Inner is **20–40× faster** than outer |
+|执行上下文|ADC ISR（中断）|实时操作系统线程|
+|时期|PWM 周期（~25–50 µs）|可配置（0.1–40 毫秒）|
+|频率|20–40 kHz|25 Hz – 10 kHz（默认 1 kHz）|
+|比率| — |内部比外部快 **20–40 倍**|
 
-Under default settings, the inner current loop runs at 20+ kHz while the outer speed/position loop runs at 1 kHz — a **20:1 to 40:1 ratio**. This is far more conservative than the derived 3–5× minimum, and for good reason: the PWM frequency is dictated by the power electronics (switching losses vs. current ripple), not by control bandwidth requirements. The 20–40× ratio is a free byproduct — the power stage must switch fast, so the current loop inherits an enormous bandwidth budget. The designer simply tunes the PI gains to place the closed-loop current bandwidth somewhere comfortably inside that window, and the outer loops enjoy a current loop that is essentially instantaneous from their perspective.
+在默认设置下，内部电流环路以 20+ kHz 运行，而外部速度/位置环路以 1 kHz 运行 — **20:1 至 40:1 比率**。这比导出的 3-5× 最小值要保守得多，并且有充分的理由：PWM 频率由电力电子设备（开关损耗与电流纹波）决定，而不是由控制带宽要求决定。 20-40×比率是一个免费的副产品——功率级必须快速切换，因此电流环路继承了巨大的带宽预算。设计人员只需调整 PI 增益，将 闭环 电流带宽舒适地放置在该窗口内的某个位置，而外环则享有从他们的角度来看基本上是瞬时的电流环路。
 
-This is the cascade of §1–5, running on real silicon, at real sample rates. The split between ISR (inner) and thread (outer) execution contexts is exactly the multi-rate architecture that the next section analyzes from a discrete-time perspective.
+这是 §1-5 的级联，在真实的硅片上以真实的采样率运行。 ISR（内部）和线程（外部）执行上下文之间的划分正是下一节从离散时间角度分析的多速率架构。
 
-### 6.6 Why the outer loop runs slower: the discrete-time trap
+### 6.6 为什么外循环运行较慢：离散时间陷阱
 
-Everything in §6.1–6.5 was derived in continuous time. In $s$-domain, the bandwidth separation is the whole story — keep $\omega_{\text{in}} \geq 3\omega_{\text{out}}$, tune each loop independently, done.
+§6.1–6.5 中的所有内容都是在连续时间内导出的。在 $s$ 域中，带宽分离就是整个故事 - 保持 $\omega_{\text{in}} \geq 3\omega_{\text{out}}$，独立调整每个循环，完成。
 
-But real motor drives are digital. The controller executes in discrete time on a microcontroller. And here a second, independent reason for multi-rate execution appears. It has nothing to do with continuous-time stability and everything to do with **finite word-length effects** — the fact that a 32-bit floating-point number is not a real number.
+但真正的电机驱动器是数字化的。控制器在微控制器上以离散时间执行。这里出现了多速率执行的第二个独立原因。它与连续时间稳定性无关，而与**有限字长效应**有关 - 事实上 32 位浮点数不是实数。
 
-**The mathematical non-problem.** From pure discrete-time control theory ($z$-domain), there is no need to slow down the outer loop at all. In fact, the $s \to z$ mapping says the opposite: higher sampling rates are better. The zero-order hold introduces an effective delay of $T_s/2$. Halve $T_s$, halve the delay, gain phase margin. If you simply tune the outer controller so its closed-loop bandwidth is 3–5× below the inner loop's bandwidth, running both loops at the same blazing-fast sample rate is mathematically correct and perfectly stable. The Bode plots work. The $z$-domain poles stay inside the unit circle. The simulations verify it.
+**数学上没有问题。** 从纯离散时间控制理论（$z$ 域）来看，根本不需要减慢外循环。事实上，$s \to z$ 映射的说法恰恰相反：采样率越高越好。零阶保持引入了 $T_s/2$ 的有效延迟。将 $T_s$ 减半，延迟减半，增益相位裕度。如果您简单地调整外部控制器，使其 闭环 带宽比内部循环带宽低 3–5 倍，那么以相同的超快采样率运行两个循环在数学上是正确的并且完全稳定。伯德图有效。 $z$ 域极点位于单位圆内。模拟验证了这一点。
 
-**The numerical disaster.** Now implement that mathematically-correct design on a real microcontroller. The outer loop has bandwidth $\omega_{\text{out}}$ (say 10 rad/s for a position loop). The inner loop runs at $f_s = 10\,\text{kHz}$ ($T_s = 0.0001$ s). Following the "no need to slow down" logic, the outer loop also runs at 10 kHz.
+**数字灾难。** 现在在真正的微控制器上实现数学上正确的设计。外环的带宽为 $\omega_{\text{out}}$（位置环为 10 rad/s）。内循环在 $f_s = 10\,\text{kHz}$ ($T_s = 0.0001$ s) 处运行。遵循“无需减速”的逻辑，外环也以 10 kHz 运行。
 
-The $s \to z$ mapping for the outer loop's dominant pole is:
+外环主极点的 $s \to z$ 映射为：
 
 $$z = e^{s T_s}$$
 
-The outer loop's pole at $s = -\omega_{\text{out}}$ maps to:
+$s = -\omega_{\text{out}}$ 处的外环极点映射为：
 
 $$z = e^{-\omega_{\text{out}} T_s} = e^{-10 \times 0.0001} = e^{-0.001} \approx 0.9990005$$
 
-If the outer bandwidth is lower or the sample rate higher, the pole migrates even closer to $z = 1$ — the edge of the unit circle. This is **pole clustering**: low-bandwidth poles collapse onto $z \approx 1$ when the sample rate is far higher than the dynamics they represent.
+如果外部带宽较低或采样率较高，极点会移至更靠近 $z = 1$（单位圆的边缘）的位置。这是**极点聚类**：当采样率远高于它们所代表的动态时，低带宽极点会崩溃到 $z \approx 1$ 上。
 
-**Why $z \approx 0.9990005$ is catastrophic.** A digital controller executes a difference equation:
+**为什么 $z \approx 0.9990005$ 是灾难性的。** 数字控制器执行差分方程：
 
 $$y[k] = a_1 y[k-1] + a_2 y[k-2] + b_0 x[k] + b_1 x[k-1] + \cdots$$
 
-The coefficients $a_1, a_2$ are determined by the $z$-domain pole locations. When a pole sits at $z = 0.9990005$, the coefficients involve numbers extraordinarily close to 1, or differences of large numbers that produce tiny results. A 32-bit float has approximately 7 decimal digits of precision. The difference between two numbers around 1.0 that are only 0.001 apart is computed with only 3–4 significant digits of accuracy. The quantization error in the coefficient is comparable to the distance from the pole to the unit circle.
+系数 $a_1, a_2$ 由 $z$ 域极点位置确定。当极点位于 $z = 0.9990005$ 时，系数涉及非常接近 1 的数字，或者产生微小结果的大数字差异。 32 位浮点数的精度大约为 7 位小数。两个大约 1.0、仅相距 0.001 的数字之间的差异计算时仅具有 3-4 位有效数字的精度。系数中的量化误差相当于从极点到单位圆的距离。
 
-Now iterate that difference equation thousands of times per second. Each iteration accumulates a tiny rounding error. With the pole at $0.9990005$, the system's eigenvalues are **hypersensitive** to coefficient errors. A single-bit rounding error in the least significant digit of a 32-bit float can shift the effective pole from $z = 0.999$ to $z = 1.00001$. That crosses the unit circle. The system that was proven stable in $z$-domain theory diverges — not because the theory was wrong, but because the arithmetic implementing it does not have infinite precision.
+现在每秒迭代该差分方程数千次。每次迭代都会积累微小的舍入误差。当极点位于 $0.9990005$ 时，系统的特征值对系数误差**高度敏感**。 32 位浮点的最低有效位中的单位舍入错误可能会将有效极点从 $z = 0.999$ 移动到 $z = 1.00001$。穿过单位圆。在 $z$ 域理论中被证明稳定的系统出现了分歧——不是因为该理论是错误的，而是因为实现该理论的算术不具有无限精度。
 
-**The fix: pull the pole away from $z = 1$.** The only degree of freedom is $T_s$. By running the outer loop at a lower rate — $T_s$ increases — the exponent $-\omega_{\text{out}} T_s$ becomes more negative, and the pole moves leftward, away from the dangerous $z = 1$ boundary.
+**解决方法：将杆子拉离 $z = 1$。** 唯一的自由度是 $T_s$。通过以较低速率运行外循环（$T_s$ 增加），指数 $-\omega_{\text{out}} T_s$ 变得更负，极点向左移动，远离危险的 $z = 1$ 边界。
 
-For example, if the outer loop runs at $f_s = 1\,\text{kHz}$ ($T_s = 0.001$ s) instead of 10 kHz:
+例如，如果外环以 $f_s = 1\,\text{kHz}$ ($T_s = 0.001$ s) 而不是 10 kHz 运行：
 
 $$z = e^{-10 \times 0.001} = e^{-0.01} \approx 0.99005$$
 
-The pole now sits comfortably at $z = 0.99$, with a 1% margin to the unit circle instead of 0.1%. A 32-bit float can represent the coefficients of a pole at $z = 0.99$ with several decimal digits of margin. The difference equation iterates stably. The rounding errors stay where they belong — in the noise floor.
+极点现在舒适地位于 $z = 0.99$，与单位圆有 1% 的裕度，而不是 0.1%。 32 位浮点数可以表示 $z = 0.99$ 处极点的系数，并带有几位小数位的余量。差分方程迭代稳定。舍入误差保留在它们所属的位置——本底噪声中。
 
-At $f_s = 100\,\text{Hz}$ ($T_s = 0.01$ s):
+在 $f_s = 100\,\text{Hz}$（$T_s = 0.01$ s）：
 
 $$z = e^{-10 \times 0.01} = e^{-0.1} \approx 0.9048$$
 
-Now the pole is firmly inside the unit circle with enormous numerical margin. No finite-precision arithmetic can push it across $z = 1$.
+现在，极点牢牢地位于单位圆内，并具有巨大的数值余量。任何有限精度算术都无法将其推过 $z = 1$。
 
-**The three reasons for multi-rate, summarized.** Engineers slow down the outer loop for three independent reasons. The first two are practical conveniences; the third is a hard numerical constraint:
+**总结了多速率的三个原因。**工程师出于三个独立的原因减慢了外环路的速度。前两个是实际的便利；第三个是硬数值约束：
 
-| Reason | Mechanism | Consequence of ignoring it |
+|原因|机制|忽视它的后果|
 |--------|-----------|---------------------------|
-| **Sensor noise** | Lower sample rate → averaging over more samples → quieter measurement | Noisy derivative, rough control |
-| **Computation budget** | Outer loop runs less often → more CPU for inner loop, comms, diagnostics | Missed real-time deadlines |
-| **Finite word length** | Larger $T_s$ pulls $z$-domain poles away from $z = 1$ | Floating-point rounding pushes stable poles outside the unit circle → numerical divergence |
+|**传感器噪声**|较低的采样率→对更多样本进行平均→更安静的测量|噪声导数，粗略控制|
+|**计算预算**|外环运行频率较低 → 更多 CPU 用于内环、通信、诊断|错过实时截止日期|
+|**有限字长**|更大的 $T_s$ 将 $z$ 域极点拉离 $z = 1$|浮点舍入将稳定极点推​​到单位圆之外→数值散度|
 
-The first two can be engineered around (better sensors, faster processors). The third cannot — it is a structural property of the $s \to z$ mapping interacting with finite-precision arithmetic. No amount of processor speed fixes a pole at $z = 0.9990005$ when you only have 32 bits to represent it.
+前两个可以围绕（更好的传感器、更快的处理器）进行设计。第三个不能——它是 $s \to z$ 映射与有限精度算术交互的结构属性。当你只有 32 位来表示 $z = 0.9990005$ 时，再多的处理器速度也无法修复它。
 
-This is also why integrators in fixed-point DSP code are implemented with double-precision accumulators (e.g., 32-bit multiply, 64-bit accumulate). An integrator is a pole exactly at $z = 1$ — the worst possible case — and without extended precision it accumulates rounding errors linearly with time. The cascade's outer loop, with its slow dynamics relative to the sample rate, faces the same problem in milder form.
+这也是定点 DSP 代码中的 积分器 使用双精度累加器（例如 32 位乘法、64 位累加）实现的原因。 积分器 是恰好位于 $z = 1$ 的极点（最坏的可能情况），如果没有扩展精度，它会随时间线性累积舍入误差。级联的外环相对于采样率而言动态较慢，但也面临着同样的问题（但形式较温和）。
 
-**The unifying picture.** Section 6.1–6.5 gave the continuous-time rule: $\omega_{\text{in}} \geq 3\omega_{\text{out}}$ for damping. Section 6.6 gives the discrete-time companion: $T_{s,\text{out}} \geq (3\text{--}10) \times T_{s,\text{in}}$ for numerical stability. Together they constrain the design in two dimensions — bandwidth ratio and sample-rate ratio. A well-designed cascade satisfies both.
+**统一的图片。** 第 6.1–6.5 节给出了连续时间规则：$\omega_{\text{in}} \geq 3\omega_{\text{out}}$ 用于阻尼。第 6.6 节给出了离散时间同伴：$T_{s,\text{out}} \geq (3\text{--}10) \times T_{s,\text{in}}$ 以实现数值稳定性。它们共同限制了两个维度的设计——带宽比和采样率比。精心设计的级联可以同时满足这两者。
 
-### 6.7 The state-space perspective: when $u = -Kx$ meets the cascade
+### 6.7 状态空间视角：当 $u = -Kx$ 遇到级联
 
-**A concrete motivation: aircraft pitch control.** Before presenting the solutions, ground the discussion in a real problem. Consider the longitudinal (pitch) control of an aircraft:
+**具体动机：飞机俯仰控制。** 在提出解决方案之前，先将讨论立足于实际问题。考虑飞机的纵向（俯仰）控制：
 
-- **Fast state — pitch rate $q$:** Measured directly by the gyroscope at 1+ kHz. This is the inner loop — rate damping to suppress the short-period mode.
-- **Slow state — pitch angle $\theta$:** Estimated by a Kalman filter fusing accelerometer and gyroscope data, updated at ~100 Hz. This is the outer loop — attitude hold.
+- **快速状态 - 俯仰速率 $q$：** 由陀螺仪在 1+ kHz 下直接测量。这是内循环——速率阻尼来抑制短周期模式。
+- **慢速状态 - 俯仰角 $\theta$：** 由融合加速度计和陀螺仪数据的卡尔曼滤波器估计，以约 100 Hz 更新。这是外环——态度保持。
 
-The linearized short-period dynamics are:
+线性化的短期动态为：
 
 $$\begin{bmatrix} \dot{\theta} \\ \dot{q} \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ M_\alpha & M_q \end{bmatrix} \begin{bmatrix} \theta \\ q \end{bmatrix} + \begin{bmatrix} 0 \\ M_\delta \end{bmatrix} \delta_e$$
 
-where $\delta_e$ is elevator deflection, and $M_\alpha, M_q, M_\delta$ are the dimensional stability and control derivatives.
+其中 $\delta_e$ 是升降舵偏转，$M_\alpha, M_q, M_\delta$ 是尺寸稳定性和控制导数。
 
-In classical flight control, this is two nested loops: an inner rate damper (PI on $q$) and an outer attitude-hold loop (P on $\theta$). Each runs at its own rate — the inner loop fast, the outer loop slow. This is exactly the cascaded architecture of §1–6.
+在经典飞行控制中，这是两个嵌套循环：内部速率阻尼器（$q$ 上的 PI）和外部姿态保持循环（$\theta$ 上的 P）。每个都以自己的速度运行——内循环快，外循环慢。这正是§1-6 的级联架构。
 
-Now switch to state-space design. LQR or pole placement on the short-period dynamics produces:
+现在切换到状态空间设计。短期动态的 LQR 或极点配置产生：
 
 $$\delta_e = -Kx = -[k_\theta \quad k_q] \begin{bmatrix} \theta \\ q \end{bmatrix} = -k_\theta \theta - k_q q$$
 
-**This is structurally identical to the cascade.** The term $-k_q q$ is the inner-loop rate damper. The term $-k_\theta \theta$ is the outer-loop attitude correction. The full-state feedback matrix $K$ simultaneously encodes both loops — just as the cascade does with two PI controllers.
+**这在结构上与级联相同。** 术语 $-k_q q$ 是内环速率阻尼器。 $-k_\theta \theta$ 项是外环姿态修正。完整的 状态反馈 矩阵 $K$ 同时对两个循环进行编码——就像级联对两个 PI 控制器所做的那样。
 
-**The problem that forces us to think deeper.** The derivation $u = -Kx$ assumes all states are available *at the same instant, at every sample*. But reality disagrees:
+**这个问题迫使我们进行更深入的思考。** 推导 $u = -Kx$ 假设所有状态都可用*在同一时刻，在每个样本*。但现实却并非如此：
 
-| State | Source | Update rate | Latency |
+|状态|来源|更新率|延迟|
 |-------|--------|-------------|---------|
-| $q$ (pitch rate) | Gyroscope | 1000 Hz | < 1 ms |
-| $\theta$ (pitch angle) | Kalman filter (accel + gyro fusion) | 100 Hz | ~10 ms |
+|$q$（音调率）|陀螺仪|1000赫兹|< 1 毫秒|
+|$\theta$（俯仰角）|卡尔曼滤波器（加速+陀螺仪融合）|100赫兹|〜10毫秒|
 
-If you run the full-state feedback at 1000 Hz to capture $q$, then for 9 out of 10 samples $\theta$ is stale — it's being held at the last Kalman estimate. The $K$ matrix was designed for instantaneous full-state feedback, but the implementation is effectively $u[k] = -k_\theta \hat{\theta}_{\text{held}}[k] - k_q q[k]$, where $\hat{\theta}_{\text{held}}$ is a zero-order-hold of the slow Kalman output. This mismatch between the design model (all states at $T_s$) and the implementation (stale slow states) introduces unmodeled dynamics.
+如果您以 1000 Hz 运行完整的 状态反馈 来捕获 $q$，那么对于 10 个样本中的 9 个来说，$\theta$ 是陈旧的 - 它被保存在最后的卡尔曼估计中。 $K$ 矩阵是为瞬时全 状态反馈 设计的，但实现实际上是 $u[k] = -k_\theta \hat{\theta}_{\text{held}}[k] - k_q q[k]$，其中 $\hat{\theta}_{\text{held}}$ 是慢速卡尔曼输出的零阶保持。设计模型（$T_s$ 的所有状态）和实现（过时的慢状态）之间的这种不匹配引入了未建模的动态。
 
-If you instead run everything at 100 Hz to match $\theta$, you throw away 90% of the gyroscope information and add an average delay of $T_s/2 = 5$ ms to the rate loop — eroding the phase margin that the fast inner loop was supposed to provide.
+如果您以 100 Hz 运行所有内容以匹配 $\theta$，则会丢弃 90% 的陀螺仪信息，并向速率环添加 $T_s/2 = 5$ ms 的平均延迟 - 侵蚀快速内环应提供的相位裕度。
 
-**The deeper issue: it's not just a timing mismatch.** The real problem is the one diagnosed in §6.6: if you *do* run everything at the fast rate (to be mathematically "correct"), the slow state's $z$-domain pole clusters at $z \approx 0.999$, the state transition matrix $G \approx I$, and the LQR gains become hypersensitive to floating-point rounding. The controller that was proven stable on paper diverges on the flight computer.
+**更深层次的问题：这不仅仅是时间不匹配。**真正的问题是第 6.6 节中诊断的问题：如果您*确实*以快速速率运行所有内容（在数学上“正确”），则慢速状态的 $z$ 域极点簇位于 $z \approx 0.999$、状态转换矩阵 $G \approx I$ 和 LQR 增益对浮点舍入变得高度敏感。纸上证明稳定的控制器在飞行计算机上却出现了偏差。
 
-This reveals something fundamental: **the cascaded architecture with different loop rates is not a compromise — it is a structurally necessary response to the fact that physical systems have widely separated timescales, and our digital representations of those timescales have finite precision.** The question is not *whether* to separate the rates, but *how* to do it with mathematical rigor.
+这揭示了一些基本的东西：**具有不同循环速率的级联架构并不是一种妥协——它是对物理系统具有广泛分离的时间尺度这一事实的结构上必要的反应，而我们对这些时间尺度的数字表示具有有限的精度。**问题不是*是否*分离速率，而是*如何*以数学严谨性来分离速率。
 
-Three approaches follow. Each attacks the problem from a different angle, and each illuminates a different facet of the relationship between continuous-time physics and discrete-time computation.
+以下是三种方法。每个都从不同的角度解决问题，并且每个都阐明了连续时间物理与离散时间计算之间关系的不同方面。
 
-#### Approach 1 (mathematical fix): The Delta ($\delta$) operator — change the representation
+#### 方法 1（数学修复）：Delta ($\delta$) 运算符 — 更改表示形式
 
-This is the most elegant solution in digital control theory. The root cause identified in §6.6 is topological: the standard $z$-transform maps the entire left half $s$-plane into the unit circle, and as $T_s \to 0$, slow poles collapse onto $z = 1$ because $z = e^{sT_s} \approx 1 + sT_s$. The Delta operator fixes this by re-centering the discrete representation:
+这是数字控制理论中最优雅的解决方案。 §6.6 中确定的根本原因是拓扑：标准 $z$ 变换将整个左半 $s$ 平面映射到单位圆中，并且作为 $T_s \to 0$，慢极点塌陷到 $z = 1$ 上，因为 $z = e^{sT_s} \approx 1 + sT_s$。 Delta 运算符通过重新居中离散表示来解决此问题：
 
 $$\delta = \frac{z - 1}{T_s}$$
 
-In the time domain, $\delta$ is a forward difference:
+在时域中，$\delta$ 是前向差分：
 
 $$\delta x[k] = \frac{x[k+1] - x[k]}{T_s}$$
 
-Take the standard discrete state-space equation $x[k+1] = G x[k] + H u[k]$ and rewrite in the $\delta$-domain:
+采用标准离散状态空间方程 $x[k+1] = G x[k] + H u[k]$ 并在 $\delta$ 域中重写：
 
 $$\delta x[k] = A_\delta x[k] + B_\delta u[k]$$
 
-where:
+在哪里：
 
 $$A_\delta = \frac{G - I}{T_s}, \qquad B_\delta = \frac{H}{T_s}$$
 
-**The miracle.** As $T_s \to 0$:
+**奇迹。** 作为 $T_s \to 0$：
 
 $$A_\delta = \frac{e^{A T_s} - I}{T_s} \to A$$
 
-The $\delta$-domain state matrix converges to the continuous-time $A$ matrix. The poles in the $\delta$-plane converge to the $s$-plane poles — they do **not** collapse toward a single point. Even at 10 kHz or 100 kHz, a $\delta$-operator controller running $u = -Kx$ in 32-bit single-precision floating point remains numerically well-conditioned. The finite-word-length catastrophe of §6.6 is completely avoided because the representation itself no longer forces slow poles to the stability boundary.
+$\delta$ 域状态矩阵收敛到连续时间 $A$ 矩阵。 $\delta$ 平面中的极点会聚到 $s$ 平面中的极点——它们**不会**向单点塌陷。即使在 10 kHz 或 100 kHz 下，以 32 位单精度浮点运行 $u = -Kx$ 的 $\delta$ 运算符控制器仍能保持良好的数值调节。 §6.6 的有限字长灾难被完全避免，因为表示本身不再迫使慢极点达到稳定边界。
 
-The cost is conceptual: every textbook tool must be re-derived. Stability in $\delta$ means poles in a circle of radius $1/T_s$ centered at $-1/T_s$, not the unit circle. Bode plots use a different frequency warping. But the numerical payoff — immunity to pole clustering at arbitrarily high sample rates — is decisive when the alternative is an unstable aircraft.
+成本是概念性的：每个教科书工具都必须重新衍生。 $\delta$ 中的稳定性是指以 $-1/T_s$ 为中心、半径为 $1/T_s$ 的圆中的极点，而不是单位圆。波特图使用不同的频率扭曲。但当替代方案是一架不稳定的飞机时，数值回报（在任意高采样率下免受极点聚类影响）是决定性的。
 
-**Where it's used.** High-performance military flight control systems have run inner loops in the $\delta$-domain since the 1990s. The technique is less common in industrial drives (where the 3–5× rate separation of §6.6 is usually sufficient) but becomes essential when a single controller must span timescales differing by $10^3$ or more — exactly the situation in aerospace.
+**使用地点。** 自 20 世纪 90 年代以来，高性能军用飞行控制系统一直在 $\delta$ 域中运行内循环。该技术在工业驱动中不太常见（其中 §6.6 的 3–5× 速率分离通常就足够了），但当单个控制器必须跨越 $10^3$ 或更多的时间尺度时，该技术就变得至关重要——这正是航空航天领域的情况。
 
-#### Approach 2 (architectural fix): Multi-rate state-space and Lifting — decouple the timescales rigorously
+#### 方法 2（架构修复）：多速率状态空间和 Lifting — 严格解耦时间尺度
 
-If Approach 1 changes the *representation* of time, Approach 2 changes the *architecture* of the controller itself. **Multi-rate digital control** with the **Lifting Technique** provides a rigorous mathematical framework for designing controllers where different states update at different rates.
+如果方法 1 改变了时间的“表示”，则方法 2 改变了控制器本身的“架构”。 **多速率数字控制**与**提升技术**为设计不同状态以不同速率更新的控制器提供了严格的数学框架。
 
-Split the state vector into fast and slow components:
+将状态向量分为快速和慢速分量：
 
 $$x = \begin{bmatrix} x_f \\ x_s \end{bmatrix}, \quad x_f = q \text{ (fast, 1 kHz)}, \quad x_s = \theta \text{ (slow, 100 Hz)}$$
 
-Let the fast sample period be $T$ and the slow period be $NT$ (with $N = 10$). The lifting technique constructs an augmented state vector that operates at the *slow* clock $NT$:
+令快速采样周期为 $T$，慢采样周期为 $NT$（使用 $N = 10$）。提升技术构建了一个在“慢速”时钟 $NT$ 上运行的增强状态向量：
 
 $$\tilde{x}[m] = \begin{bmatrix} x_f[mN] \\ x_f[mN+1] \\ \vdots \\ x_f[mN+N-1] \\ x_s[m] \end{bmatrix}$$
 
-This packs $N$ fast-rate samples and 1 slow-rate sample into a single vector at the slow clock. The original system is "lifted" into a higher-dimensional single-rate system to which standard LQR or pole placement can be applied.
+这会将 $N$ 快速样本和 1 个慢速样本打包到慢速时钟的单个向量中。原始系统被“提升”为更高维度的单速率系统，可以应用标准 LQR 或极点布局。
 
-The full-state feedback $u = -Kx$ is then deconstructed into:
+然后，完整的 状态反馈 $u = -Kx$ 被解构为：
 
 $$u[k] = -K_f x_f[k] - K_s x_s[m], \qquad k = mN + i, \quad i = 0, 1, \dots, N-1$$
 
-where $k$ is the fast clock tick, $m$ is the slow clock tick, and $i$ indexes within the slow period. The fast gain $K_f$ operates at every fast sample; the slow gain $K_s$ updates only at the slow samples. The lifting technique computes both gains from a single optimal control problem on the lifted system — not by ad-hoc "inner loop first, then outer loop" tuning.
+其中 $k$ 是快时钟节拍，$m$ 是慢速时钟节拍，$i$ 在慢速周期内索引。快速增益 $K_f$ 在每个快速采样时运行；慢增益 $K_s$ 仅在慢采样时更新。提升技术计算提升系统上单个最优控制问题的两个增益，而不是通过临时的“先内环，然后外环”调整。
 
-**The price and the payoff.** The lifted system is $N \cdot \dim(x_f) + \dim(x_s)$ in dimension, and the design involves solving a Riccati equation at that size. But the result is a controller that is *provably optimal under the multi-rate constraint*, with guaranteed numerical conditioning because slow states are never represented at the fast clock. This is the rigorous answer to "how do I do $u = -Kx$ when my states arrive at different rates?"
+**价格和回报。** 提升系统的尺寸为 $N \cdot \dim(x_f) + \dim(x_s)$，设计涉及求解该尺寸的 Riccati 方程。但结果是控制器*在多速率约束下*可证明是最佳的*，并具有保证的数值条件，因为慢状态永远不会在快时钟上表示。这是“当我的状态以不同的速率到达时，我该如何做 $u = -Kx$？”的严格答案。
 
-#### Approach 3 (pragmatic fix): Asynchronous update with Zero-Order Hold — the engineering compromise
+#### 方法 3（务实修复）：使用零阶保持进行异步更新 — 工程折衷方案
 
-In most open-source flight controllers (PX4, ArduPilot) and many industrial systems, the solution is simpler and works remarkably well:
+在大多数开源飞行控制器（PX4、ArduPilot）和许多工业系统中，解决方案更简单并且运行得非常好：
 
-**Fast loop (1000 Hz):** Read gyroscope → get $q$. Execute:
+**快速循环（1000 Hz）：** 读取陀螺仪→得到$q$。执行：
 
 $$u = -K_1 \hat{\theta}_{\text{last}} - K_2 q$$
 
-where $\hat{\theta}_{\text{last}}$ is the most recent attitude estimate from the Kalman filter.
+其中 $\hat{\theta}_{\text{last}}$ 是卡尔曼滤波器的最新姿态估计。
 
-**Slow loop (100 Hz):** Run the full Kalman filter (fusing accelerometer, magnetometer, GPS) → produce a new optimal attitude estimate $\hat{\theta}_{\text{new}}$. Update $\hat{\theta}_{\text{last}} \leftarrow \hat{\theta}_{\text{new}}$.
+**慢循环（100 Hz）：** 运行完整的卡尔曼滤波器（融合加速度计、磁力计、GPS）→ 产生新的最佳姿态估计 $\hat{\theta}_{\text{new}}$。更新$\hat{\theta}_{\text{last}} \leftarrow \hat{\theta}_{\text{new}}$。
 
-From a mathematical standpoint, this is inserting a **Zero-Order Hold (ZOH)** on the slow state $\theta$ within the full-state feedback law. The gain matrix $K = [K_1, K_2]$ is still designed in continuous-time (or at one reference discrete rate) via LQR. The implementation simply holds $\hat{\theta}$ constant between Kalman filter updates.
+从数学的角度来看，这是在全 状态反馈 定律中的慢态 $\theta$ 上插入 **零阶保持 (ZOH)**。增益矩阵 $K = [K_1, K_2]$ 仍然通过 LQR 以连续时间（或以一个参考离散速率）设计。该实现只是在卡尔曼滤波器更新之间保持 $\hat{\theta}$ 恒定。
 
-**Why this works.** The ZOH introduces an effective delay of $T_{\text{slow}}/2$. At a slow-loop rate of 100 Hz, that's 5 ms — corresponding to only $1.8^\circ$ of phase lag at a 1 Hz attitude crossover. As long as the slow loop's update rate is well above the closed-loop bandwidth it controls ($\omega_{\text{slow-loop}} \gg \omega_{\text{bandwidth},\,\theta}$), the phase loss is negligible. Meanwhile:
+**为什么这有效。** ZOH 引入了 $T_{\text{slow}}/2$ 的有效延迟。在 100 Hz 的慢环速率下，该时间为 5 ms — 仅对应于 1 Hz 姿态交叉时的 $1.8^\circ$ 相位滞后。只要慢环的更新速率远高于其控制的 闭环 带宽 ($\omega_{\text{slow-loop}} \gg \omega_{\text{bandwidth},\,\theta}$)，相位损失就可以忽略不计。同时：
 
-- The fast rate loop runs unencumbered at full gyroscope bandwidth.
-- The Kalman filter avoids the covariance matrix ill-conditioning that would plague a 1000 Hz implementation.
-- The pole-clustering problem of §6.6 is avoided because the slow state's dynamics are never represented at the fast clock — they're held constant between Kalman updates.
+- 快速环路在全陀螺仪带宽下不受阻碍地运行。
+- 卡尔曼滤波器避免了协方差矩阵病态，这种病态会困扰 1000 Hz 的实现。
+- §6.6 的极点聚类问题得到了避免，因为慢状态的动态永远不会在快时钟上表示——它们在卡尔曼更新之间保持不变。
 
-This is the *de facto* standard approach in embedded flight control, and it represents a clean separation: design in the continuous-time domain (where timescale separation is a bandwidth problem), implement in the discrete-time domain (where timescale separation is a numerical conditioning problem), and bridge them with a ZOH whose phase cost is negligible at the relevant frequencies.
+这是嵌入式飞行控制中“事实上”的标准方法，它代表了一种干净的分离：在连续时间域中进行设计（其中时标分离是一个带宽问题），在离散时间域中实现（其中时标分离是一个数值调节问题），并将它们与 ZOH 桥接，ZOH 的相位成本在相关频率下可以忽略不计。
 
-#### The connecting insight: from engineering instinct to mathematical structure
+#### 连接洞察力：从工程本能到数学结构
 
-The arc from "slow down the outer loop" (§6.6's practical rule) to these three solutions traces a genuine intellectual progression:
+从“放慢外循环”（§6.6 的实用规则）到这三个解决方案的弧线追踪了真正的智力进步：
 
-| Stage | Question asked | Answer | Limitation |
+|阶段|提出的问题|回答|局限性|
 |-------|---------------|--------|------------|
-| **Engineering intuition** | "Why does the outer loop feel unstable at high rates?" | "Sensor noise. Averaging helps." | Purely empirical; doesn't explain the mechanism |
-| **Numerical diagnosis** (§6.6) | "What exactly breaks in the computation?" | "The pole at $z = 0.9990005$ loses 3–4 digits of precision in 32-bit float." | Gives the *why*; the fix is brute-force (reduce $T_s$) |
-| **Mathematical resolution** (Approach 1) | "Is the $z$-transform itself the problem?" | "Yes. Use $\delta = (z-1)/T_s$ — poles converge to $s$-plane, not $z=1$." | Requires rewriting the entire discrete-control framework |
-| **Architectural resolution** (Approach 2) | "Can we preserve the timescale separation in the controller design itself?" | "Yes. Lift the multi-rate system into an equivalent single-rate one, solve, then deconstruct." | Computationally expensive; mathematically sophisticated |
-| **Practical synthesis** (Approach 3) | "Can we get 95% of the benefit with 5% of the complexity?" | "Design LQR in continuous-time. Implement with ZOH on slow states. The phase loss is noise." | Requires the discipline to verify that $\omega_{\text{update}} \gg \omega_{\text{bandwidth}}$ |
+|**工程直觉**|“为什么外环在高速率下感觉不稳定？”|“传感器噪声。平均有帮助。”|纯粹是经验性的；没有解释机制|
+|**数值诊断**（§6.6）|“计算中究竟出现了什么问题？”|“$z = 0.9990005$ 处的极点在 32 位浮点数中丢失了 3-4 位精度。”|给出*为什么*；修复方法是暴力破解（减少 $T_s$）|
+|**数学分辨率**（方法 1）|“$z$ 变换本身就是问题吗？”|“是的。使用 $\delta = (z-1)/T_s$ — 极点收敛到 $s$ 平面，而不是 $z=1$。”|需要重写整个离散控制框架|
+|**架构分辨率**（方法 2）|“我们可以在控制器设计本身中保留时间尺度分离吗？”|“是的。将多速率系统提升为等效的单速率系统，求解，然后解构。”|计算成本昂贵；数学上复杂的|
+|**实际综合**（方法 3）|“我们能以 5% 的复杂性获得 95% 的收益吗？”|“以连续时间设计 LQR。在慢速状态下使用 ZOH 实现。相位损失是噪声。”|要求纪律部门验证 $\omega_{\text{update}} \gg \omega_{\text{bandwidth}}$|
 
-Each step connects an engineering observation ("different loops need different speeds") to a deeper mathematical structure. The pole-clustering problem of §6.6 is not just a numerical nuisance to be worked around — it is a *signal* that the $z$-transform representation of dynamics has a fundamental mismatch with the physics of widely separated timescales. The delta operator, lifting, and asynchronous ZOH are three different answers to the same question:
+每个步骤都将工程观察（“不同的循环需要不同的速度”）与更深层次的数学结构联系起来。第 6.6 节中的极点聚类问题不仅仅是一个需要解决的数值问题，它是一个“信号”，表明动力学的 $z$ 变换表示与广泛分离的时间尺度的物理现象存在根本性的不匹配。 Delta 运算符、提升和异步 ZOH 是同一问题的三个不同答案：
 
 $$\boxed{\text{How do we represent a multi-timescale physical system in a digital computer with finite precision?}}$$
 
-The question itself — moving from "the outer loop should be slower" (an empirical observation) to "the $z$-domain representation has a topological defect at high sample rates" (a mathematical diagnosis) to "here are three rigorous frameworks for fixing it" — is a case study in how control engineering advances: phenomena observed at the bench drive theoretical innovation, which in turn produces better controllers.
+这个问题本身——从“外环应该更慢”（经验观察）到“$z$ 域表示在高采样率下有拓扑缺陷”（数学诊断）到“这里有三个严格的框架来修复它”——是控制工程如何进步的一个案例研究：在实验室观察到的现象驱动理论创新，进而产生更好的控制器。
 
 ---
 
-## 7. Tuning the cascade: inside-out
+## 7. 级联调整：由内而外
 
-Tuning a cascade is procedural — no iteration across loops:
+调整级联是程序性的——无需跨循环迭代：
 
-**Step 1: Tune the current loop.** Disconnect the outer loops. Apply a current step and tune the PI gains for fastest response without overshoot (no current ringing allowed — it overheats the motor). Bandwidth target: as fast as the PWM frequency allows.
+**第 1 步：调整当前环路。** 断开外环路。应用电流阶跃并调整 PI 增益以获得最快响应而不会出现过冲（不允许出现电流振铃 — 它会使电机过热）。带宽目标：与 PWM 频率允许的一样快。
 
-**Step 2: Close and approximate.** With the current loop tuned, measure or compute its closed-loop bandwidth $\omega_{c,i}$. Approximate it as a first-order lag with time constant $\tau_i = 1 / \omega_{c,i}$.
+**步骤 2：接近并近似。** 调整电流环路后，测量或计算其 闭环 带宽 $\omega_{c,i}$。将其近似为具有时间常数 $\tau_i = 1 / \omega_{c,i}$ 的一阶滞后。
 
-**Step 3: Tune the velocity loop.** Using the approximate plant $G_v(s) = (1/(\tau_i s + 1)) \cdot (K_t/(Js + B))$, design the velocity PI gains for the desired damping and bandwidth. The inner loop's lag $\tau_i$ is treated as part of the plant — small enough not to matter much, but included for accuracy.
+**步骤 3：调整速度环。** 使用近似的 被控对象 $G_v(s) = (1/(\tau_i s + 1)) \cdot (K_t/(Js + B))$，设计所需阻尼和带宽的速度 PI 增益。内循环的滞后 $\tau_i$ 被视为 被控对象 的一部分 — 足够小，影响不大，但为了准确性而包含在内。
 
-**Step 4: Close and approximate.** With velocity loop tuned, its closed-loop bandwidth $\omega_{c,v}$ gives $\tau_v = 1 / \omega_{c,v}$ for the position designer.
+**第 4 步：接近并近似。** 通过调整速度环，其 闭环 带宽 $\omega_{c,v}$ 为位置设计者提供 $\tau_v = 1 / \omega_{c,v}$。
 
-**Step 5: Tune the position loop.** Using $G_p(s) = 1/(s(\tau_v s + 1))$, set $K_{p,p}$ for the desired position tracking bandwidth. Optionally add velocity and acceleration feedforward.
+**步骤 5：调整位置环。** 使用 $G_p(s) = 1/(s(\tau_v s + 1))$，将 $K_{p,p}$ 设置为所需的位置跟踪带宽。可以选择添加速度和加速度 前馈。
 
-**Step 6: Verify end-to-end.** Simulate the full three-loop cascade. Check that the inner loop approximations held up. If the current loop's phase lag reduced the velocity loop's phase margin, back off the velocity bandwidth slightly. This verification step is usually a formality — the 5× separation rule makes the approximations reliable.
+**第 6 步：验证端到端。** 模拟完整的三环级联。检查内循环近似值是否成立。如果电流环路的相位滞后降低了速度环路的相位裕度，请稍微回退速度带宽。这个验证步骤通常是一种形式——5×分离规则使得近似值可靠。
 
-Notice what *didn't* happen: no trial-and-error across loops, no re-tuning the current loop because the position loop oscillates, no guessing. The cascade decomposes a single coupled tuning problem into three independent ones.
+注意“没有”发生的事情：没有跨循环的试错，没有重新调整当前循环，因为位置循环振荡，没有猜测。级联将单个耦合调整问题分解为三个独立的问题。
 
 ---
 
-## 8. Anti-windup in cascaded loops
+## 8. 级联循环中的抗积分饱和
 
-### 8.1 Each loop saturates differently
+### 8.1 每个循环的饱和程度不同
 
-In a cascaded drive, saturation happens at multiple levels:
+在级联驱动器中，饱和 发生在多个级别：
 
-- **Current loop:** the voltage command $V_{\text{cmd}}$ hits $\pm V_{\text{bus}}$. The current PI integrator winds up.
-- **Velocity loop:** the current command $i_{\text{ref}}$ hits $\pm i_{\max}$. The velocity PI integrator winds up.
-- **Position loop:** (if it has a PI) the velocity command $\omega_{\text{ref}}$ hits $\pm \omega_{\max}$.
+- **电流环路：**电压命令$V_{\text{cmd}}$到达$\pm V_{\text{bus}}$。当前PI 积分器 发生积分饱和。
+- **速度环：**当前命令$i_{\text{ref}}$命中$\pm i_{\max}$。速度 PI 积分器 发生积分饱和。
+- **位置环：**（如果有 PI）速度命令 $\omega_{\text{ref}}$ 达到 $\pm \omega_{\max}$。
 
-The structural beauty of cascading: **each loop only needs to know about its own saturation.** The current loop has a back-calculation anti-windup that tracks the difference $V_{\text{cmd}} - V_{\text{actual}}$. The velocity loop has a back-calculation that tracks $i_{\text{ref}} - i_{\text{limited}}$. Neither needs to know the other's state.
+级联的结构之美：**每个循环只需要知道自己的饱和。**当前循环有一个反算抗积分饱和，跟踪$V_{\text{cmd}} - V_{\text{actual}}$的差异。速度环具有跟踪 $i_{\text{ref}} - i_{\text{limited}}$ 的反算。双方都不需要知道对方的状态。
 
-Compare this to a monolithic controller — LQR or a single PID — where windup in one state bleeds into all others. The cascade naturally isolates saturation effects.
+将此与单片控制器（LQR 或单个 PID）进行比较，其中一种状态下的 积分饱和 会渗透到所有其他状态。级联自然地隔离了 饱和 效应。
 
-### 8.2 The standard anti-windup pattern at each level
+### 8.2 各级别标准抗积分饱和模式
 
-For a PI controller at any level, back-calculation works the same way:
+对于任何级别的 PI 控制器，反算的工作方式都是相同的：
 
 $$u_{\text{unlim}} = K_p e + I$$
 $$u_{\text{lim}} = \text{clamp}(u_{\text{unlim}}, u_{\min}, u_{\max})$$
 $$I_{k+1} = I_k + \left(K_i e - \frac{u_{\text{unlim}} - u_{\text{lim}}}{T_t}\right) \Delta t$$
 
-The tracking time constant $T_t$ determines how fast the integrator backs off. A reasonable choice is $T_t \approx \sqrt{T_i T_d}$ for PID, or simply $T_t = 1 / K_i$ for PI — the integrator time constant itself.
+跟踪时间常数 $T_t$ 决定 积分器 后退的速度。合理的选择是用于 PID 的 $T_t \approx \sqrt{T_i T_d}$，或者简单地用于 PI 的 $T_t = 1 / K_i$ — 积分器 时间常数本身。
 
-In the cascade, each loop runs this identical pattern with its own $u_{\min}$, $u_{\max}$. The position loop limits velocity commands. The velocity loop limits current commands. The current loop limits voltage commands. No cross-coupling, no shared integrator states, no cascading failure modes.
+在级联中，每个循环都使用自己的 $u_{\min}$、$u_{\max}$ 运行相同的模式。位置环限制速度命令。速度环限制电流指令。电流环路限制电压指令。无交叉耦合，无共享 积分器 状态，无级联故障模式。
 
-### 8.3 The deeper insight: saturation is "model mismatch" at each stage
+### 8.3 更深入的洞察：饱和 是每个阶段的“模型不匹配”
 
-When the velocity loop commands $i_{\text{ref}} = 5\,\text{A}$ but the current loop can only deliver $3\,\text{A}$ (because the back-EMF at high speed has eaten the voltage headroom), the velocity controller's integrator believes $5\,\text{A}$ of torque was applied. The plant model in the velocity controller's internal state diverges from reality. Anti-windup corrects this divergence by making the integrator consistent with what the plant *actually received*.
+当速度环命令 $i_{\text{ref}} = 5\,\text{A}$ 但电流环只能提供 $3\,\text{A}$（因为高速时的反电动势已经吃掉了电压余量）时，速度控制器的 积分器 认为施加了 $5\,\text{A}$ 扭矩。速度控制器内部状态中的被控对象模型与现实存在偏差。 抗积分饱和 通过使 积分器 与 被控对象 *实际收到的*一致来纠正这种差异。
 
-This is why MPC doesn't need anti-windup: the plant model is explicit in the optimization, and the constraint $|u| \leq u_{\max}$ is part of the solver's search. There is no internal state mismatch to correct. The cascade with back-calculation approximates this — each loop corrects its internal state to match the constrained reality, independently.
+这就是为什么 MPC 不需要 抗积分饱和：被控对象 模型在优化中是显式的，并且约束 $|你|\leq u_{\max}$ 是求解器搜索的一部分。没有需要纠正的内部状态不匹配。具有反算功能的级联近似于此——每个循环独立地校正其内部状态以匹配受约束的现实。
 
 ---
 
-## 9. Cascade vs LQR: structured vs optimal
+## 9.级联与LQR：结构化与最优
 
-### 9.1 LQR on the full motor
+### 9.1 全电机上的 LQR
 
-Consider the same DC motor with full-state feedback via LQR. The control law is:
+考虑通过 LQR 具有全 状态反馈 的相同直流电机。控制律为：
 
 $$u = -Kx = -[k_\theta \ k_\omega \ k_i] \begin{bmatrix} \theta \\ \omega \\ i \end{bmatrix}$$
 
-This is a single unified gain vector $K$ computed by solving the CARE. The LQR controller sees all three states simultaneously and computes one optimal voltage. It makes no distinction between "electrical" and "mechanical" dynamics — everything is coupled through the $K$ matrix.
+这是通过求解 CARE 计算出的单个统一增益向量 $K$。 LQR 控制器同时查看所有三种状态并计算一个最佳电压。它不区分“电气”和“机械”动力学 - 一切都通过 $K$ 矩阵耦合。
 
-### 9.2 The cascade is a structured LQR
+### 9.2 级联是一个结构化的LQR
 
-Now look at the cascade from a state-space perspective:
+现在从状态空间的角度来看级联：
 
 ```
 Position error → K_p,p → ω_ref → Velocity PI → i_ref → Current PI → V_cmd
 ```
 
-Expanding the cascade: the position P controller produces $\omega_{\text{ref}} = K_{p,p} (\theta_{\text{ref}} - \theta)$. The velocity PI produces $i_{\text{ref}} = K_{p,v} (\omega_{\text{ref}} - \omega) + K_{i,v} \int (\omega_{\text{ref}} - \omega)$. The current PI produces the voltage.
+扩展级联：位置 P 控制器产生 $\omega_{\text{ref}} = K_{p,p} (\theta_{\text{ref}} - \theta)$。速度 PI 产生 $i_{\text{ref}} = K_{p,v} (\omega_{\text{ref}} - \omega) + K_{i,v} \int (\omega_{\text{ref}} - \omega)$。电流 PI 产生电压。
 
-Written as one big state-feedback law, the cascade *is* an LQR controller — but with a highly structured gain matrix. Instead of a full $1 \times 3$ matrix where every gain can be anything, the cascade constrains the structure:
+级联被写成一个大的状态反馈定律，是一个 LQR 控制器，但具有高度结构化的增益矩阵。级联限制了结构，而不是每个增益可以是任何值的完整 $1 \times 3$ 矩阵：
 
 $$K_{\text{cascade}} \text{ has zeros in specific off-diagonal positions}$$
 
-The structure reflects the physical directionality: voltage → current → velocity → position. The cascade pre-commits to this directionality. LQR is free to use *any* linear combination of all states.
+该结构反映了物理方向性：电压→电流→速度→位​​置。级联预先承诺了这个方向性。 LQR 可以自由使用所有状态的*任何*线性组合。
 
-### 9.3 When the cascade matches LQR
+### 9.3 当级联匹配LQR时
 
-If you solve the LQR problem with a diagonal $Q$ (no cross-weighting between states) and the plant is exactly a chain of integrators, the optimal $K$ will naturally have the cascade structure — LQR "discovers" cascading. The electrical state only enters through the current gain $k_i$, the mechanical state only through $k_\omega$, and the position state only through $k_\theta$. The optimal control respects the physical topology.
+如果用对角$Q$（状态之间没有交叉权重）解决LQR问题，并且被控对象恰好是积分器的链，则最优的$K$自然会具有级联结构——LQR“发现”级联。电气状态仅通过电流增益$k_i$进入，机械状态仅通过$k_\omega$进入，位置状态仅通过$k_\theta$进入。最优控制尊重物理拓扑。
 
-When the cascade won't match LQR:
+当级联与 LQR 不匹配时：
 
-- **Strong cross-coupling** ($K_e$, back-EMF) means current state affects velocity in the voltage equation — LQR can use $k_i$ to partially cancel back-EMF, which the cascade can't (the current loop only sees $i_{\text{ref}}$, not $i$ directly).
-- **Non-chain topology** — if the plant isn't a cascade of first-order lags, the structured controller can't capture the optimal coupling.
-- **Non-diagonal Q weighting** — if you care about combinations like $\theta + 2\omega$, LQR uses coupling that the cascade structure prohibits.
+- **强交叉耦合**（$K_e$，反电动势）意味着电流状态影响电压方程中的速度 - LQR 可以使用 $k_i$ 部分抵消反电动势，而级联则不能（电流环路只能看到 $i_{\text{ref}}$，而不是直接看到 $i$）。
+- **非链式拓扑** - 如果 被控对象 不是一阶滞后的级联，则结构化控制器无法捕获最佳耦合。
+- **非对角 Q 加权** — 如果您关心 $\theta + 2\omega$ 之类的组合，LQR 使用级联结构禁止的耦合。
 
-### 9.4 Why cascade persists despite LQR's optimality
+### 9.4 为什么尽管 LQR 具有最优性，级联仍然存在
 
-If LQR is strictly better (it solves the optimal control problem exactly), why do industrial drives use cascaded PI loops instead of LQR?
+如果 LQR 严格来说更好（它完全解决了最优控制问题），为什么工业驱动器使用级联 PI 环而不是 LQR？
 
-1. **Tuning.** Three independent PI loops with intuitive bandwidth targets → an engineer can tune a cascade on the factory floor without knowing what a Riccati equation is. LQR requires model matrices, cost weight selection, and a solver.
+1. **调整。** 具有直观带宽目标的三个独立 PI 环 → 工程师可以在工厂车间调整级联，而无需知道 Riccati 方程是什么。 LQR 需要模型矩阵、成本权重选择和求解器。
 
-2. **Saturation handling.** Each loop's anti-windup is simple, independent, and proven. LQR saturation handling requires a separate anti-windup framework or MPC.
+2. **饱和 处理。** 每个循环的 抗积分饱和 都是简单、独立且经过验证的。 LQR 饱和 处理需要单独的 抗积分饱和 框架或 MPC。
 
-3. **Diagnostics.** If the position is oscillating, the technician checks the velocity loop. If the motor sounds rough, check the current loop. The cascade provides a direct physical interpretation for every symptom.
+3. **诊断。** 如果位置振荡，技术人员会检查速度环。如果电机声音粗糙，请检查电流环路。级联为每种症状提供了直接的物理解释。
 
-4. **Implementation.** Three PI loops = six gains, zero matrix operations. Runs on a two-dollar microcontroller.
+4. **实现。** 三个 PI 循环 = 六个增益，零矩阵运算。在两美元的微控制器上运行。
 
-5. **Guaranteed stability at each stage.** If each inner loop is stable and 5× faster, the whole cascade is stable. The proof is structural, not numerical.
+5. **保证每个阶段的稳定性。** 如果每个内部循环稳定且速度提高 5 倍，则整个级联稳定。证明是结构性的，而不是数字的。
 
-The cascade is an example of something deep: **optimality is not the only design goal.** Interpretability, tunability, and robustness to individual loop failures all matter. A suboptimal controller that a technician can tune is better than an optimal one that requires a PhD to adjust.
+级联是一个深刻的例子：**优化不是唯一的设计目标。** 可解释性、可调节性和对单个循环故障的鲁棒性都很重要。技术人员可以调整的次优控制器比需要博士学位才​​能调整的最佳控制器要好。
 
 ---
 
-## 10. Connection to this project
+## 10. 与本项目的连接
 
-| Doc | Connection |
+|医生|联系|
 |-----|-----------|
-| `servo_motor_pid.html` | The PID simulator treats the motor as a single controller. This deep-dive shows how it *could* be decomposed into three nested controllers — current → velocity → position — each handling its own timescale. The simulator's anti-windup on voltage saturation is the current-loop anti-windup; velocity and position anti-windup would be the natural next steps. |
-| `lqr_explorer.html` | LQR on the full motor produces a single optimal gain vector $K = [k_\theta, k_\omega, k_i]$. The cascade is a *structured approximation* to this — it imposes zeros on certain off-diagonal gains to respect the physical directionality. LQR can use current feedback ($k_i$) to partially cancel back-EMF; the cascade can't. |
-| `servo_qp_mpc.html` | MPC handles constraints in the optimization. The cascade handles them independently at each level with anti-windup. MPC is the theoretically clean solution; cascading with back-calculation is the practical one that runs on a two-dollar microcontroller. |
-| `anti_windup.md` | Back-calculation anti-windup appears at every level of the cascade — current, velocity, and position — each with its own tracking time constant. The cascade naturally isolates saturation effects so a saturated inner loop doesn't corrupt outer loop integrators. |
-| `core_problems_controller_design.md` | Problem #2 (inertia/delay) is *why* we cascade — instead of one controller fighting three orders of dynamics, three controllers each fight one. Problem #3 (constraints) is managed by anti-windup at each level. Problem #8 (computation) explains why three PIs beat one MPC on real hardware. |
-| `bellman_to_lqr.md` | The cascade is a value-function decomposition: the current loop's value depends only on current error, the velocity loop's on velocity error, the position loop's on position error. LQR's value function couples all states. The cascade approximates optimality by assuming the value function is separable. |
-| `lead_lag_compensator_design.md` | The cascade's "approximate inner loop as first-order lag" is exactly the loop-shaping philosophy applied hierarchically: design the inner Bode plot, simplify, move outward. |
-| `digital_control_sampling.md` | The bandwidth separation rule (5–10×) determines multi-rate sampling: current loop at 100 kHz, velocity at 10 kHz, position at 1 kHz. Each loop's sample rate is set by its bandwidth requirement, not by the fastest loop. |
+|ZZToken0ZZ|PID 模拟器将电机视为单个控制器。这个深入研究展示了如何将其分解为三个嵌套控制器——电流→速度→位​​置——每个控制器处理自己的时间尺度。模拟器上电压 饱和 的 抗积分饱和 是电流环路 抗积分饱和；速度和位置 抗积分饱和 将是自然的下一步。|
+|ZZToken0ZZ|全电机上的 LQR 产生单个最佳增益矢量 $K = [k_\theta, k_\omega, k_i]$。级联是对此的“结构化近似”——它对某些非对角线增益施加零以尊重物理方向性。 LQR可以利用电流反馈（$k_i$）部分抵消反电动势；级联不能。|
+|ZZToken0ZZ|MPC 处理优化中的约束。级联使用 抗积分饱和 在每个级别独立处理它们。 MPC 是理论上干净的解决方案；带反算的级联是在两美元的微控制器上运行的实用方法。|
+|ZZToken1ZZ|反算 抗积分饱和 出现在级联的每个级别（电流、速度和位置），每个级别都有自己的跟踪时间常数。级联自然地隔离了 饱和 效应，因此饱和的内循环不会破坏外循环 积分器。|
+|ZZToken0ZZ|问题＃2（惯性/延迟）是“为什么”我们级联——不是一个控制器对抗三个动力学阶，而是三个控制器每个对抗一个。问题 #3（约束）由 抗积分饱和 在每个级别进行管理。问题#8（计算）解释了为什么三个 PI 在真实硬件上击败了一个 MPC。|
+|ZZToken0ZZ|级联是一个值函数分解：电流环的值仅取决于电流误差，速度环的值取决于速度误差，位置环的值取决于位置误差。 LQR 的价值函数耦合了所有状态。级联通过假设价值函数是可分离的来近似最优性。|
+|ZZToken0ZZ|级联的“将内循环近似为一阶滞后”正是分层应用的循环整形原理：设计内伯德图，简化，向外移动。|
+|ZZToken0ZZ|带宽分离规则 (5–10×) 决定多速率采样：电流环路为 100 kHz，速度为 10 kHz，位置为 1 kHz。每个循环的采样率由其带宽要求设置，而不是由最快的循环设置。|
 
 ---
 
-## 11. Further reading
+## 11. 进一步阅读
 
-**The standard industrial reference:**
-- Ellis, G. (2012). *Control System Design Guide*, 4th ed. Butterworth-Heinemann. — Chapters 4–7 on the current loop, velocity loop, and position loop, with real tuning procedures and servo drive examples. Written by an engineer who designed Kollmorgen servo drives. This is *the* book.
+**标准工业参考：**
+- 埃利斯，G.（2012）。 *控制系统设计指南*，第四版。巴特沃斯-海涅曼。 — 第 4-7 章介绍电流环、速度环和位置环，包含实际调整程序和伺服驱动器示例。由设计科尔摩根伺服驱动器的工程师撰写。这是*书。
 
-**Academic treatment of nested loops:**
-- Åström, K.J. & Hägglund, T. (2006). *Advanced PID Control*. ISA. — Chapter 8 on cascade control: when it helps, when it doesn't, tuning rules, anti-windup in the cascade structure.
+**嵌套循环的学术处理：**
+- 奥斯特罗姆，K.J. ＆Hägglund，T.（2006）。 *先进的PID控制*。 ISA。 — 第 8 章关于级联控制：什么时候有帮助，什么时候没有，调整规则，级联结构中的 抗积分饱和。
 
-**State-space perspective on cascading:**
-- Franklin, G.F., Powell, J.D., & Emami-Naeini, A. (2019). *Feedback Control of Dynamic Systems*, 8th ed. Pearson. — Chapter 7 on state-space design. Shows the equivalence between cascaded PI and full-state feedback with structured gains.
+**级联的状态空间视角：**
+- Franklin, G.F.、Powell, J.D. 和 Emami-Naeini, A. (2019)。 *动态系统的反馈控制*，第 8 版。皮尔逊. — 第 7 章关于状态空间设计。显示级联 PI 和具有结构化增益的全 状态反馈 之间的等效性。
 
-**The original cascade control paper:**
-- Franks, R.G. & Worley, C.W. (1956). "Quantitative Analysis of Cascade Control." *Industrial & Engineering Chemistry*, 48(6), 1074–1079. — The paper that introduced cascading to process control. Motor cascading came later but the principle is identical.
+**原级联控制文件：**
+- 弗兰克斯，R.G. ＆Worley，C.W.（1956）。 “级联控制的定量分析”。 *工业与工程化学*，48(6), 1074–1079。 — 将级联引入过程控制的论文。电机级联后来出现，但原理是相同的。
 
-**Motor drive design (power electronics side):**
-- Krishnan, R. (2001). *Electric Motor Drives: Modeling, Analysis, and Control*. Prentice Hall. — Chapters 6–7 on current control design (hysteresis, ramp-comparison, space-vector PWM) and the velocity/position cascade for DC, PMSM, and induction motors.
+**电机驱动设计（电力电子侧）：**
+- 克里希南，R.（2001）。 *电动机驱动：建模、分析和控制*。普伦蒂斯·霍尔。 — 第 6-7 章介绍直流、PMSM 和感应电机的电流控制设计（磁滞、斜坡比较、空间矢量 PWM）和速度/位置级联。
 
-**Advanced: MPC as cascade replacement:**
-- Bolognani, S., Bolognani, S., Peretti, L., & Zigliotto, M. (2009). "Design and Implementation of Model Predictive Control for Electrical Motor Drives." *IEEE Trans. Industrial Electronics*, 56(6), 1925–1936. — Shows when MPC can replace the entire cascade, and why the cascade remains more popular in practice.
+**高级：MPC 作为级联替代品：**
+- 博洛尼亚尼，S.、博洛尼亚尼，S.、佩雷蒂，L. 和齐廖托，M. (2009)。 “电机驱动模型预测控制的设计与实现。” *IEEE 传输。工业电子*，56(6)，1925–1936。 — 显示 MPC 何时可以取代整个级联，以及为什么级联在实践中仍然更受欢迎。
 
-**Delta operator and high-speed digital control:**
-- Middleton, R.H. & Goodwin, G.C. (1990). *Digital Control and Estimation: A Unified Approach*. Prentice Hall. — The definitive textbook on the delta ($\delta$) operator. Chapters 2–3 derive the $\delta$-domain state-space representation and prove convergence to the continuous-time model as $T_s \to 0$. Chapter 7 covers LQR and LQG design in the $\delta$-domain. This is the mathematical foundation for §6.7 Approach 1.
+**Delta操作员和高速数字控制：**
+- 米德尔顿 (R.H.) 和古德温 (G.C.) （1990）。 *数字控制和估计：统一方法*。普伦蒂斯·霍尔。 — 关于 delta ($\delta$) 运算符的权威教科书。第 2-3 章推导了 $\delta$ 域状态空间表示，并证明了与 $T_s \to 0$ 连续时间模型的收敛性。第 7 章介绍了 $\delta$ 域中的 LQR 和 LQG 设计。这是第 6.7 节方法 1 的数学基础。
 
-**Multi-rate control and lifting:**
-- Chen, T. & Francis, B.A. (1995). *Optimal Sampled-Data Control Systems*. Springer. — Chapters 8–9 develop the lifting technique for multi-rate systems: packing fast and slow samples into an augmented single-rate representation, designing the optimal controller on the lifted system, and deconstructing it into separate fast and slow gains. This is the mathematical foundation for §6.7 Approach 2.
+**多速率控制和提升：**
+- 陈 T. 和弗朗西斯 B.A. （1995）。 *最佳采样数据控制系统*。施普林格。 —第8-9章开发了多速率系统的提升技术：将快速和慢速样本打包成增强的单速率表示，在提升系统上设计最优控制器，并将其解构为单独的快速和慢速增益。这是第 6.7 节方法 2 的数学基础。
 
-**Open-source motor controller (the VESC example in §6.5):**
-- Vedder, B. (2014–present). *VESC — Vedder Electronic Speed Controller*. [github.com/vedderb/bldc](https://github.com/vedderb/bldc). — The BLDC/PMSM motor controller whose cascaded architecture is analyzed in §6.5. Source files `mcpwm_foc.c` (current control ISR at `mcpwm_foc_adc_int_handler`, line ~2860) and `mcconf_default.h` (default PID rate of 1000 Hz) provide the concrete implementation details behind the inner/outer loop split.
+**开源电机控制器（第 6.5 节中的 VESC 示例）：**
+- Vedder, B.（2014 年至今）。 *VESC — 维德电子速度控制器*。 [github.com/vedderb/bldc](https://github.com/vedderb/bldc)。 — BLDC/PMSM 电机控制器的级联架构在第 6.5 节中进行了分析。源文件 `mcpwm_foc.c`（`mcpwm_foc_adc_int_handler` 处的电流控制 ISR，第 ~2860 行）和 `mcconf_default.h`（默认 PID 速率为 1000 Hz）提供了内/外循环拆分背后的具体实现细节。
 
-**Flight control implementation:**
-- Stevens, B.L., Lewis, F.L., & Johnson, E.N. (2015). *Aircraft Control and Simulation*, 3rd ed. Wiley. — Chapter 4 on aircraft longitudinal dynamics (the short-period model used in §6.7). Chapters 6–7 cover classical and modern flight control design, including the inner-rate/outer-attitude cascade architecture.
+**飞行控制实现：**
+- 史蒂文斯，B.L.、刘易斯，F.L. 和约翰逊，E.N. （2015）。 *飞机控制和模拟*，第三版。威利。 — 第 4 章关于飞机纵向动力学（第 6.7 节中使用的短周期模型）。第 6 章至第 7 章涵盖了经典和现代飞行控制设计，包括内部速率/外部姿态级联架构。
 
 </script>
 
@@ -816,6 +834,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

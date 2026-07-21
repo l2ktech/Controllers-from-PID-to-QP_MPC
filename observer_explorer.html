@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Observer Explorer — Luenberger State Estimation</title>
+<title>Observer 探索器 — Luenberger State Estimation</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/numeric/1.2.6/numeric.min.js"></script>
 <style>
 :root {
@@ -106,7 +106,7 @@ body {
 .readout-item .rv { font-size: 14px; font-weight: 600; color: var(--violet); font-family: var(--mono); }
 .readout-item .rl { font-size: 9px; color: var(--text-dim); text-transform: uppercase; }
 
-/* Presets */
+/* 预设 */
 .preset-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .preset-btn {
   font-size: 10px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px;
@@ -178,23 +178,30 @@ body {
   .pz-mini { width: 110px; height: 110px; top: 4px; right: 6px; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>先让部分状态不可测，再改变观测器极点；比较估计值与真实状态。它解决“不能直接测全状态”问题，依据可观测性与线性模型；过快观测器会放大噪声。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 <div class="app">
   <div class="header">
-    <h1>Observer Explorer</h1>
-    <span class="subtitle">DC Motor Servo — Luenberger State Estimation</span>
+    <h1>Observer 探索器</h1>
+    <span class="subtitle">直流电机伺服 — Luenberger State Estimation</span>
     <div class="badges">
-      <span class="badge unstable" id="warnBadge">UNSTABLE OBSERVER</span>
+      <span class="badge unstable" id="warnBadge">不稳定 OBSERVER</span>
       <span class="badge info" id="noiseBadge">NOISY</span>
     </div>
   </div>
 
   <div class="sidebar" id="sidebar">
-    <!-- Motor Parameters (collapsible, collapsed by default) -->
+    <!-- 电机参数 (collapsible, collapsed by default) -->
     <div class="param-group collapsed" id="motorGroup">
       <h3 onclick="this.parentElement.classList.toggle('collapsed')">
-        <span class="collapse-icon">▼</span> Motor Parameters
+        <span class="collapse-icon">▼</span> 电机参数
       </h3>
       <div class="param-body">
         <div class="param-row">
@@ -263,7 +270,7 @@ body {
 
     <!-- LQR Weights (pre-set for simplicity) -->
     <div class="param-group">
-      <h3>LQR Cost Weights</h3>
+      <h3>LQR 代价权重</h3>
       <div class="param-body">
         <div class="param-row">
           <label class="lqr-lbl">q_θ</label>
@@ -337,20 +344,20 @@ body {
         <p style="margin:0 0 6px;"><strong style="color:#bd93f9;">Observer (estimator):</strong> ẋ̂ = A x̂ + B u + L (y - ŷ), ŷ = C x̂. The correction term L(y - Cx̂) drives the estimate toward the true state.</p>
         <p style="margin:0 0 6px;"><strong style="color:#bd93f9;">Observer error dynamics:</strong> ė = (A - LC) e, where e = x - x̂. The observer poles are eigenvalues of A - LC.</p>
         <p style="margin:0 0 6px;"><strong style="color:#06d6a0;">Separation principle:</strong> The closed-loop poles of observer-based state feedback are the union of controller poles (A-BK) and observer poles (A-LC). Design them independently!</p>
-        <p style="margin:0;"><strong style="color:#4cc9f0;">Bandwidth tradeoff:</strong> Faster observer (larger bandwidth) → quicker convergence but amplifies sensor noise. Slower observer → smoother estimates but lag behind true state.</p>
+        <p style="margin:0;"><strong style="color:#4cc9f0;">Bandwidth tradeoff:</strong> 快er observer (larger bandwidth) → quicker convergence but amplifies sensor noise. 慢er observer → smoother estimates but lag behind true state.</p>
       </div>
     </div>
 
-    <!-- Presets -->
+    <!-- 预设 -->
     <div class="param-group">
-      <h3>Presets</h3>
+      <h3>预设</h3>
       <div class="param-body">
         <div class="preset-row" id="presetRow">
-          <button class="preset-btn active" data-preset="balanced">Balanced</button>
-          <button class="preset-btn" data-preset="fast">Fast Observer</button>
-          <button class="preset-btn" data-preset="slow">Slow Observer</button>
+          <button class="preset-btn active" data-preset="balanced">平衡</button>
+          <button class="preset-btn" data-preset="fast">快 Observer</button>
+          <button class="preset-btn" data-preset="slow">慢 Observer</button>
           <button class="preset-btn" data-preset="noisy">Noisy Sensors</button>
-          <button class="preset-btn" data-preset="aggressive">Aggressive LQR</button>
+          <button class="preset-btn" data-preset="aggressive">激进 LQR</button>
         </div>
       </div>
     </div>
@@ -369,8 +376,8 @@ body {
   </div>
 
   <!-- Bottom: Closed-loop step response -->
-  <div class="plot-step-resp" id="plotStepResp">
-    <canvas id="canvasStepResp"></canvas>
+  <div class="plot-step-resp" id="plot阶跃Resp">
+    <canvas id="canvas阶跃Resp"></canvas>
     <div class="pz-mini" id="pzMini">
       <canvas id="canvasPZ"></canvas>
     </div>
@@ -869,7 +876,7 @@ function simulateObserver(motor, lqrInfo, obsInfo, noiseAmp, tMax, nPts, noiseEn
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   Simulation: Closed-loop step response (observer-based vs full-state)
+   仿真: Closed-loop step response (observer-based vs full-state)
    Separately simulate to show the separation principle
    ═══════════════════════════════════════════════════════════════════════ */
 function simulateClosedLoop(motor, lqrInfo, obsInfo, noiseEnabled, noiseAmp, tMax, nPts) {
@@ -967,8 +974,8 @@ function simulateClosedLoop(motor, lqrInfo, obsInfo, noiseEnabled, noiseAmp, tMa
 /* ═══════════════════════════════════════════════════════════════════════
    CANVAS HELPERS (adapted from lqr_explorer.html)
    ═══════════════════════════════════════════════════════════════════════ */
-const canvasEst = $('canvasEst'), canvasStepResp = $('canvasStepResp'), canvasPZ = $('canvasPZ');
-const ctxEst = canvasEst.getContext('2d'), ctxStepResp = canvasStepResp.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
+const canvasEst = $('canvasEst'), canvas阶跃Resp = $('canvas阶跃Resp'), canvasPZ = $('canvasPZ');
+const ctxEst = canvasEst.getContext('2d'), ctx阶跃Resp = canvas阶跃Resp.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
 const FONT = "'Segoe UI', system-ui, -apple-system, sans-serif";
 
 function resizeCanvas(canvas, container) {
@@ -1029,8 +1036,8 @@ function drawEstimationPlot(simResult) {
 
     // Grid
     ctx.strokeStyle = '#2a2a48'; ctx.lineWidth = 0.5;
-    const yStep = (rangeMax - rangeMin) > 5 ? 2 : ((rangeMax - rangeMin) > 1 ? 0.5 : 0.2);
-    for (let yv = Math.ceil(rangeMin/yStep)*yStep; yv <= rangeMax; yv += yStep) {
+    const y阶跃 = (rangeMax - rangeMin) > 5 ? 2 : ((rangeMax - rangeMin) > 1 ? 0.5 : 0.2);
+    for (let yv = Math.ceil(rangeMin/y阶跃)*y阶跃; yv <= rangeMax; yv += y阶跃) {
       if (Math.abs(yv) < 1e-10) continue;
       ctx.beginPath(); ctx.moveTo(margin.left, ty(yv)); ctx.lineTo(margin.left+pw, ty(yv)); ctx.stroke();
     }
@@ -1045,9 +1052,9 @@ function drawEstimationPlot(simResult) {
 
     // Y-axis labels
     ctx.fillStyle = '#8888aa'; ctx.font = '9px ' + FONT; ctx.textAlign = 'right';
-    const nYLabels = Math.max(2, Math.floor((rangeMax - rangeMin) / yStep));
-    const yStepShow = (rangeMax - rangeMin) / Math.min(nYLabels, 5);
-    for (let yv = rangeMin; yv <= rangeMax + yStepShow*0.5; yv += yStepShow) {
+    const nYLabels = Math.max(2, Math.floor((rangeMax - rangeMin) / y阶跃));
+    const y阶跃Show = (rangeMax - rangeMin) / Math.min(nYLabels, 5);
+    for (let yv = rangeMin; yv <= rangeMax + y阶跃Show*0.5; yv += y阶跃Show) {
       const sy = ty(yv);
       if (sy > topY && sy < topY+ph) {
         ctx.fillText(yv.toFixed(Math.abs(yv) < 10 ? 2 : 1), margin.left-6, sy+3);
@@ -1122,21 +1129,21 @@ function drawEstimationPlot(simResult) {
   const pad = Math.max((yMax - yMin) * 0.15, 0.15);
   yMin -= pad; yMax += pad;
 
-  drawSubplot(0, 'θ — Position', thetaTrue, thetaEst, thetaMeas, thetaOL, '#06d6a0', 'θ [rad]', yMin, yMax);
+  drawSubplot(0, 'θ — 位置', thetaTrue, thetaEst, thetaMeas, thetaOL, '#06d6a0', 'θ [rad]', yMin, yMax);
 
   // ω subplot (no measurement)
   yMin = Math.min(...omegaTrue, ...omegaEst, ...omegaOL, 0);
   yMax = Math.max(...omegaTrue, ...omegaEst, ...omegaOL, 0.01);
   const pad2 = Math.max((yMax - yMin) * 0.15, 0.5);
   yMin -= pad2; yMax += pad2;
-  drawSubplot(1, 'ω — Velocity', omegaTrue, omegaEst, null, omegaOL, '#4cc9f0', 'ω [rad/s]', yMin, yMax);
+  drawSubplot(1, 'ω — 速度', omegaTrue, omegaEst, null, omegaOL, '#4cc9f0', 'ω [rad/s]', yMin, yMax);
 
   // i subplot (no measurement)
   yMin = Math.min(...iTrue, ...iEst, ...iOL, 0);
   yMax = Math.max(...iTrue, ...iEst, ...iOL, 0.01);
   const pad3 = Math.max((yMax - yMin) * 0.15, 0.3);
   yMin -= pad3; yMax += pad3;
-  drawSubplot(2, 'i — Current', iTrue, iEst, null, iOL, '#f0c040', 'i [A]', yMin, yMax);
+  drawSubplot(2, 'i — 电流', iTrue, iEst, null, iOL, '#f0c040', 'i [A]', yMin, yMax);
 
   // Time axis (on bottom subplot)
   ctx.fillStyle = '#8888aa'; ctx.textAlign = 'center'; ctx.font = '9px ' + FONT;
@@ -1153,10 +1160,10 @@ function drawEstimationPlot(simResult) {
 /* ═══════════════════════════════════════════════════════════════════════
    CLOSED-LOOP STEP RESPONSE PLOT
    ═══════════════════════════════════════════════════════════════════════ */
-function drawStepResponsePlot(clResult, tMax) {
-  const container = $('plotStepResp');
-  const { w, h, dpr } = resizeCanvas(canvasStepResp, container);
-  const ctx = ctxStepResp;
+function draw阶跃ResponsePlot(clResult, tMax) {
+  const container = $('plot阶跃Resp');
+  const { w, h, dpr } = resizeCanvas(canvas阶跃Resp, container);
+  const ctx = ctx阶跃Resp;
   ctx.save(); ctx.scale(dpr, dpr);
 
   const { t, thetaTrueObs, thetaFullState, thetaRef } = clResult;
@@ -1175,8 +1182,8 @@ function drawStepResponsePlot(clResult, tMax) {
 
   // Grid
   ctx.strokeStyle = '#2a2a48'; ctx.lineWidth = 0.5;
-  const yStep = 0.2;
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep) {
+  const y阶跃 = 0.2;
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃) {
     ctx.beginPath(); ctx.moveTo(margin.left, ty(yv)); ctx.lineTo(margin.left+pw, ty(yv)); ctx.stroke();
   }
   for (let tGrid = 0; tGrid <= tMax; tGrid += (tMax > 4 ? 1 : 0.5)) {
@@ -1188,14 +1195,14 @@ function drawStepResponsePlot(clResult, tMax) {
   ctx.beginPath(); ctx.moveTo(margin.left, margin.top); ctx.lineTo(margin.left, margin.top+ph); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(margin.left, margin.top+ph); ctx.lineTo(margin.left+pw, margin.top+ph); ctx.stroke();
 
-  // Reference line
+  // 参考输入 line
   ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
   ctx.beginPath(); ctx.moveTo(margin.left, ty(thetaRef)); ctx.lineTo(margin.left+pw, ty(thetaRef)); ctx.stroke();
   ctx.setLineDash([]);
 
   // Y-axis labels
   ctx.fillStyle = '#8888aa'; ctx.font = '10px ' + FONT; ctx.textAlign = 'right';
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep) {
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃) {
     if (Math.abs(yv) < 1e-10) continue;
     ctx.fillText(yv.toFixed(1), margin.left-8, ty(yv)+4);
   }
@@ -1280,8 +1287,8 @@ function drawMiniPZMap(motor, obsPoles) {
 
   // Grid
   ctx.strokeStyle = '#2a2a48'; ctx.lineWidth = 0.4;
-  const gridStep = Math.max(2, Math.ceil(span / 3));
-  for (let i = Math.ceil(-span/gridStep)*gridStep; i <= span; i += gridStep) {
+  const grid阶跃 = Math.max(2, Math.ceil(span / 3));
+  for (let i = Math.ceil(-span/grid阶跃)*grid阶跃; i <= span; i += grid阶跃) {
     ctx.beginPath(); ctx.moveTo(px(i), 4); ctx.lineTo(px(i), h-4); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(4, py(i)); ctx.lineTo(w-4, py(i)); ctx.stroke();
   }
@@ -1325,7 +1332,7 @@ function drawMiniPZMap(motor, obsPoles) {
   // Labels
   ctx.font = '7px ' + FONT;
   ctx.textAlign = 'right';
-  for (let i = Math.ceil(-span/gridStep)*gridStep; i <= span; i += gridStep)
+  for (let i = Math.ceil(-span/grid阶跃)*grid阶跃; i <= span; i += grid阶跃)
     if (i !== 0) ctx.fillText(i, cx - 4, py(i) + 3);
 
   ctx.restore();
@@ -1394,10 +1401,10 @@ function updateInsight(obsInfo, simResult, noiseEnabled, noiseAmp, clResult) {
     text = '<strong>High noise with fast observer.</strong> The observer bandwidth (' + bwMul.toFixed(1) + '×) amplifies sensor noise. RMSE θ = ' + rmse.theta.toFixed(4) + '. Try lowering the bandwidth or increasing noise to see the trade-off.';
   } else if (!noiseEnabled && bwMul > 5) {
     icon = '🚀';
-    text = '<strong>Fast observer.</strong> Bandwidth = ' + bwMul.toFixed(1) + '×. Estimation converges quickly (RMSE θ = ' + rmse.theta.toExponential(1) + '). In a real system with sensor noise, this would amplify noise — toggle noise injection to see.';
+    text = '<strong>快 observer.</strong> Bandwidth = ' + bwMul.toFixed(1) + '×. Estimation converges quickly (RMSE θ = ' + rmse.theta.toExponential(1) + '). In a real system with sensor noise, this would amplify noise — toggle noise injection to see.';
   } else if (bwMul < 2) {
     icon = '🐢';
-    text = '<strong>Slow observer.</strong> Bandwidth = ' + bwMul.toFixed(1) + '×. The estimates lag behind the true states (RMSE ω = ' + rmse.omega.toFixed(3) + '). Increase bandwidth for faster convergence.';
+    text = '<strong>慢 observer.</strong> Bandwidth = ' + bwMul.toFixed(1) + '×. The estimates lag behind the true states (RMSE ω = ' + rmse.omega.toFixed(3) + '). Increase bandwidth for faster convergence.';
   } else if (noiseEnabled && rmse.theta > 0.01) {
     icon = '🔊';
     text = '<strong>Noise affecting estimates.</strong> With σ=' + noiseAmp.toFixed(3) + ', the observer must balance noise rejection against convergence speed. RMSE θ = ' + rmse.theta.toFixed(4) + '. Notice the observer filters better than raw measurements.';
@@ -1471,7 +1478,7 @@ function updateAll() {
     return;
   }
 
-  // Simulation time window
+  // 仿真 time window
   const obsPoleMags = obsPoles.map(p => cAbs(p));
   const slowestObs = Math.min(...obsPoleMags.filter(m => m > 0.01));
   const tsEst = slowestObs > 0 ? 4 / slowestObs : 2;
@@ -1496,7 +1503,7 @@ function updateAll() {
 
   // Draw
   drawEstimationPlot(simResult);
-  drawStepResponsePlot(clResult, clTMax);
+  draw阶跃ResponsePlot(clResult, clTMax);
   drawMiniPZMap(motor, obsPoles);
   updateInsight(obsInfo, simResult, noiseEnabled, noiseAmp, clResult);
 
@@ -1525,7 +1532,7 @@ $('noiseToggle').addEventListener('change', function() {
 $('noiseAmp').addEventListener('input', updateAll);
 // LQR weight sliders
 ['qTheta','qOmega','qCur','rWeight'].forEach(id => $(id).addEventListener('input', updateAll));
-// Presets
+// 预设
 document.querySelectorAll('.preset-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
@@ -1540,7 +1547,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer
 // Initialize
 applyPreset('balanced');
 
-console.log('Observer Explorer ready — Luenberger Observer for DC Motor');
+console.log('Observer 探索器 ready — Luenberger Observer for DC Motor');
 console.log('Estimation of hidden states ω, i from position measurement θ');
 console.log('Observer pole placement via Ackermann with bandwidth multiplier');
 console.log('Separation principle: controller + observer designed independently');

@@ -1,3 +1,3 @@
-1. For 2nd-order systems, why do some oscillate when you add a P controller while others don't?
-2. Why does increasing D remove the oscillation? And why does the oscillation come back if you increase D too much?
-3. When I is nonzero, where do the poles move as P is increased?
+1. 对于二阶系统，为什么添加 P 控制器后有些系统会振荡，而有些系统则不会？
+2. 为什么增加 D 可以消除振荡？如果 D 增大太多，为什么振荡会再次出现？
+3. 当 I 非零时，随着 P 的增加，极点会移动到哪里？

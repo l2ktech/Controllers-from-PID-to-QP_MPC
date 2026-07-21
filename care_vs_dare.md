@@ -1,32 +1,32 @@
-# The difference between CARE and DARE
+# CARE 和 DARE 之间的区别
 
-**Two algebraic Riccati equations, one idea — why the equations look different, when to use each, and how they connect.**
+**两个代数 Riccati 方程，一个想法 - 为什么方程看起来不同，何时使用每个方程，以及它们如何连接。**
 
 ---
 
-## 1. What they are
+## 1. 它们是什么
 
-Both are steady-state solutions to the Linear Quadratic Regulator problem. The only difference is the time domain.
+两者都是线性二次调节器问题的 稳态 解决方案。唯一的区别是时域。
 
-| | Discrete-time | Continuous-time |
+| |离散时间|连续时间|
 |---|---|---|
-| **Equation** | **DARE** | **CARE** |
-| **Cost** | $J = \sum x_k^T Q x_k + u_k^T R u_k$ | $J = \int (x^T Q x + u^T R u)\, dt$ |
-| **Dynamics** | $x_{k+1} = A x_k + B u_k$ | $\dot{x} = A x + B u$ |
+|**方程**|**敢**|**关心**|
+|**成本**|ZZToken0ZZ|ZZToken0ZZ|
+|**动力学**|ZZToken0ZZ|ZZToken0ZZ|
 
-The Riccati equation is what you get when you run Bellman's principle of optimality backwards to steady-state, assuming a quadratic value function $V(x) = x^T P x$. The time domain determines the algebraic form.
+Riccati 方程是当您将贝尔曼最优原理向后运行到 稳态 时得到的结果，假设二次值函数为 $V(x) = x^T P x$。时域决定代数形式。
 
 ---
 
-## 2. Side by side
+## 2.并排
 
-**DARE** (Discrete-time Algebraic Riccati Equation):
+**DARE**（离散时间代数 Riccati 方程）：
 
 $$P = A^T P A - A^T P B (R + B^T P B)^{-1} B^T P A + Q$$
 
 $$K = (R + B^T P B)^{-1} B^T P A$$
 
-**CARE** (Continuous-time Algebraic Riccati Equation):
+**CARE**（连续时间代数 Riccati 方程）：
 
 $$A^T P + P A - P B R^{-1} B^T P + Q = 0$$
 
@@ -34,83 +34,83 @@ $$K = R^{-1} B^T P$$
 
 ---
 
-## 3. Why the forms differ
+## 3. 形式为何不同
 
-The difference traces directly to how "next state" works in each domain.
+这种差异直接归因于“下一个状态”在每个域中的工作方式。
 
-### Discrete: predict one step ahead
+### 离散：提前预测一步
 
-The Bellman equation in discrete time is:
+离散时间的贝尔曼方程为：
 
 $$V_k(x) = \min_u \Big[ x^T Q x + u^T R u + V_{k+1}(Ax + Bu) \Big]$$
 
-The next state $x_{k+1} = Ax + Bu$ gets wrapped in $V_{k+1}$, producing $A^T P A$ — the state transitions through $A$ **before** hitting the cost matrix $P$. The control cost denominator gets a $B^T P B$ term because the control affects the next state, which then incurs cost through $P$.
+下一个状态 $x_{k+1} = Ax + Bu$ 被包装在 $V_{k+1}$ 中，产生 $A^T P A$——状态在**到达成本矩阵 $P$ 之前**通过 $A$ 进行转换。控制成本分母得到 $B^T P B$ 项，因为控制影响下一个状态，然后通过 $P$ 产生成本。
 
-### Continuous: instantaneous rate
+### 连续：瞬时速率
 
-In continuous time, you take the limit $\Delta t \to 0$. The value function satisfies a differential equation:
+在连续时间里，你取极限$\Delta t \to 0$。值函数满足微分方程：
 
 $$-\dot{P} = A^T P + P A - P B R^{-1} B^T P + Q$$
 
-As $t \to \infty$, $\dot{P} \to 0$, leaving $A^T P + P A$. The $P A$ term comes from differentiating $x^T P x$ — it's the instantaneous rate of change, not a step-ahead prediction. There is no $A^T P A$ because in continuous time there is no "one step ahead" — the dynamics $\dot{x} = Ax + Bu$ are instantaneous.
+为$t \to \infty$，$\dot{P} \to 0$，留下$A^T P + P A$。 $P A$ 术语来自对 $x^T P x$ 的区分——它是瞬时变化率，而不是提前预测。不存在 $A^T P A$ 是因为在连续时间内不存在“领先一步”——$\dot{x} = Ax + Bu$ 的动态是瞬时的。
 
 ---
 
-## 4. The control gain tells the story
+## 4. 控制增益说明问题
 
-| | Gain formula | Why |
+| |增益公式|为什么|
 |---|---|---|
-| **DARE** | $K = (R + B^T P B)^{-1} B^T P A$ | Control affects the next state through $A$, so $A$ appears explicitly |
-| **CARE** | $K = R^{-1} B^T P$ | Control affects $\dot{x}$ instantaneously, no $A$ needed |
+|**敢**|ZZToken0ZZ|控制通过$A$影响下一个状态，因此$A$显式出现|
+|**关心**|ZZToken0ZZ|控制立即影响 $\dot{x}$，无需 $A$|
 
-The DARE gain asks: "What control now minimizes cost *plus* the cost of the state I'll land in next?" — so $A$ appears because $x_{k+1} = Ax_k + Bu_k$.
+DARE 增益问：“现在什么控制可以最小化成本*加上*我接下来要登陆的州的成本？” — 所以 $A$ 出现是因为 $x_{k+1} = Ax_k + Bu_k$。
 
-The CARE gain asks: "What control instantaneously counteracts the state's drift?" — no transition matrix needed.
-
----
-
-## 5. How they connect: the $\Delta t \to 0$ limit
-
-You can derive the CARE from the DARE by taking the sampling time to zero.
-
-Let $A_d \approx I + A \Delta t$ and $B_d \approx B \Delta t$ (forward Euler discretization). Substitute into the DARE:
-
-- $A_d^T P A_d \approx P + (A^T P + P A) \Delta t + O(\Delta t^2)$
-- $A_d^T P B_d \approx P B \Delta t + O(\Delta t^2)$
-- $B_d^T P B_d \approx B^T P B \Delta t^2$
-
-As $\Delta t \to 0$:
-- $A^T P A$ collapses to $P + (A^T P + P A)\Delta t$ — the $O(1)$ term cancels, leaving $A^T P + P A$
-- $B^T P B$ shrinks to zero relative to $R$, so $(R + B^T P B)^{-1} \to R^{-1}$
-- $A$ in the feedback path $B^T P A \to B^T P$
-
-The DARE gain converges to the CARE gain: $K_{\text{dare}} \to R^{-1} B^T P = K_{\text{care}}$.
+CARE 增益提出的问题是：“什么控制可以立即抵消国家的漂移？” — 不需要转换矩阵。
 
 ---
 
-## 6. Which one should you use?
+## 5. 它们如何连接：$\Delta t \to 0$ 限制
 
-**In practice, use DARE.** Every real control system today runs on digital hardware — microcontrollers, DSPs, FPGAs. Even when the plant is a continuous physical system (motor, robot, drone, chemical process), the controller is a discrete-time algorithm executing at a fixed sample rate. You discretize the plant model and solve the DARE on the discrete matrices.
+您可以通过将采样时间设为零来从 DARE 导出 CARE。
 
-CARE still matters in three scenarios:
+让 $A_d \approx I + A \Delta t$ 和 $B_d \approx B \Delta t$ （前向欧拉离散化）。代入 DARE：
 
-| Scenario | Why CARE? |
+- ZZToken0ZZ
+- ZZToken0ZZ
+- ZZToken0ZZ
+
+作为$\Delta t \to 0$：
+- $A^T P A$ 折叠为 $P + (A^T P + P A)\Delta t$ — $O(1)$ 术语取消，留下 $A^T P + P A$
+- $B^T P B$相对于$R$缩小到零，所以$(R + B^T P B)^{-1} \to R^{-1}$
+- 反馈路径中的 $A$ $B^T P A \to B^T P$
+
+DARE 增益收敛到 CARE 增益：$K_{\text{dare}} \to R^{-1} B^T P = K_{\text{care}}$。
+
+---
+
+## 6. 你应该使用哪一个？
+
+**在实践中，请使用 DARE。** 如今，每个真实的控制系统都在数字硬件上运行 - 微控制器、DSP、FPGA。即使 被控对象 是连续物理系统（电机、机器人、无人机、化学过程），控制器也是以固定采样率执行的离散时间算法。您离散化 被控对象 模型并求解离散矩阵上的 DARE。
+
+CARE 在三种情况下仍然很重要：
+
+|设想|为什么关心？|
 |---|---|
-| **Academic analysis** | Continuous-time proofs are often cleaner — eigenvalues of Hamiltonian matrices, stability margin guarantees, passivity arguments |
-| **Simulation and education** | It's natural to formulate the motor + controller in continuous time and simulate together with an ODE solver (`lqr_explorer.html` does this) |
-| **Initial design, then discretize** | Design the LQR in continuous time where intuition is easier (pole locations, bandwidth, damping ratio), then discretize the resulting $K$ for implementation |
+|**学术分析**|连续时间证明通常更清晰——哈密顿矩阵的特征值、稳定性裕度保证、被动性论证|
+|**模拟和教育**|很自然地在连续时间内制定电机 + 控制器并与 ODE 求解器一起进行模拟（`lqr_explorer.html` 就是这样做的）|
+|**初始设计，然后离散化**|在连续时间内设计 LQR，其中直觉更容易（极点位置、带宽、阻尼比），然后离散化生成的 $K$ 以进行实现|
 
-But if you're writing firmware for a real product — motor drive, drone flight controller, satellite attitude control — you'll solve the DARE on the discretized plant. That's the equation that matches what the microcontroller actually does: sample, compute, apply, repeat.
+但如果您正在为真实产品（电机驱动、无人机飞行控制器、卫星姿态控制）编写固件，您将在离散化 被控对象 上解决 DARE。这就是与微控制器实际功能相匹配的方程式：采样、计算、应用、重复。
 
-In this project:
+在这个项目中：
 
-- **`servo_qp_mpc.py`** uses DARE — ZOH-discretized motor at 1 ms, MPC solves a discrete QP with the DARE $P$ as terminal cost. This is what a real implementation looks like.
-- **`lqr_explorer.html`** uses CARE (via Newton-Kleinman iteration) — the design and simulation are formulated in continuous time for pedagogical clarity, solved alongside RK4 integration.
+- **`servo_qp_mpc.py`** 在 1 ms 时使用 DARE — ZOH 离散电机，MPC 使用 DARE $P$ 作为终端成本来求解离散 QP。这就是真正的实现的样子。
+- **`lqr_explorer.html`** 使用 CARE（通过 Newton-Kleinman 迭代）——设计和模拟是在连续时间内制定的，以保证教学的清晰度，并与 RK4 集成一起解决。
 
 ---
 
-## 7. Further reading
+## 7. 进一步阅读
 
-- **Bellman to LQR** (`bellman_to_lqr.md`) — walks through the DP recurrence that produces both equations; Sections 4 and 5 cover the DARE-to-CARE transition.
-- **Anderson, B.D.O. & Moore, J.B. (1990).** *Optimal Control: Linear Quadratic Methods.* — Chapters 2–3 cover continuous and discrete Riccati equations in depth.
-- **Bertsekas, D.P. (2012).** *Dynamic Programming and Optimal Control, Vol. I.* — Chapter 4 treats discrete-time LQR rigorously; Appendix A covers the continuous-time limit.
+- **贝尔曼到 LQR** (`bellman_to_lqr.md`) — 遍历产生两个方程的 DP 递归；第 4 节和第 5 节介绍了从 DARE 到 CARE 的转变。
+- **安德森，B.D.O. & Moore, J.B. (1990).** *最优控制：线性二次方法。* — 第 2-3 章深入介绍连续和离散 Riccati 方程。
+- **Bertsekas，D.P. (2012).** *动态规划和最优控制，卷。 I.* — 第 4 章严格对待离散时间 LQR；附录 A 涵盖了连续时间限制。

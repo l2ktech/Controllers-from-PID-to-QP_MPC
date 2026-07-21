@@ -131,6 +131,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .preset-btn { width: 100%; min-width: 0; margin: 0; white-space: normal; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body data-theme="day">
 
@@ -240,10 +241,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     </div>
   </div>
 
-  <div class="plot-step" id="plotStep">
+  <div class="plot-step" id="plot阶跃">
     <div class="plot-label">阶跃响应</div>
-    <div class="metrics" id="metricsStep"></div>
-    <canvas id="canvasStep"></canvas>
+    <div class="metrics" id="metrics阶跃"></div>
+    <canvas id="canvas阶跃"></canvas>
   </div>
 
   <div class="plot-pzmap" id="plotPZ">
@@ -263,8 +264,8 @@ const sliders = {
   zeta: $('zeta'), wn: $('wn'),
   kp: $('kp'), kd: $('kd'), ki: $('ki')
 };
-const canvasStep = $('canvasStep'), canvasPZ = $('canvasPZ');
-const ctxStep = canvasStep.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
+const canvas阶跃 = $('canvas阶跃'), canvasPZ = $('canvasPZ');
+const ctx阶跃 = canvas阶跃.getContext('2d'), ctxPZ = canvasPZ.getContext('2d');
 const themeButtons = Array.from(document.querySelectorAll('[data-theme-option]'));
 const THEME_STORAGE_KEY = 'controllersTheme';
 
@@ -431,7 +432,7 @@ function computePolesAndZeros(zeta, wn, kp, kd, ki) {
   }
 
   // 对象开环极点：s² + 2zw s + w² = 0
-  const olPoles = computePlantPoles(zeta, wn);
+  const olPoles = compute被控对象Poles(zeta, wn);
 
   // 控制器零点：Kd·s² + Kp·s + Ki = 0
   let zeros = [];
@@ -448,7 +449,7 @@ function computePolesAndZeros(zeta, wn, kp, kd, ki) {
   return { clPoles, olPoles, zeros, hasIntegrator: Math.abs(ki) > 1e-10 };
 }
 
-function computePlantPoles(zeta, wn) {
+function compute被控对象Poles(zeta, wn) {
   const sigma = zeta * wn;
   const disc = sigma*sigma - wn*wn;
   if (disc >= 0) {
@@ -536,7 +537,7 @@ function buildOLSystem(zeta, wn) {
 /* ═══════════════════════════════════════════════════════════════════════
    RK4 数值仿真
    ═══════════════════════════════════════════════════════════════════════ */
-function simulateStep(sys, tMax, nPts) {
+function simulate阶跃(sys, tMax, nPts) {
   const { A, C, n } = sys;
   const dt = tMax / (nPts - 1);
   const t = new Array(nPts), y = new Array(nPts);
@@ -610,10 +611,10 @@ function resizeCanvas(canvas, container) {
 /* ═══════════════════════════════════════════════════════════════════════
    阶跃响应图
    ═══════════════════════════════════════════════════════════════════════ */
-function drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL) {
-  const container = document.getElementById('plotStep');
-  const { w, h, dpr } = resizeCanvas(canvasStep, container);
-  const ctx = ctxStep;
+function draw阶跃Plot(zeta, wn, kp, kd, ki, sysCL, sysOL) {
+  const container = document.getElementById('plot阶跃');
+  const { w, h, dpr } = resizeCanvas(canvas阶跃, container);
+  const ctx = ctx阶跃;
   const colors = getThemeColors();
   ctx.save(); ctx.scale(dpr, dpr);
 
@@ -627,8 +628,8 @@ function drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL) {
   const tMax = Math.max(8, Math.min(40, tsEst * 2.5));
 
   // 仿真闭环和开环响应
-  const resCL = simulateStep(sysCL, tMax, 800);
-  const resOL = sysOL ? simulateStep(sysOL, tMax, 800) : null;
+  const resCL = simulate阶跃(sysCL, tMax, 800);
+  const resOL = sysOL ? simulate阶跃(sysOL, tMax, 800) : null;
 
   const metrics = computeMetrics(resCL.t, resCL.y);
 
@@ -654,8 +655,8 @@ function drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL) {
   for (let i = 0; i <= tMax; i += nGrid > 4 ? 2 : 1) {
     ctx.beginPath(); ctx.moveTo(tx(i), margin.top); ctx.lineTo(tx(i), margin.top+ph); ctx.stroke();
   }
-  const yStep = (yMax - yMin) > 5 ? 0.5 : 0.25;
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep) {
+  const y阶跃 = (yMax - yMin) > 5 ? 0.5 : 0.25;
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃) {
     if (Math.abs(yv - 1) < 0.001) continue;
     ctx.beginPath(); ctx.moveTo(margin.left, ty(yv)); ctx.lineTo(margin.left+pw, ty(yv)); ctx.stroke();
   }
@@ -676,8 +677,8 @@ function drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL) {
     ctx.fillText(i.toFixed(0), tx(i), margin.top+ph+16);
   ctx.fillText('时间 [s]', margin.left+pw/2, margin.top+ph+34);
   ctx.textAlign = 'right';
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep)
-    ctx.fillText(yv.toFixed(yStep<0.5?2:1), margin.left-8, ty(yv)+4);
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃)
+    ctx.fillText(yv.toFixed(y阶跃<0.5?2:1), margin.left-8, ty(yv)+4);
   ctx.save();
   ctx.translate(14, margin.top+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('输出', 0, 0);
   ctx.restore();
@@ -718,7 +719,7 @@ function drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL) {
   if (metrics.ssErr > 0.5) mHtml += `<span class="metric" style="color:var(--orange)">稳态误差 ${metrics.ssErr.toFixed(1)}%</span>`;
   if (metrics.tr !== null) mHtml += `<span class="metric">上升 tᵣ ${metrics.tr.toFixed(2)}s</span>`;
   if (metrics.ts !== null) mHtml += `<span class="metric">调节 tₛ ${metrics.ts.toFixed(2)}s</span>`;
-  $('metricsStep').innerHTML = mHtml;
+  $('metrics阶跃').innerHTML = mHtml;
 
   ctx.restore(); // 撤销 DPR 缩放
   return { tMax, metrics, yMin, yMax };
@@ -762,11 +763,11 @@ function drawPZMap(zeta, wn, kp, kd, ki, sysCL) {
 
   // 网格
   ctx.strokeStyle = colors.grid; ctx.lineWidth = 0.5;
-  const gridStep = Math.max(1, Math.ceil(Math.max(maxRe, maxIm) / 6));
-  for (let i = Math.ceil(minRe/gridStep)*gridStep; i <= maxRe; i += gridStep) {
+  const grid阶跃 = Math.max(1, Math.ceil(Math.max(maxRe, maxIm) / 6));
+  for (let i = Math.ceil(minRe/grid阶跃)*grid阶跃; i <= maxRe; i += grid阶跃) {
     ctx.beginPath(); ctx.moveTo(px(i), 8); ctx.lineTo(px(i), h-8); ctx.stroke();
   }
-  for (let i = -Math.floor(maxIm/gridStep)*gridStep; i <= maxIm; i += gridStep) {
+  for (let i = -Math.floor(maxIm/grid阶跃)*grid阶跃; i <= maxIm; i += grid阶跃) {
     ctx.beginPath(); ctx.moveTo(8, py(i)); ctx.lineTo(w-8, py(i)); ctx.stroke();
   }
 
@@ -787,10 +788,10 @@ function drawPZMap(zeta, wn, kp, kd, ki, sysCL) {
   // 坐标标签
   ctx.fillStyle = colors.textDim; ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
   ctx.textAlign = 'center';
-  for (let i = Math.ceil(minRe/gridStep)*gridStep; i <= maxRe; i += gridStep)
+  for (let i = Math.ceil(minRe/grid阶跃)*grid阶跃; i <= maxRe; i += grid阶跃)
     if (i !== 0) ctx.fillText(i, px(i), cy+14);
   ctx.textAlign = 'right';
-  for (let i = -Math.floor(maxIm/gridStep)*gridStep; i <= maxIm; i += gridStep)
+  for (let i = -Math.floor(maxIm/grid阶跃)*grid阶跃; i <= maxIm; i += grid阶跃)
     if (i !== 0) ctx.fillText(i, cx-5, py(i)+4);
   ctx.fillText('实轴 Re', w - 30, cy + 14);
   ctx.fillText('虚轴 Im', cx - 5, 16);
@@ -962,7 +963,7 @@ function updateAll() {
   sysCL._wnEff = wnEff;
 
   // 绘图并刷新说明
-  const stepResult = drawStepPlot(zeta, wn, kp, kd, ki, sysCL, sysOL);
+  const stepResult = draw阶跃Plot(zeta, wn, kp, kd, ki, sysCL, sysOL);
   drawPZMap(zeta, wn, kp, kd, ki, sysCL);
   updateInsight(zeta, wn, kp, kd, ki, zetaEff, wnEff, isComplex, clPoles);
   updatePresetHighlight();

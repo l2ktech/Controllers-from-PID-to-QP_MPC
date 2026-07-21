@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,17 +169,17 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-1. For 2nd-order systems, why do some oscillate when you add a P controller while others don't?
-2. Why does increasing D remove the oscillation? And why does the oscillation come back if you increase D too much?
-3. When I is nonzero, where do the poles move as P is increased?
+1. 对于二阶系统，为什么添加 P 控制器后有些系统会振荡，而有些系统则不会？
+2. 为什么增加 D 可以消除振荡？如果 D 增大太多，为什么振荡会再次出现？
+3. 当 I 非零时，随着 P 的增加，极点会移动到哪里？
 </script>
 
 <script>
@@ -190,6 +208,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

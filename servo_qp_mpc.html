@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Servo Motor QP-MPC Controller — Quadratic Programming for Constrained Control</title>
+<title>伺服电机 QP-MPC 控制器 — 用于受约束控制的二次规划</title>
 <style>
 :root {
   --bg: #0d1117;
@@ -210,21 +210,28 @@ footer .note strong { color: var(--accent); }
   select { padding: 8px 12px; font-size: 0.875rem; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>先运行阶跃参考，再故意收紧电压或电流上限。它解决 LQR 指令超出执行器能力的问题：每个采样时刻求带盒约束的二次规划，只执行第一步；依赖模型、采样周期和求解时间。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 
 <header>
-  <h1>Servo Motor QP-MPC</h1>
-  <span class="badge">Quadratic Programming</span>
+  <h1>伺服电机 QP-MPC</h1>
+  <span class="badge">二次规划</span>
   <span class="subtitle">Constrained optimal control via Model Predictive Control with online QP solving</span>
 </header>
 
 <div class="main-grid">
 
-  <!-- ======= LEFT PANEL: Parameters ======= -->
+  <!-- ======= LEFT PANEL: 参数 ======= -->
   <div class="left-panel">
     <div class="panel-section">
-      <h3>Motor Model</h3>
+      <h3>电机模型</h3>
       <div class="param-row"><label>J</label><input type="range" id="param-J" min="0.0001" max="0.1" step="0.0001" value="0.001"><span class="val" id="val-J">0.0010</span></div>
       <div class="param-row"><label>b</label><input type="range" id="param-b" min="0.001" max="0.5" step="0.001" value="0.01"><span class="val" id="val-b">0.010</span></div>
       <div class="param-row"><label>K<sub>t</sub></label><input type="range" id="param-Kt" min="0.01" max="1" step="0.01" value="0.1"><span class="val" id="val-Kt">0.10</span></div>
@@ -234,8 +241,8 @@ footer .note strong { color: var(--accent); }
     </div>
 
     <div class="panel-section">
-      <h3>MPC Settings</h3>
-      <div class="param-row"><label>Horizon N</label><input type="range" id="param-N" min="3" max="30" step="1" value="10"><span class="val" id="val-N">10</span></div>
+      <h3>MPC 设置</h3>
+      <div class="param-row"><label>预测时域 N</label><input type="range" id="param-N" min="3" max="30" step="1" value="10"><span class="val" id="val-N">10</span></div>
       <div class="param-row"><label>T<sub>s</sub> (ms)</label><input type="range" id="param-Ts" min="1" max="50" step="1" value="1"><span class="val" id="val-Ts">1</span></div>
       <div class="param-row"><label>Q<sub>pos</sub></label><input type="range" id="param-Qp" min="1" max="1000" step="1" value="100"><span class="val" id="val-Qp">100</span></div>
       <div class="param-row"><label>Q<sub>vel</sub></label><input type="range" id="param-Qv" min="0" max="100" step="0.1" value="1"><span class="val" id="val-Qv">1.0</span></div>
@@ -243,29 +250,29 @@ footer .note strong { color: var(--accent); }
     </div>
 
     <div class="panel-section">
-      <h3>Constraints</h3>
+      <h3>约束</h3>
       <div class="param-row"><label>V<sub>max</sub></label><input type="range" id="param-Vmax" min="1" max="48" step="0.1" value="12"><span class="val" id="val-Vmax">12.0</span></div>
       <div class="param-row"><label>I<sub>max</sub></label><input type="range" id="param-Imax" min="0.1" max="10" step="0.1" value="3"><span class="val" id="val-Imax">3.0</span></div>
     </div>
 
     <div class="panel-section">
-      <h3>Reference</h3>
+      <h3>参考输入</h3>
       <select id="param-ref-type">
-        <option value="step" selected>Step</option>
-        <option value="square">Square Wave</option>
-        <option value="sine">Sine Wave</option>
+        <option value="step" selected>阶跃</option>
+        <option value="square">方波</option>
+        <option value="sine">正弦波</option>
       </select>
       <div class="param-row" style="margin-top:8px"><label>Amp</label><input type="range" id="param-amp" min="0.1" max="5" step="0.1" value="1"><span class="val" id="val-amp">1.0</span></div>
       <div class="param-row" id="freq-row" style="display:none"><label>Freq</label><input type="range" id="param-freq" min="0.1" max="5" step="0.1" value="1"><span class="val" id="val-freq">1.0</span></div>
     </div>
 
     <div class="btn-row">
-      <button class="btn accent" id="btn-start">▶ Start</button>
-      <button class="btn" id="btn-pause">⏸ Pause</button>
-      <button class="btn" id="btn-reset">↺ Reset</button>
+      <button class="btn accent" id="btn-start">▶ 开始</button>
+      <button class="btn" id="btn-pause">⏸ 暂停</button>
+      <button class="btn" id="btn-reset">↺ 重置</button>
     </div>
     <div class="param-row" style="margin-top:8px">
-      <label>Speed</label>
+      <label>速度</label>
       <input type="range" id="param-speed" min="0.1" max="5" step="0.1" value="1">
       <span class="val" id="val-speed">1.0×</span>
     </div>
@@ -275,7 +282,7 @@ footer .note strong { color: var(--accent); }
   <div class="center-panel">
     <div class="chart-container" style="flex:3">
       <canvas id="chart-pos"></canvas>
-      <div class="chart-label">Position Tracking θ(t) [rad]</div>
+      <div class="chart-label">位置跟踪 θ(t) [rad]</div>
       <div class="chart-legend">
         <span class="legend-item"><span class="legend-dot" style="background:var(--ref)"></span>Ref</span>
         <span class="legend-item"><span class="legend-dot" style="background:var(--qp)"></span>QP-MPC</span>
@@ -284,7 +291,7 @@ footer .note strong { color: var(--accent); }
     </div>
     <div class="chart-container" style="flex:2">
       <canvas id="chart-ctrl"></canvas>
-      <div class="chart-label">Control Input V(t) [V]</div>
+      <div class="chart-label">控制输入 V(t) [V]</div>
       <div class="chart-legend">
         <span class="legend-item"><span class="legend-dot" style="background:var(--qp)"></span>QP-MPC</span>
         <span class="legend-item"><span class="legend-dot" style="background:var(--lqr)"></span>LQR</span>
@@ -293,7 +300,7 @@ footer .note strong { color: var(--accent); }
     </div>
     <div class="chart-container" style="flex:2">
       <canvas id="chart-curr"></canvas>
-      <div class="chart-label">Motor Current i(t) [A]</div>
+      <div class="chart-label">Motor 电流 i(t) [A]</div>
       <div class="chart-legend">
         <span class="legend-item"><span class="legend-dot" style="background:var(--qp)"></span>QP-MPC</span>
         <span class="legend-item"><span class="legend-dot" style="background:var(--lqr)"></span>LQR</span>
@@ -306,24 +313,24 @@ footer .note strong { color: var(--accent); }
   <div class="right-panel">
     <div class="motor-viz">
       <canvas id="motor-canvas" width="200" height="140"></canvas>
-      <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:4px">Motor Shaft Position</div>
+      <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:4px">电机轴位置</div>
     </div>
 
-    <div class="constraint-indicator inactive" id="constraint-badge">No constraints active</div>
+    <div class="constraint-indicator inactive" id="constraint-badge">当前没有激活约束</div>
 
     <div class="metrics">
-      <div class="metric"><div class="label">Position</div><div class="value" id="met-pos">0.000</div><div class="unit">rad</div></div>
-      <div class="metric"><div class="label">Velocity</div><div class="value" id="met-vel">0.000</div><div class="unit">rad/s</div></div>
-      <div class="metric"><div class="label">Current</div><div class="value" id="met-cur">0.000</div><div class="unit">A</div></div>
-      <div class="metric"><div class="label">Voltage</div><div class="value" id="met-volt">0.000</div><div class="unit">V</div></div>
+      <div class="metric"><div class="label">位置</div><div class="value" id="met-pos">0.000</div><div class="unit">rad</div></div>
+      <div class="metric"><div class="label">速度</div><div class="value" id="met-vel">0.000</div><div class="unit">rad/s</div></div>
+      <div class="metric"><div class="label">电流</div><div class="value" id="met-cur">0.000</div><div class="unit">A</div></div>
+      <div class="metric"><div class="label">电压</div><div class="value" id="met-volt">0.000</div><div class="unit">V</div></div>
     </div>
 
     <div class="qp-info" id="qp-info">
-      <div><span class="label">QP horizon</span><span id="qp-N">10</span></div>
-      <div><span class="label">Active bounds</span><span id="qp-active">0</span></div>
-      <div><span class="label">QP iterations</span><span id="qp-iters">0</span></div>
-      <div><span class="label">QP time</span><span id="qp-time">0.00 ms</span></div>
-      <div><span class="label">Cost J</span><span id="qp-cost">0.000</span></div>
+      <div><span class="label">QP 预测时域</span><span id="qp-N">10</span></div>
+      <div><span class="label">激活的边界</span><span id="qp-active">0</span></div>
+      <div><span class="label">QP 迭代次数</span><span id="qp-iters">0</span></div>
+      <div><span class="label">QP 求解时间</span><span id="qp-time">0.00 ms</span></div>
+      <div><span class="label">代价 J</span><span id="qp-cost">0.000</span></div>
     </div>
   </div>
 </div>
@@ -475,7 +482,7 @@ function motorDerivatives(motor, x, u) {
   return dx;
 }
 
-function motorStepRK4(motor, x, u, dt) {
+function motor阶跃RK4(motor, x, u, dt) {
   const k1 = motorDerivatives(motor, x, u);
   const x2 = [x[0]+0.5*dt*k1[0], x[1]+0.5*dt*k1[1], x[2]+0.5*dt*k1[2]];
   const k2 = motorDerivatives(motor, x2, u);
@@ -636,7 +643,7 @@ function solveBoxQP(H, f, lb, ub, maxIter, x0) {
   return { x, iter: iter + 1, activeBounds };
 }
 
-class QPMPCController {
+class QPMPC控制器 {
   constructor(Ad, Bd, Qdiag, Rval, N, umin, umax) {
     this.Ad = Ad; this.Bd = Bd;
     this.Qdiag = Qdiag; this.Rval = Rval;
@@ -749,7 +756,7 @@ let simState = {
   qpTime: 0,
 };
 
-function resetSimulation() {
+function reset仿真() {
   simState.t = 0;
   simState.x = new Float64Array([0, 0, 0]);
   simState.x_lqr = new Float64Array([0, 0, 0]);
@@ -893,7 +900,7 @@ function drawChart(chart, history, series, ylabel, ymin, ymax, extraLines, predi
     ctx.restore();
   }
 
-  // Current time cursor
+  // 电流 time cursor
   if (simState.history.t.length > 0) {
     const tNow = simState.history.t[simState.history.t.length - 1];
     const cx = margin.left + pw * (tNow / tMax);
@@ -945,7 +952,7 @@ function drawMotor() {
     ctx.fillRect(cx + Math.cos(a) * 35 - 1, cy + Math.sin(a) * 35 - 1, 2, 2);
   }
 
-  // Position label
+  // 位置 label
   ctx.fillStyle = '#e6edf3'; ctx.font = '12px monospace'; ctx.textAlign = 'center';
   const posDeg = ((angle % (2*Math.PI)) * 180 / Math.PI).toFixed(0);
   ctx.fillText(posDeg + '°', cx, cy + 40);
@@ -955,16 +962,16 @@ function drawMotor() {
 let motor, mpc;
 let lastParamHash = '';
 
-function buildControllers() {
+function build控制器s() {
   const p = getParams();
   const model = buildMotorModel(p);
   const { Ad, Bd } = discretizeEuler(model.Ac, model.Bc, p.Ts);
   const Qdiag = [p.Qpos, p.Qvel, 0.01];
-  const mpcCtrl = new QPMPCController(Ad, Bd, Qdiag, p.Rval, p.N, -p.Vmax, p.Vmax);
+  const mpcCtrl = new QPMPC控制器(Ad, Bd, Qdiag, p.Rval, p.N, -p.Vmax, p.Vmax);
   return { model, mpc: mpcCtrl, params: p };
 }
 
-function stepSimulation(dt) {
+function step仿真(dt) {
   const p = getParams();
   const ref = referenceSignal(simState.t, p);
   const xref = new Float64Array([ref, 0, 0]);
@@ -972,7 +979,7 @@ function stepSimulation(dt) {
   // Rebuild if params changed
   const hash = JSON.stringify(p);
   if (hash !== lastParamHash) {
-    const c = buildControllers();
+    const c = build控制器s();
     motor = c.model; mpc = c.mpc; lastParamHash = hash;
   }
 
@@ -982,7 +989,7 @@ function stepSimulation(dt) {
   const qpTime = performance.now() - t0;
 
   const u_qp = Math.max(-p.Vmax, Math.min(p.Vmax, ctrl.u_qp));
-  const x_qp_next = motorStepRK4(motor, simState.x, u_qp, dt);
+  const x_qp_next = motor阶跃RK4(motor, simState.x, u_qp, dt);
 
   // ---- LQR: compute and apply unconstrained control (separate simulation) ----
   const xerr_lqr = new Float64Array(3);
@@ -991,7 +998,7 @@ function stepSimulation(dt) {
   // Allow LQR to exceed constraints (3x margin) so we can see the violation;
   // a real system would saturate, but we show the raw command for comparison
   const u_lqr_applied = Math.max(-p.Vmax * 3, Math.min(p.Vmax * 3, u_lqr));
-  const x_lqr_next = motorStepRK4(motor, simState.x_lqr, u_lqr_applied, dt);
+  const x_lqr_next = motor阶跃RK4(motor, simState.x_lqr, u_lqr_applied, dt);
 
   // ---- Advance both simulations ----
   simState.x = x_qp_next;
@@ -1032,7 +1039,7 @@ function renderAll() {
   const tMax = tData.length > 1 ? tData[tData.length - 1] : 6;
   const tMin = Math.max(0, tMax - 6);
 
-  // Position chart with prediction horizon
+  // 位置 chart with prediction horizon
   const predData = simState.lastControl.pred_positions && simState.lastControl.pred_positions.length > 0 ? {
     positions: simState.lastControl.pred_positions,
     tNow: simState.t,
@@ -1053,7 +1060,7 @@ function renderAll() {
     { value: -p.Vmax, color: 'rgba(248,81,73,0.5)', width: 1, dash: [4, 4] },
   ]);
 
-  // Current chart
+  // 电流 chart
   drawChart(chartCurr, hist, [
     { key: 'curr_qp', color: '#00bcd4', width: 2.0 },
     { key: 'curr_lqr', color: '#f0883e', width: 1.2 },
@@ -1079,7 +1086,7 @@ function renderAll() {
     badge.textContent = `${active} constraint${active>1?'s':''} active`;
     badge.className = 'constraint-indicator active';
   } else {
-    badge.textContent = 'No constraints active';
+    badge.textContent = '当前没有激活约束';
     badge.className = 'constraint-indicator inactive';
   }
 
@@ -1107,10 +1114,10 @@ function gameLoop(timestamp) {
   // Cap to prevent spiral of death
   if (elapsed > 0.1) elapsed = 0.1;
 
-  // Step simulation
+  // 阶跃 simulation
   let simTime = 0;
   while (simTime < elapsed) {
-    stepSimulation(simDt);
+    step仿真(simDt);
     simTime += simDt;
   }
 
@@ -1118,26 +1125,26 @@ function gameLoop(timestamp) {
   animFrameId = requestAnimationFrame(gameLoop);
 }
 
-function startSimulation() {
+function start仿真() {
   if (simState.running) return;
   simState.running = true;
   lastFrameTime = null;
   animFrameId = requestAnimationFrame(gameLoop);
-  document.getElementById('btn-start').textContent = '▶ Running...';
+  document.getElementById('btn-start').textContent = '▶ 运行中...';
 }
 
-function pauseSimulation() {
+function pause仿真() {
   simState.running = false;
   if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
-  document.getElementById('btn-start').textContent = '▶ Start';
+  document.getElementById('btn-start').textContent = '▶ 开始';
 }
 
 // ======================== UI BINDINGS ========================
-document.getElementById('btn-start').addEventListener('click', startSimulation);
-document.getElementById('btn-pause').addEventListener('click', pauseSimulation);
+document.getElementById('btn-start').addEventListener('click', start仿真);
+document.getElementById('btn-pause').addEventListener('click', pause仿真);
 document.getElementById('btn-reset').addEventListener('click', () => {
-  pauseSimulation();
-  resetSimulation();
+  pause仿真();
+  reset仿真();
   lastParamHash = ''; // force rebuild
   renderAll();
 });
@@ -1165,8 +1172,8 @@ for (const id of paramIds) {
 document.getElementById('param-ref-type').addEventListener('change', () => {
   const type = document.getElementById('param-ref-type').value;
   document.getElementById('freq-row').style.display = (type === 'sine' || type === 'square') ? 'flex' : 'none';
-  pauseSimulation();
-  resetSimulation();
+  pause仿真();
+  reset仿真();
   lastParamHash = '';
   renderAll();
 });
@@ -1180,7 +1187,7 @@ window.addEventListener('resize', () => {
 // ======================== INITIALIZATION ========================
 function init() {
   chartPos.resize(); chartCtrl.resize(); chartCurr.resize();
-  const c = buildControllers();
+  const c = build控制器s();
   motor = c.model; mpc = c.mpc; lastParamHash = JSON.stringify(c.params);
   renderAll();
 }

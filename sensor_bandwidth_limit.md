@@ -1,12 +1,12 @@
-# Sensor Bandwidth: The Hard Ceiling You Can't Design Around
+# 传感器带宽：设计中无法绕过的硬天花板
 
-**Every controller assumes it sees the truth. A bandlimited sensor sees a filtered version of reality. The gap between truth and measurement is not just a nuisance — it introduces a hidden positive feedback loop that puts an absolute, non-negotiable ceiling on achievable closed-loop bandwidth. If you can't measure it, you can't control it.**
+**每个控制者都假设自己看到了真相。带宽有限的传感器看到的是现实的过滤版本。真相与测量之间的差距不仅仅是一个麻烦——它引入了一个隐藏的正反馈循环，为可实现的 闭环 带宽设置了绝对的、不可协商的上限。如果你无法测量它，你就无法控制它。**
 
 ---
 
-## 1. The assumption you didn't know you were making
+## 1. 你不知道自己在做的假设
 
-The standard unity-feedback block diagram is:
+标准统一反馈框图是：
 
 ```
     r ──→(+)──→ C(s) ──→ G(s) ──→ y
@@ -14,11 +14,11 @@ The standard unity-feedback block diagram is:
           └────────────────────────┘
 ```
 
-Implicit in this picture: the feedback path has transfer function $H(s) = 1$. The sensor reports the true output $y(t)$ instantly, perfectly, at all frequencies.
+该图中隐含：反馈路径具有传递函数 $H(s) = 1$。传感器在所有频率下立即、完美地报告真实输出 $y(t)$。
 
-This assumption is wrong. Every real sensor is bandlimited. An incremental encoder misses high-frequency velocity fluctuations because it quantizes position in discrete counts and updates at a finite rate. An IMU's accelerometer rolls off above a few hundred Hz. A camera-based tracking system has a frame rate — a hard sampling limit. A thermocouple has a thermal time constant that low-pass-filters the true temperature.
+这个假设是错误的。每个真实的传感器都是带限的。增量编码器会错过高频速度波动，因为它以离散计数量化位置并以有限速率更新。 IMU 的加速度计会在几百赫兹以上衰减。基于摄像头的跟踪系统有一个帧速率——硬采样限制。热电偶具有热时间常数，可以对真实温度进行低通滤波。
 
-The more honest block diagram is:
+更诚实的框图是：
 
 ```
     r ──→(+)──→ C(s) ──→ G(s) ──→ y
@@ -26,325 +26,325 @@ The more honest block diagram is:
           └──── H(s) ◄─────────────┘
 ```
 
-where $H(s)$ is the sensor dynamics. Conventionally we analyze $T(s) = \frac{GC}{1+GCH}$ and think "close enough to unity feedback as long as $H(s) \approx 1$ within the loop bandwidth." This is dangerously incomplete. The moment you ask *what happens when you try to push bandwidth beyond what the sensor can resolve*, a qualitatively different mechanism appears.
+其中 $H(s)$ 是传感器动态。按照惯例，我们分析 $T(s) = \frac{GC}{1+GCH}$ 并认为“只要 $H(s) \approx 1$ 在环路带宽内，就足够接近统一反馈”。这是危险的不完整。当您问“当您尝试将带宽超出传感器可以解析的范围时会发生什么”时，就会出现一种性质不同的机制。
 
 ---
 
-## 2. The derivation: a hidden positive feedback loop
+## 2.推导：隐藏的正反馈循环
 
-Start with the block diagram. The controller sees not the true error $e = r - y$, but the *measured* error $e_m = r - H(s) y$:
+从框图开始。控制器看到的不是真正的错误 $e = r - y$，而是*测量的*错误 $e_m = r - H(s) y$：
 
 $$u = C(s) \cdot e_m = C(s) \big(r - H(s) y\big)$$
 
-The plant responds:
+被控对象 响应：
 
 $$y = G(s) \cdot u = G(s) C(s) \big(r - H(s) y\big)$$
 
-Now rewrite the error signal in terms of the *true* output $y$:
+现在根据“true”输出 $y$ 重写错误信号：
 
 $$y = G C \big(r - y - (H-1)y\big) = G C (r - y) - G C (H-1) y$$
 
-The first term $G C (r-y)$ is the familiar negative feedback. The second term $- G C (H-1) y$ is what the sensor's imperfection injects. Rearranging to isolate $y$ in terms of the true error $E(s) = R(s) - Y(s)$:
+第一个术语 $G C (r-y)$ 是熟悉的负反馈。第二项 $- G C (H-1) y$ 是传感器缺陷注入的内容。根据真实错误 $E(s) = R(s) - Y(s)$ 重新排列以隔离 $y$：
 
 $$y = \frac{G C}{1 + G C (H-1)} \cdot (r - y) \triangleq G_{\text{eq}}(s) \cdot E(s)$$
 
-This is the key result. The equivalent forward-path transfer function $G_{\text{eq}}(s)$ that the true error "sees" is:
+这是关键结果。真正的错误“看到”的等效前向路径传递函数 $G_{\text{eq}}(s)$ 是：
 
 $$\boxed{G_{\text{eq}}(s) = \frac{G C}{1 + G C \cdot (H(s) - 1)}}$$
 
-When $H(s) = 1$ (perfect sensor), $H-1 = 0$, and $G_{\text{eq}} = G C$ — the familiar open-loop transfer function. When $H(s) \neq 1$, the denominator contains a term that fundamentally alters the dynamics.
+当 $H(s) = 1$（完美传感器）、$H-1 = 0$ 和 $G_{\text{eq}} = G C$ — 熟悉的 开环 传递函数时。当 $H(s) \neq 1$ 时，分母包含一个从根本上改变动态的项。
 
 ---
 
-## 3. The low-pass sensor: where the ceiling comes from
+## 3. 低通传感器：天花板来自哪里
 
-Now model the sensor as a first-order low-pass filter with bandwidth $\omega_s$:
+现在将传感器建模为带宽为 $\omega_s$ 的一阶低通滤波器：
 
 $$H(s) = \frac{\omega_s}{s + \omega_s}$$
 
-Then:
+然后：
 
 $$H(s) - 1 = \frac{\omega_s}{s + \omega_s} - 1 = \frac{-s}{s + \omega_s}$$
 
-The term $H(s) - 1$ is a **high-pass filter** — negative of one, specifically. Substitute into $G_{\text{eq}}$:
+术语 $H(s) - 1$ 是一个**高通滤波器**——具体来说，是负数。代入$G_{\text{eq}}$：
 
 $$\boxed{G_{\text{eq}}(s) = \frac{G C}{1 - G C \cdot \frac{s}{s + \omega_s}}}$$
 
-Look at the denominator: $1 - G C \cdot (\text{high-pass})$. The **minus sign** is the critical detail. For $H(s)=1$, the denominator would be $1$. With a bandlimited sensor, the denominator becomes $1$ minus a term that grows with frequency. This is a **positive feedback loop** in the equivalent forward path.
+看分母：$1 - G C \cdot (\text{high-pass})$。 **减号**是关键细节。对于 $H(s)=1$，分母为 $1$。对于带宽受限的传感器，分母变为 $1$ 减去随频率增加的项。这是等效前向路径中的**正反馈循环**。
 
-To see this clearly, consider a simple plant-controller pair where $G C$ is a pure gain $K$ at some frequency:
+为了清楚地看到这一点，请考虑一个简单的 被控对象 控制器对，其中 $G C$ 是某个频率下的纯增益 $K$：
 
-- **Low frequencies** ($s \ll \omega_s$): the high-pass term $\frac{s}{s+\omega_s} \approx 0$. $G_{\text{eq}} \approx G C$. The sensor tracks perfectly. Normal feedback.
-- **At** $s = \omega_s$: $\frac{s}{s+\omega_s} = \frac{j\omega_s}{j\omega_s + \omega_s} = \frac{j}{1+j} = 0.5 + 0.5j$. The magnitude is $1/\sqrt{2} \approx 0.707$. $G_{\text{eq}} = \frac{K}{1 - 0.707 K}$. If $K > 1/0.707 \approx 1.41$, the denominator magnitude drops below 1 — effective gain increases.
-- **High frequencies** ($s \gg \omega_s$): $\frac{s}{s+\omega_s} \approx 1$. $G_{\text{eq}} \approx \frac{K}{1 - K}$. **If $K > 1$, the denominator becomes negative or vanishingly small.** The equivalent forward gain blows up. This is positive feedback: the controller pushes, sees nothing (sensor rolled off), pushes harder based on stale information, and the loop destabilizes.
+- **低频** ($s \ll \omega_s$)：高通项 $\frac{s}{s+\omega_s} \approx 0$。 $G_{\text{eq}} \approx G C$。传感器完美追踪。正常反馈。
+- **在** $s = \omega_s$：$\frac{s}{s+\omega_s} = \frac{j\omega_s}{j\omega_s + \omega_s} = \frac{j}{1+j} = 0.5 + 0.5j$。大小为 $1/\sqrt{2} \approx 0.707$。 $G_{\text{eq}} = \frac{K}{1 - 0.707 K}$。如果 $K > 1/0.707 \approx 1.41$，则分母幅度降至 1 以下 — 有效增益增加。
+- **高频** ($s \gg \omega_s$)：$\frac{s}{s+\omega_s} \approx 1$。 $G_{\text{eq}} \approx \frac{K}{1 - K}$。 **如果 $K > 1$，分母变为负值或小到几乎为零。** 等效的前向增益会爆炸。这是正反馈：控制器推动，什么也看不到（传感器滚落），根据过时的信息更用力地推动，并且循环不稳定。
 
-The sensor bandwidth $\omega_s$ is not a gradual roll-off you can compensate with more controller gain. It is a mathematical singularity: as $G C$ approaches 1 at frequencies above $\omega_s$, $G_{\text{eq}}$ approaches infinity. No amount of controller design can remove the $(1 - G C)$ term in the denominator — it is baked into the physics of measuring through a bandlimited channel.
+传感器带宽 $\omega_s$ 不是逐渐滚降，您可以用更多控制器增益进行补偿。这是一个数学奇点：当 $G C$ 在高于 $\omega_s$ 的频率处接近 1 时，$G_{\text{eq}}$ 接近无穷大。再多的控制器设计也无法消除分母中的 $(1 - G C)$ 项——它融入了通过带限通道进行测量的物理原理中。
 
 ---
 
-## 4. Phase margin: the casualty you'll see first
+## 4. 相位裕度：你首先看到的伤亡
 
-The positive feedback mechanism attacks phase margin before it attacks gain margin. Here's why.
+正反馈机制在攻击增益裕度之前先攻击相位裕度。原因如下。
 
-Write the loop transfer function with the sensor included, in standard feedback form. The closed-loop transfer function from reference to output is:
+以标准反馈形式编写包含传感器的循环传递函数。从参考到输出的 闭环 传递函数为：
 
 $$T(s) = \frac{G C}{1 + G C H}$$
 
-At the gain crossover frequency $\omega_c$ where $|G C H| = 1$, the phase margin is:
+在增益交叉频率 $\omega_c$ 处，其中$|GCH|= 1$，相位裕度为：
 
 $$\text{PM} = 180^\circ + \angle (G C H)$$
 
-For a controller designed assuming $H=1$, the intended phase at crossover is $\angle(G C)$. With the sensor, the actual phase is $\angle(G C) + \angle(H)$. Since $H(s)$ is a low-pass filter, it contributes negative phase:
+对于假设 $H=1$ 设计的控制器，交叉时的预期相位是 $\angle(G C)$。对于传感器，实际相位为$\angle(G C) + \angle(H)$。由于 $H(s)$ 是一个低通滤波器，因此它贡献负相位：
 
 $$\angle H(j\omega) = -\arctan(\omega / \omega_s)$$
 
-At frequencies approaching $\omega_s$, the sensor saps $45^\circ$ of phase margin. At $\omega = 2\omega_s$, it saps $63^\circ$. A controller designed for $60^\circ$ PM with a perfect sensor will have **negative phase margin** — it will oscillate — if the crossover is pushed anywhere near $\omega_s$.
+当频率接近 $\omega_s$ 时，传感器会消耗 $45^\circ$ 的相位裕度。在$\omega = 2\omega_s$，它削弱了$63^\circ$。为 $60^\circ$ PM 设计的具有完美传感器的控制器将具有**负相位裕度** - 如果将分频器推到 $\omega_s$ 附近的任何位置，它将发生振荡。
 
-This means $\omega_s$ is an **absolute ceiling** on achievable crossover frequency. In practice, to maintain at least $45^\circ$ of phase margin, you must keep:
+这意味着 $\omega_s$ 是可实现交叉频率的**绝对上限**。实际上，为了保持至少 $45^\circ$ 的相位裕度，您必须保持：
 
 $$\boxed{\omega_c \leq \frac{\omega_s}{2}}$$
 
-and even that assumes the sensor has no additional delay. If the sensor also has a transport delay (camera frame latency, communication bus), the ceiling drops further. For a sensor with bandwidth $\omega_s$ and delay $\tau$, the phase at frequency $\omega$ is:
+即使这样，也假设传感器没有额外的延迟。如果传感器还存在传输延迟（相机帧延迟、通信总线），则上限会进一步下降。对于带宽 $\omega_s$ 和延迟 $\tau$ 的传感器，频率 $\omega$ 处的相位为：
 
 $$\angle H(j\omega) = -\arctan(\omega/\omega_s) - \omega \tau$$
 
-The delay term is linear in frequency — it kills phase margin at high frequencies far more aggressively than the low-pass roll-off alone.
+延迟项在频率上是线性的——它比单独的低通滚降更严重地破坏高频下的相位裕度。
 
 ---
 
-## 5. The physical intuition: information theory meets control
+## 5. 物理直觉：信息论与控制的结合
 
-Claude Shannon taught us that a communication channel has a capacity — a maximum rate of information transmission. Norbert Wiener connected this to control decades earlier. The feedback path *is* a communication channel: it carries information about the plant's state to the controller. If the channel is bandlimited to $\omega_s$, the controller cannot receive state information above that frequency.
+克劳德·香农告诉我们，通信信道有容量——信息传输的最大速率。诺伯特·维纳 (Norbert Wiener) 几十年前就将其连接到了控制系统。反馈路径*是*一个通信通道：它将有关 被控对象 状态的信息传递给控制器​​。如果通道的带宽限制为 $\omega_s$，则控制器无法接收高于该频率的状态信息。
 
-When the controller injects energy above $\omega_s$, three things happen simultaneously:
+当控制器注入高于 $\omega_s$ 的能量时，会同时发生三件事：
 
-1. **The sensor doesn't see it.** The controller's own high-frequency output is invisible in the feedback signal. From the controller's perspective, the plant appears unresponsive — leading it to push harder.
+1. **传感器看不到它。** 控制器自身的高频输出在反馈信号中是不可见的。从控制器的角度来看，被控对象 似乎没有反应——导致它更加用力地推动。
 
-2. **The phase lag makes the controller push at the wrong time.** Even the attenuated high-frequency content that does reach the controller arrives with a phase delay. The controller responds to the *past* state, applying correction when it's too late — turning negative feedback into positive feedback.
+2. **相位滞后使控制器在错误的时间推动。** 即使到达控制器的衰减高频内容也会出现相位延迟。控制器对“过去”状态做出响应，在为时已晚时进行修正——将负反馈转变为正反馈。
 
-3. **The equivalent forward gain diverges.** As shown in §3, $G_{\text{eq}}$ grows without bound as $G C$ approaches 1 above $\omega_s$. The loop doesn't just become less stable — it becomes actively regenerative at those frequencies.
+3. **等效正向增益发散。** 如第 3 节所示，当 $G C$ 接近 1（高于 $\omega_s$）时，$G_{\text{eq}}$ 会无限增长。环路不仅变得不太稳定，而且在这些频率下它会变得积极再生。
 
-This is why you cannot "design your way out" of a slow sensor. No control algorithm — PID, LQR, H∞, MPC, nonlinear MPC — can compensate for information that doesn't reach the controller. The sensor bandwidth is a fundamental limit, not an engineering trade-off.
+这就是为什么你不能“设计出摆脱慢速传感器的方法”。没有任何控制算法（PID、LQR、H∞、MPC、非线性 MPC）可以补偿未到达控制器的信息。传感器带宽是一个基本限制，而不是工程权衡。
 
 ---
 
-## 6. Practical ceilings in real systems
+## 6. 实际系统中的实用上限
 
-| Sensor type | Typical $\omega_s$ | Maximum $\omega_c$ (PM ≥ 45°) | Implication |
+|传感器类型|典型$\omega_s$|最大 $\omega_c$ (PM ≥ 45°)|含义|
 |------------|-------------------|-------------------------------|-------------|
-| Motor encoder (incremental, 4096 CPR, 6000 RPM) | ~2 kHz via velocity estimation | ~1 kHz | Fine for most servo loops |
-| MEMS IMU (accelerometer) | 200–500 Hz (internal LPF) | 100–250 Hz | Limits aggressive drone attitude control |
-| MEMS IMU (gyroscope) | 100–250 Hz | 50–125 Hz | Yaw control bandwidth ceiling |
-| Camera tracking (60 fps) | ~30 Hz (Nyquist) + rendering delay | ~10 Hz | Visual servoing must run at very low bandwidth |
-| Camera tracking (30 fps) | ~15 Hz + delay | ~5 Hz | Barely usable for feedback; feedforward required |
-| Thermocouple (sheathed, τ ≈ 1s) | ~1 rad/s | ~0.5 rad/s | Temperature loops are slow by physics, not by choice |
-| Strain gauge load cell (with mechanical resonance) | ~5 kHz (mechanical) | ~1 kHz (must avoid exciting resonance) | Sensor dynamics and structural dynamics couple |
+|电机编码器（增量式，4096 CPR，6000 RPM）|~2 kHz 通过速度估计|〜1kHz|适用于大多数伺服环路|
+|MEMS IMU（加速度计）|200–500 Hz（内部低通滤波器）|100–250 赫兹|限制激进的无人机姿态控制|
+|MEMS IMU（陀螺仪）|100–250 赫兹|50–125 赫兹|偏航控制带宽上限|
+|相机跟踪（60 fps）|~30 Hz（奈奎斯特）+ 渲染延迟|〜10赫兹|视觉伺服必须在非常低的带宽下运行|
+|相机跟踪（30 fps）|~15 Hz + 延迟|〜5赫兹|几乎无法用于反馈；需要 前馈|
+|热电偶（带护套，τ ≈ 1s）|~1 弧度/秒|~0.5 弧度/秒|温度环变慢是物理原因造成的，而不是选择造成的|
+|应变式称重传感器（带机械共振）|~5 kHz（机械）|~1 kHz（必须避免激发共振）|传感器动力学和结构动力学耦合|
 
-In every case, the sensor — not the actuator, not the processor, not the control algorithm — sets the hard ceiling.
+在每种情况下，传感器（而不是执行器、处理器、控制算法）设定了硬上限。
 
 ---
 
-## 7. What you can do about it
+## 7. 你能做些什么
 
-You can't break Shannon's law, but you can work within it.
+你不能违反香农定律，但你可以在其范围内工作。
 
-### 7.1 Model the sensor in the design
+### 7.1 对设计中的传感器进行建模
 
-Stop assuming $H(s) = 1$. Include the sensor transfer function in your loop analysis:
+停止假设 $H(s) = 1$。在循环分析中包含传感器传递函数：
 
 $$T(s) = \frac{G C}{1 + G C H}$$
 
-Design the controller for the *actual* loop, not the idealized one. The sensor's phase lag becomes part of the plant from the controller's perspective. You'll get a lower achievable bandwidth, but the design will be honest — it won't oscillate at the crossover you thought was safe.
+为*实际*循环设计控制器，而不是理想化循环。从控制器的角度来看，传感器的相位滞后成为 被控对象 的一部分。您将获得较低的可实现带宽，但设计将是诚实的 - 它不会在您认为安全的交叉处振荡。
 
-### 7.2 Separate sensing for different loops
+### 7.2 不同回路的单独传感
 
-Cascaded control provides a natural solution. The inner loop (current, velocity) uses a fast sensor (shunt resistor, encoder). The outer loop (position, visual tracking) uses a slower sensor (camera). The inner loop rejects disturbances at high frequency; the outer loop only corrects low-frequency drift. This is exactly why cascaded motor drives work — the position sensor can be slow because the velocity loop handles the fast stuff. See `cascaded_control.md` §6.6 for the discrete-time companion constraint.
+级联控制提供了一个自然的解决方案。内环（电流、速度）使用快速传感器（分流电阻、编码器）。外环（位置、视觉跟踪）使用较慢的传感器（相机）。内环抑制高频干扰；外环仅校正低频漂移。这正是级联电机驱动器工作的原因——位置传感器可能很慢，因为速度环处理快速的东西。有关离散时间伴随约束，请参阅 `cascaded_control.md` §6.6。
 
-### 7.3 Use an observer to fuse multiple sensors
+### 7.3 使用 观测器 融合多个传感器
 
-A Kalman filter (or Luenberger observer) can combine a fast-but-noisy sensor with a slow-but-accurate one. The IMU provides high-rate acceleration; the camera provides low-rate absolute position. The observer estimates the state at the fast rate, using the slow measurement as a correction. The observer *predicts* between slow measurements using the plant model. This is standard in drone flight controllers and robot state estimation.
+卡尔曼滤波器（或 Luenberger 观测器）可以将快速但嘈杂的传感器与缓慢但准确的传感器结合起来。 IMU提供高速率加速度；相机提供低速率绝对位置。 观测器 以快速速率估计状态，并使用慢速测量作为校正。 观测器 使用 被控对象 模型“预测”慢速测量之间的情况。这是无人机飞行控制器和机器人状态估计的标准。
 
-### 7.4 Feedforward for high-frequency tracking
+### 7.4 前馈 用于高频跟踪
 
-If you know the reference trajectory in advance, feed it forward. The sensor doesn't need to track high frequencies because the feedback loop only corrects the error — and the error is small if the feedforward model is good. This is how CNC machines achieve micron-level tracking at high speed with relatively slow position encoders.
+如果您提前知道参考轨迹，请将其向前馈送。传感器不需要跟踪高频，因为反馈环路仅校正误差 - 如果 前馈 模型良好，则误差很小。这就是数控机床如何使用相对较慢的位置编码器实现微米级的高速跟踪。
 
-### 7.5 Don't fight the physics
+### 7.5 不要与物理学作斗争
 
-Sometimes the right answer is: accept the bandwidth limit. A temperature control loop at 0.5 rad/s is not "bad control" — it's the correct control given a thermocouple with a 1-second time constant. Pushing harder produces oscillation, not faster response. The sensor bandwidth is not a suggestion. It is a law of nature.
+有时正确的答案是：接受带宽限制。 0.5 rad/s 的温度控制回路并不是“糟糕的控制”——对于具有 1 秒时间常数的热电偶来说，这是正确的控制。用力推动会产生振荡，而不是更快的响应。传感器带宽不是建议。这是自然法则。
 
 ---
 
-## 8. State observers: a digital twin to break the bandwidth barrier
+## 8. 观测器s：打破带宽障碍的数字孪生
 
-The five mitigations in §7 are about *working within* the sensor's limits. Sections 8–11 are about *transcending* them — using models, estimators, and signal processing to reconstruct the high-frequency information the sensor cannot provide.
+第 7 节中的五种缓解措施是关于“在传感器的限制内工作”。第 8-11 节是关于“超越”它们的——使用模型、估计器和信号处理来重建传感器无法提供的高频信息。
 
-The core philosophy of a state observer: **if you can't trust the sensor at high frequencies, trust your model instead.**
+状态 观测器 的核心理念：**如果你不能信任高频传感器，那就信任你的模型。**
 
-### 8.1 The Luenberger architecture
+### 8.1 Luenberger架构
 
-We run a copy of the plant model *inside* the controller, in parallel with the real plant. Both receive the same control signal $u(t)$. The model predicts the state $\hat{x}(t)$ without any sensor delay or bandwidth limitation. The real sensor $y(t)$, slow but accurate at low frequencies, corrects the model's inevitable drift:
+我们在控制器*内部*运行 被控对象 模型的副本，与真实的 被控对象 并行。两者接收相同的控制信号$u(t)$。该模型预测状态 $\hat{x}(t)$，没有任何传感器延迟或带宽限制。真实传感器 $y(t)$ 在低频下速度缓慢但准确，可纠正模型不可避免的漂移：
 
 $$\dot{\hat{x}} = A \hat{x} + B u + L\big(y - C \hat{x}\big)$$
 
-The observer gain matrix $L$ is the mixing desk. It determines, at every frequency, whether the state estimate leans toward the fast model prediction or the slow-but-accurate measurement:
+观测器 增益矩阵 $L$ 是调音台。它确定在每个频率下状态估计是否倾向于快速模型预测或缓慢但准确的测量：
 
-- **High frequencies** ($\omega \gg$ observer bandwidth): $L$ is small relative to the model dynamics. The correction term $L(y - C\hat{x})$ fades. The observer output $\hat{x}$ is driven almost entirely by the plant model $A\hat{x} + Bu$ — fast, no sensor lag, pure prediction.
-- **Low frequencies** ($\omega \ll$ observer bandwidth): $L$ dominates. The observer trusts the sensor, pulling $\hat{x}$ toward the true measured state $y$. Model drift is corrected.
+- **高频**（$\omega \gg$ 观测器 带宽）：$L$ 相对于模型动态较小。修正项$L(y - C\hat{x})$ 消失。 观测器 输出 $\hat{x}$ 几乎完全由 被控对象 模型 $A\hat{x} + Bu$ 驱动 — 快速、无传感器滞后、纯预测。
+- **低频**（$\omega \ll$ 观测器 带宽）：$L$ 占主导地位。 观测器 信任传感器，将 $\hat{x}$ 拉向真实测量状态 $y$。模型漂移已得到纠正。
 
-The observer effectively reconstructs the full state vector $\hat{x}$ with a bandwidth far exceeding the physical sensor's $\omega_s$. The controller then acts on $\hat{x}$ instead of $y$, and the sensor bandwidth ceiling is **raised** — not eliminated, but pushed from $\omega_s$ to the observer's own bandwidth, which is limited by the model's accuracy, not the sensor's physics.
+观测器有效地重建了全状态向量$\hat{x}$，其带宽远远超过物理传感器的$\omega_s$。然后控制器作用于 $\hat{x}$ 而不是 $y$，并且传感器带宽上限被 **提高** - 不是消除，而是从 $\omega_s$ 推至 观测器 自己的带宽，该带宽受到模型精度的限制，而不是传感器物理的限制。
 
-For a humanoid robot with EtherCAT-connected joints: the joint-level encoder runs at the bus cycle (e.g., 100 µs). The IMU updates at its own rate with its own internal LPF. Rather than using either sensor directly for derivative estimates (velocity from position, acceleration from velocity — both amplifying noise and lag), the observer runs a full-body dynamics model (Pinocchio, MuJoCo) that predicts joint velocities and accelerations from the applied torques. The encoder and IMU provide low-frequency correction. The observer's $L$ matrix blends "trust the model" (fast, physics-based) with "trust the sensor" (slow, measurement-based) at every frequency independently.
+对于具有 EtherCAT 连接关节的人形机器人：关节级编码器以总线周期（例如 100 µs）运行。 IMU 通过其内部 LPF 以自己的速率进行更新。 观测器 不是直接使用任一传感器进行导数估计（位置速度、速度加速度 - 都会放大噪声和滞后），而是运行全身动力学模型（Pinocchio、MuJoCo），根据所施加的扭矩预测关节速度和加速度。编码器和IMU提供低频校正。 观测器 的 $L$ 矩阵在每个频率上独立地融合了“信任模型”（快速、基于物理）和“信任传感器”（慢速、基于测量）。
 
-### 8.2 What limits the observer's bandwidth
+### 8.2 观测器 带宽的限制
 
-The observer's achievable bandwidth is limited not by the sensor, but by the **model's fidelity**. If $A$ and $B$ are wrong — wrong inertia, wrong friction, wrong torque constant — the model prediction diverges from reality, and the observer must lean more heavily on the slow sensor, defeating the purpose. The observer is only as good as the model inside it. This is why system identification (§7.3 of `system_identification.md`) is the prerequisite: you need a trustworthy model before you can build a trustworthy observer.
+观测器 的可实现带宽不受传感器限制，而是受**模型保真度**限制。如果 $A$ 和 $B$ 是错误的——错误的惯量、错误的摩擦力、错误的扭矩常数——模型预测就会偏离现实，而 观测器 必须更多地依赖慢速传感器，从而达不到目的。 观测器 的好坏取决于其内部模型的好坏。这就是为什么系统识别（`system_identification.md` 的第 7.3 节）是先决条件：在构建值得信赖的 观测器 之前，您需要一个值得信赖的模型。
 
-In practice, for a well-identified motor model, an observer can extend effective bandwidth 5–10× beyond the raw sensor bandwidth. The gain is limited by unmodeled dynamics (flexible coupling resonances, torque ripple, friction stiction) that the linear model $A, B$ does not capture.
+实际上，对于一个明确识别的电机模型，观测器 可以将有效带宽扩展到原始传感器带宽的 5-10 倍。增益受到线性模型 $A, B$ 无法捕获的未建模动态（柔性耦合谐振、扭矩脉动、摩擦静摩擦）的限制。
 
 ---
 
-## 9. Kalman filtering: fusing fast-and-drifty with slow-and-accurate
+## 9. 卡尔曼滤波：快速漂移与慢速准确的融合
 
-If one sensor is bandlimited, a second sensor with complementary characteristics can fill the gap. The Kalman filter is the optimal way to fuse them.
+如果一个传感器的带宽有限，则具有互补特性的第二个传感器可以填补这一空白。卡尔曼滤波器是融合它们的最佳方式。
 
-### 9.1 The multi-rate fusion problem
+### 9.1 多速率融合问题
 
-Consider a typical robot state estimation setup:
+考虑一个典型的机器人状态估计设置：
 
-| Sensor | What it measures | Bandwidth | Problem |
+|传感器|它衡量什么|带宽|问题|
 |--------|-----------------|-----------|---------|
-| IMU accelerometer | Linear acceleration $\ddot{x}$ | ~500 Hz | Double integration → drift grows as $t^2$ |
-| IMU gyroscope | Angular velocity $\dot{\theta}$ | ~250 Hz | Single integration → drift grows as $t$ |
-| Joint encoder | Joint angle $\theta$ | EtherCAT cycle (~10 kHz raw, filtered to ~1 kHz) | Derivative for velocity amplifies quantization noise |
-| Camera / visual odometry | Absolute position $(x, y, z)$ | 15–60 Hz (frame rate) | Far too slow for torque-level control at 1 kHz |
+|IMU加速度计|线性加速度 $\ddot{x}$|〜500赫兹|双积分 → 漂移随着 $t^2$ 的增长而增长|
+|IMU陀螺仪|角速度 $\dot{\theta}$|〜250赫兹|单一集成 → 漂移随着 $t$ 的增长而增长|
+|关节编码器|关节角度 $\theta$|EtherCAT 周期（~10 kHz 原始，过滤至~1 kHz）|速度导数放大量化噪声|
+|摄像头/视觉里程计|绝对位置 $(x, y, z)$|15–60 Hz（帧速率）|对于 1 kHz 下的扭矩水平控制来说太慢|
 
-No single sensor provides the full state at the required rate and accuracy. The IMU is fast but drifts. The camera is accurate but slow. The encoder is clean but needs differentiation.
+没有任何一个传感器能够以所需的速率和精度提供完整的状态。 IMU 速度快但有漂移。相机准确但速度慢。编码器很干净，但需要区分。
 
-### 9.2 How the Kalman filter fuses them
+### 9.2 卡尔曼滤波器如何融合它们
 
-The Kalman filter runs a plant model (the "prediction" step, driven by IMU data at the IMU's fast rate) and corrects it whenever a slower absolute measurement arrives (the "update" step):
+卡尔曼滤波器运行 被控对象 模型（“预测”步骤，由 IMU 数据以 IMU 的快速速率驱动），并在较慢的绝对测量值到达时对其进行纠正（“更新”步骤）：
 
 $$\text{Predict (fast, every IMU sample): } \hat{x}_{k|k-1} = A \hat{x}_{k-1} + B u_k$$
 $$\text{Update (slow, when camera frame arrives): } \hat{x}_k = \hat{x}_{k|k-1} + K_k (y_k - C \hat{x}_{k|k-1})$$
 
-Between camera frames, the IMU drives the prediction forward — the state estimate continues updating at the IMU's 500 Hz, not the camera's 30 Hz. When a new camera frame arrives, the Kalman gain $K_k$ optimally blends the drifted prediction with the accurate measurement, weighting each by their covariance.
+在相机帧之间，IMU 向前推动预测 - 状态估计以 IMU 的 500 Hz（而不是相机的 30 Hz）持续更新。当新的相机帧到达时，卡尔曼增益 $K_k$ 会以最佳方式将漂移预测与准确测量融合在一起，并根据协方差对每个预测进行加权。
 
-The result: a state estimate at the fast sensor's rate, with the slow sensor's long-term accuracy. This is the practical way to build a "virtual super-sensor" with the bandwidth of the IMU and the DC accuracy of the camera. Every modern drone flight controller and humanoid robot state estimator uses this architecture.
+结果：以快速传感器的速率进行状态估计，并具有慢速传感器的长期精度。这是利用IMU的带宽和相机的DC精度构建“虚拟超级传感器”的实用方法。每个现代无人机飞行控制器和人形机器人状态估计器都使用这种架构。
 
-### 9.3 The covariance matrices encode the sensor bandwidth limit
+### 9.3 协方差矩阵编码传感器带宽限制
 
-The Kalman filter's process noise covariance $Q$ and measurement noise covariance $R$ directly encode the sensor's bandwidth limitation:
+卡尔曼滤波器的过程噪声协方差 $Q$ 和测量噪声协方差 $R$ 直接编码传感器的带宽限制：
 
-- A low-bandwidth sensor has a large $R$ at high frequencies — the filter knows the measurement is unreliable there and trusts the model prediction instead.
-- A sensor with known roll-off characteristics (the low-pass $H(s)$ we analyzed in §3) can be modeled by augmenting the state with the sensor dynamics. The Kalman filter then *automatically* compensates for the sensor's phase lag, because it knows how the sensor distorts the truth.
+- 低带宽传感器在高频下具有较大的 $R$ — 滤波器知道测量结果不可靠，而是信任模型预测。
+- 具有已知滚降特性的传感器（我们在第 3 节中分析的低通 $H(s)$）可以通过使用传感器动态增强状态来建模。然后卡尔曼滤波器“自动”补偿传感器的相位滞后，因为它知道传感器如何扭曲事实。
 
 ---
 
-## 10. Disturbance observer (DOB) and ADRC: when you don't have a good model
+## 10. 干扰观测器 (DOB)和ADRC：当你没有好的模型时
 
-What if building an accurate plant model is impractical — too many unmodeled dynamics, too much nonlinearity, too little identification data? The disturbance observer takes the opposite approach: don't model what you *do* know. Estimate and cancel everything you *don't*.
+如果构建精确的 被控对象 模型不切实际——太多未建模的动态、太多的非线性、太少的识别数据怎么办？干扰 观测器 采用相反的方法：不要对您“确实”知道的内容进行建模。估计并取消所有你“不做”的事情。
 
-### 10.1 The DOB principle
+### 10.1 DOB原则
 
-The disturbance observer compares the actual plant output $y$ to what a *nominal* model $G_n(s)$ predicts:
+干扰 观测器 将实际 被控对象 输出 $y$ 与 *标称* 模型 $G_n(s)$ 的预测进行比较：
 
 $$\hat{d} = G_n^{-1}(s) \cdot y - u$$
 
-The signal $\hat{d}$ is an estimate of *everything* that made the real plant deviate from the nominal model: external disturbances (load torque, wind), unmodeled dynamics (flexible modes, friction), and — critically — the high-frequency content that the sensor missed due to its bandwidth limitation. This total "disturbance" is then fed forward and subtracted from the control signal:
+信号 $\hat{d}$ 是对导致真实 被控对象 偏离 标称 模型的*所有因素*的估计：外部干扰（负载扭矩、风）、未建模的动力学（灵活模式、摩擦），以及最重要的是传感器由于其带宽限制而错过的高频内容。然后将这个总“干扰”前馈并从控制信号中减去：
 
 $$u_{\text{actual}} = u_{\text{cmd}} - Q(s) \cdot \hat{d}$$
 
-The $Q(s)$ filter is a low-pass filter that determines the bandwidth of disturbance rejection. Inside the DOB bandwidth, disturbances are estimated and cancelled. Outside it, the DOB is transparent. The effective plant seen by the outer controller becomes approximately the nominal model $G_n(s)$ — clean, linear, predictable.
+$Q(s)$ 滤波器是一个低通滤波器，用于确定干扰抑制的带宽。在 DOB 带宽内，干扰被估计并消除。在它之外，DOB 是透明的。外部控制器看到的有效 被控对象 近似为 标称 模型 $G_n(s)$ — 干净、线性、可预测。
 
-### 10.2 Why DOB helps with sensor bandwidth
+### 10.2 为什么 DOB 有助于提高传感器带宽
 
-The DOB does not directly fix the sensor. But it makes the outer controller's job dramatically easier by rejecting the high-frequency disturbances that the sensor *would have missed*. The outer loop (position, velocity) now controls a plant that behaves much closer to the nominal model, so its bandwidth can be lower — and therefore comfortably within the sensor's $\omega_s$.
+DOB 不直接固定传感器。但它通过抑制传感器“可能会错过”的高频干扰，使外部控制器的工作变得更加容易。外环（位置、速度）现在控制 被控对象，其行为更接近 标称 模型，因此其带宽可以更低，因此可以轻松地位于传感器的 $\omega_s$ 内。
 
-This is the DOB philosophy: **if you can't see the high-frequency mess, cancel it before the outer controller has to deal with it.**
+这就是 DOB 理念：**如果你看不到高频混乱，请在外部控制器处理它之前将其取消。**
 
-### 10.3 ADRC: the extreme version
+### 10.3 ADRC：极限版本
 
-Active Disturbance Rejection Control (Han, 1990s) takes this to its logical extreme. The Extended State Observer (ESO) augments the plant state with a "total disturbance" term that lumps together:
+有源抗扰控制（Han，1990 年代）将这一点发挥到了逻辑的极致。扩展状态 观测器 (ESO) 通过“总干扰”项增强了 被控对象 状态，该项集中在一起：
 
-- Unknown plant dynamics
-- Nonlinearities (friction, saturation, backlash)
-- External disturbances
-- **Sensor dynamics and bandwidth limitations**
+- 未知被控对象动态
+- 非线性（摩擦、饱和、间隙）
+- 外部干扰
+- **传感器动态和带宽限制**
 
-The ESO estimates this total disturbance as an additional state. The controller then cancels it with feedforward. What remains is approximately a pure integrator chain — the simplest possible plant to control. ADRC achieves remarkable performance with almost no model information, at the cost of requiring high controller bandwidth (which may conflict with the very sensor limitation we're trying to overcome — a tension that limits ADRC's applicability in extremely sensor-constrained scenarios).
+ESO 将此总扰动估计为附加状态。然后控制器用 前馈 取消它。剩下的大约是一条纯粹的 积分器 链——最简单的 被控对象 控制链。 ADRC 在几乎没有模型信息的情况下实现了卓越的性能，但代价是需要高控制器带宽（这可能与我们试图克服的传感器限制相冲突，这种限制限制了 ADRC 在传感器极其受限的场景中的适用性）。
 
 ---
 
-## 11. Detecting sensor saturation online: how to know you're in the danger zone
+## 11.在线检测传感器饱和：如何知道您处于危险区域
 
-The previous sections assume you *know* the sensor's bandwidth. In a real deployed system, the effective sensor bandwidth can change: an IMU's internal LPF cutoff may shift with temperature, a camera's frame rate drops in low light, an encoder's velocity estimate degrades at low speed. How do you detect, at runtime, that you're approaching the sensor bandwidth ceiling — before the system oscillates?
+前面的部分假设您*知道*传感器的带宽。在实际部署的系统中，有效传感器带宽可能会发生变化：IMU 的内部 LPF 截止可能会随温度变化、相机的帧速率在低光下下降、编码器的速度估计在低速下下降。在运行时，如何在系统振荡之前检测到正在接近传感器带宽上限？
 
-### 11.1 Coherence analysis between control effort and measurement
+### 11.1 控制量与测量的相干性分析
 
-Monitor the cross-spectral density between the control signal $u(t)$ and the sensor output $y(t)$. If the controller is injecting significant high-frequency energy into the plant (visible in $u(t)$'s spectrum), but the sensor's spectrum shows no corresponding energy at those frequencies, the sensor is rolling off. The frequency at which the coherence drops below a threshold (e.g., 0.8) is the *effective* sensor bandwidth at that moment.
+监控控制信号 $u(t)$ 和传感器输出 $y(t)$ 之间的交叉谱密度。如果控制器向 被控对象 注入大量高频能量（在 $u(t)$ 的频谱中可见），但传感器的频谱在这些频率上没有显示相应的能量，则传感器正在滚降。相干性降至阈值（例如 0.8）以下的频率是此时的“有效”传感器带宽。
 
-This can be computed online with a sliding FFT of moderate length (256–512 samples at 1 kHz gives a 250–500 ms detection latency — acceptable for slowly-varying sensor degradation).
+这可以通过中等长度的滑动 FFT 在线计算（1 kHz 下的 256-512 个样本给出 250-500 ms 的检测延迟 - 对于缓慢变化的传感器退化来说是可以接受的）。
 
-### 11.2 Innovation sequence monitoring
+### 11.2 创新顺序监控
 
-In any Kalman filter or observer, the **innovation** (residual) is:
+在任何卡尔曼滤波器或 观测器 中，**创新**（残差）是：
 
 $$\nu_k = y_k - C \hat{x}_{k|k-1}$$
 
-If the sensor is operating within its bandwidth, $\nu_k$ is white (uncorrelated) with variance matching the filter's expected innovation covariance $S_k = C P_{k|k-1} C^T + R$.
+如果传感器在其带宽内运行，则 $\nu_k$ 为白色（不相关），方差与滤波器的预期创新协方差匹配 $S_k = C P_{k|k-1} C^T + R$。
 
-If the sensor becomes bandlimited relative to the actual state dynamics, the innovation sequence develops **structure**: it becomes correlated at high frequencies (the sensor can't track the fast state changes, so successive innovations have the same sign) and its variance exceeds the expected $S_k$. Monitor $\nu_k^T S_k^{-1} \nu_k$ — the normalized innovation squared (NIS). A persistent NIS exceeding the $\chi^2$ threshold triggers a warning: the sensor is saturated.
+如果传感器相对于实际状态动态变得带限，创新序列就会形成**结构**：它在高频下变得相关（传感器无法跟踪快速状态变化，因此连续的创新具有相同的符号）并且其方差超出预期的 $S_k$。监控 $\nu_k^T S_k^{-1} \nu_k$ — 标准化创新平方 (NIS)。持续超过 $\chi^2$ 阈值的 NIS 会触发警告：传感器已饱和。
 
-The response: either reduce the outer loop gain (accept lower bandwidth), increase the observer's reliance on the model (increase $Q$ relative to $R$), or switch to a degraded mode that prioritizes stability over performance.
+响应：要么降低外环增益（接受更低的带宽），要么增加 观测器 对模型的依赖（相对于 $R$ 增加 $Q$），或者切换到优先考虑稳定性而非性能的降级模式。
 
-### 11.3 The practical trigger
+### 11.3 实际触发
 
-In a real-time control loop (1 kHz), the most lightweight detector is a simple high-pass energy ratio:
+在实时控制环路（1 kHz）中，最轻量级的检测器是一个简单的高通能量比：
 
 $$\eta = \frac{\text{HP-filtered energy in } y(t)}{\text{HP-filtered energy in } u(t)}$$
 
-Both signals are passed through the same high-pass filter with cutoff at the expected sensor bandwidth $\omega_s$. If $\eta$ drops below a threshold (say 0.3), the sensor is attenuating high frequencies — the bandwidth ceiling is active. The controller should back off its gain or switch to a more conservative observer configuration.
+两个信号都通过同一个高通滤波器，并以预期传感器带宽 $\omega_s$ 截止。如果 $\eta$ 降至阈值以下（例如 0.3），则传感器正在衰减高频 - 带宽上限处于活动状态。控制器应降低其增益或切换到更保守的 观测器 配置。
 
 ---
 
-## 12. Connection to this project
+## 12. 与本项目的连接
 
-| Doc | Connection |
+|医生|联系|
 |-----|-----------|
-| `core_problems_controller_design.md` | Problem #1 (Measurement) — this doc dives deep on the specific case of bandlimited sensors and the hidden positive feedback they create |
-| `cascaded_control.md` | §6.6 explains the discrete-time sampling-rate constraint; this doc explains the continuous-time sensor-bandwidth constraint. They are dual limits from the same information-theoretic root |
-| `observer_design.md` | The solution to bandlimited sensing: estimate the state from partial/noisy measurements using a model. Kalman filters and Luenberger observers are the primary tools |
-| `system_identification.md` | Before you can build an observer, you need a model. System identification provides the model from the same (bandlimited) sensor data |
-| `bode_integral_waterbed.md` | Bode's integral says sensitivity suppression at one frequency must be paid for with amplification at another. The sensor bandwidth places a hard bound on where you can push the sensitivity dip |
-| `digital_control_sampling.md` | Sampling is the discrete-time cousin of the continuous bandwidth limit. Aliasing and the ZOH delay are the sampling-domain manifestations of the same underlying truth: you can't control what you can't measure |
-| `sensor_bandwidth_explorer.html` | Interactive step response comparison: ideal H(s)=1 vs bandlimited H(s). Slide Kp and ωs to see the hidden positive feedback destabilize the loop. The companion explorer to this document |
-| §8 (State observers) → `observer_explorer.html` | The observer explorer implements the Luenberger architecture from §8.1 — tune the observer gain L and see how it reconstructs high-frequency state information beyond the sensor bandwidth |
-| §9 (Kalman filtering) → `observer_design.md` | The theory behind multi-rate sensor fusion: prediction at the fast sensor's rate, correction at the slow sensor's rate. The Kalman filter as the optimal blending machine |
-| §10 (DOB/ADRC) → `core_problems_controller_design.md` | Problem #5 (Disturbances) and #6 (Nonlinearity). DOB and ADRC address both by estimating and cancelling everything the model doesn't capture — including sensor limitations |
+|ZZToken0ZZ|问题#1（测量）——本文档深入探讨了带限传感器的具体情况以及它们创建的隐藏的正反馈|
+|ZZToken0ZZ|§6.6 解释了离散时间采样率约束；本文档解释了连续时间传感器带宽约束。它们是来自同一信息论根源的双重极限|
+|ZZToken1ZZ|带限传感的解决方案：使用模型根据部分/噪声测量来估计状态。卡尔曼滤波器和 Luenberger 观测器 是主要工具|
+|ZZToken0ZZ|在构建 观测器 之前，您需要一个模型。系统识别提供来自相同（带限）传感器数据的模型|
+|ZZToken0ZZ|伯德积分表示，一个频率处的灵敏度抑制必须以另一频率处的放大为代价。传感器带宽对灵敏度下降的范围施加了严格限制|
+|ZZToken0ZZ|采样是连续带宽限制的离散时间表亲。混叠和 ZOH 延迟是同一基本事实的采样域表现：无法控制无法测量的东西|
+|ZZToken0ZZ|交互式阶跃响应比较：理想 H(s)=1 与带限 H(s)。滑动 Kp 和 ωs 以查看隐藏的正反馈使环路不稳定。本文档的配套浏览器|
+|§8（状态 观测器）→ `ZZTOKEN1ZZ_explorer.html`|观测器 浏览器实现了第 8.1 节中的 Luenberger 架构 — 调整 观测器 增益 L 并了解它如何重建超出传感器带宽的高频状态信息|
+|§9（卡尔曼滤波）→ `ZZTOKEN0ZZ_design.md`|多速率传感器融合背后的理论：以快传感器速率进行预测，以慢传感器速率进行校正。卡尔曼滤波器作为最佳混合机|
+|§10 (DOB/ADRC) → `core_problems_controller_design.md`|问题#5（干扰）和#6（非线性）。 DOB 和 ADRC 通过估计和取消模型未捕获的所有内容（包括传感器限制）来解决这两个问题|
 
 ---
 
-## 13. Further reading
+## 13. 进一步阅读
 
-- Shannon, C.E. (1948). "A Mathematical Theory of Communication." *Bell System Technical Journal*, 27(3), 379–423. — The original. While about communication, the connection to control (feedback as information channel) was noted by Wiener and formalized later.
-- Wiener, N. (1948). *Cybernetics: Or Control and Communication in the Animal and the Machine.* MIT Press. — Chapter 4 on feedback and oscillation. Wiener understood the sensor bandwidth problem before control theory had the language for it.
-- Åström, K.J. & Murray, R.M. (2021). *Feedback Systems*, 2nd ed. Princeton. — Chapter 8 covers the effect of sensor dynamics on closed-loop performance, including the sensor bandwidth limit.
-- Franklin, G.F., Powell, J.D., & Emami-Naeini, A. (2019). *Feedback Control of Dynamic Systems*, 8th ed. Pearson. — Chapter 6 covers sensor dynamics and noise in control loops.
-- Skogestad, S. & Postlethwaite, I. (2005). *Multivariable Feedback Control*, 2nd ed. Wiley. — Chapter 5 covers fundamental limitations, including sensor bandwidth constraints from Bode's integral.
+- 香农，CE (1948)。 “通信的数学理论”。 *贝尔系统技术期刊*，27(3), 379–423。 ——原来的。在沟通方面，维纳注意到了与控制的联系（反馈作为信息通道），并随后将其形式化。
+- 维纳，N.（1948）。 *控制论：或动物和机器中的控制和通信。*麻省理工学院出版社。 — 第 4 章关于反馈和振荡。维纳在控制理论有了语言之前就了解了传感器带宽问题。
+- 奥斯特罗姆，K.J. &穆雷，R.M. （2021）。 *反馈系统*，第二版。普林斯顿。 — 第 8 章介绍了传感器动态对 闭环 性能的影响，包括传感器带宽限制。
+- Franklin, G.F.、Powell, J.D. 和 Emami-Naeini, A. (2019)。 *动态系统的反馈控制*，第 8 版。皮尔逊. — 第 6 章介绍了控制环路中的传感器动态和噪声。
+- Skogestad, S. 和 Postlethwaite, I. (2005)。 *多变量反馈控制*，第二版。威利。 — 第 5 章介绍了基本限制，包括波德积分的传感器带宽限制。
 
-**State observers and Kalman filtering:**
-- Simon, D. (2006). *Optimal State Estimation.* Wiley. — Chapters 5–8 on the Kalman filter, extended KF, unscented KF. The multi-rate sensor fusion architecture in §9 is covered in Chapter 8.
-- Luenberger, D.G. (1971). "An Introduction to Observers." *IEEE Trans. Automatic Control*, 16(6), 596–602. — The original observer paper. Six pages that launched a thousand estimation algorithms.
+**状态观测器s和卡尔曼滤波：**
+- 西蒙，D.（2006）。 *最佳状态估计。* Wiley。 — 第 5-8 章介绍卡尔曼滤波器、扩展 KF、无味 KF。第 8 章介绍了第 9 节中的多速率传感器融合架构。
+- 伦伯格，D.G. （1971）。 “观测器 简介。” *IEEE 传输。自动控制*，16(6)，596–602。 — 原始 观测器 论文。六页推出了一千种估计算法。
 
-**Disturbance observer and ADRC:**
-- Chen, W.H., Yang, J., Guo, L., & Li, S. (2016). "Disturbance-Observer-Based Control and Related Methods — An Overview." *IEEE Trans. Industrial Electronics*, 63(2), 1083–1095. — The definitive survey of DOB techniques, including applications to motor control and robotics.
-- Han, J. (2009). "From PID to Active Disturbance Rejection Control." *IEEE Trans. Industrial Electronics*, 56(3), 900–906. — The ADRC manifesto. Shows how an extended state observer can replace detailed plant modeling.
+**干扰观测器和ADRC：**
+- 陈W.H.、杨J.、郭L.、李S. (2016)。 “基于扰动-观测器 的控制和相关方法 - 概述。” *IEEE 传输。工业电子*，63(2)，1083–1095。 — DOB 技术的权威调查，包括在电机控制和机器人技术中的应用。
+- 韩杰（2009）。 “从 PID 到有源抗扰控制。” *IEEE 传输。工业电子*，56(3)，900–906。 — ADRC 宣言。展示扩展状态 观测器 如何替换详细的 被控对象 建模。
 
-**Online detection of sensor limitations:**
-- Mehra, R.K. & Peschon, J. (1971). "An innovations approach to fault detection and diagnosis in dynamic systems." *Automatica*, 7(5), 637–640. — The innovation sequence as a diagnostic tool; the foundation of §11.2.
-- Bendat, J.S. & Piersol, A.G. (2010). *Random Data: Analysis and Measurement Procedures*, 4th ed. Wiley. — Chapter 6 on coherence analysis; the engineering reference for §11.1.
+**在线检测传感器局限性：**
+- 梅赫拉，R.K. ＆佩雄，J.（1971）。 “动态系统中故障检测和诊断的创新方法。” *自动机*，7(5)，637–640。 ——作为诊断工具的创新序列； §11.2 的基础。
+- 本达特，J.S. & Piersol, A.G. (2010)。 *随机数据：分析和测量程序*，第 4 版。威利。 ——第6章相干性分析； §11.1 的工程参考。
 
-**Observers in robotics (the humanoid use case):**
-- Siciliano, B., Sciavicco, L., Villani, L., & Oriolo, G. (2009). *Robotics: Modelling, Planning and Control.* Springer. — Chapter 10 on interaction control, including force observers and the role of joint torque sensing in high-bandwidth control loops.
+**机器人技术中的 观测器（人形机器人用例）：**
+- Siciliano, B.、Sciavicco, L.、Villani, L. 和 Oriolo, G. (2009)。 *机器人：建模、规划和控制。*施普林格。 — 第 10 章介绍交互控制，包括力 观测器 以及关节扭矩传感在高带宽控制环路中的作用。
 
-**Interactive exploration:** `observer_explorer.html` (this project) lets you design a Luenberger observer and see how sensor bandwidth and noise trade off against state estimation quality. `sensor_bandwidth_explorer.html` shows the raw sensor bandwidth limit in action — the problem these techniques solve.
+**交互式探索：** `ZZTOKEN0ZZ_explorer.html`（此项目）可让您设计 Luenberger 观测器 并了解传感器带宽和噪声如何与状态估计质量进行权衡。 `sensor_bandwidth_explorer.html` 显示了实际的原始传感器带宽限制——这些技术解决的问题。

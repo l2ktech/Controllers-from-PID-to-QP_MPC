@@ -1,99 +1,99 @@
-# Trajectory Tracking with LQR and MPC
+# 使用 LQR 和 MPC 进行轨迹跟踪
 
-**Regulation asks "push the state to zero." Tracking asks "follow this moving target." The feedback gain doesn't change at all — you just add a feedforward term that translates the reference into the control space.**
-
----
-
-## 1. The difference between regulation and tracking
-
-Standard LQR solves the **regulation problem**: drive the state to zero while penalizing control effort. The optimal control is $u_k = -K_k x_k$ — pure negative feedback from the current state.
-
-But almost no real system regulates to zero. A motor servo tracks a position command. A drone follows a waypoint path. A robot arm traces a desired end-effector trajectory. These are **tracking problems**: given a reference $\{r_0, r_1, \ldots, r_N\}$, find controls that make $x_k \approx r_k$ for all $k$.
-
-The good news: tracking adds surprisingly little machinery on top of regulation. The feedback gain $K_k$ is identical. You only need a feedforward term.
+**法规要求“将状态推为零”。跟踪要求“跟随这个移动目标”。反馈增益根本不会改变 - 您只需添加一个 前馈 项，将参考转换为控制空间。**
 
 ---
 
-## 2. LQR tracking
+## 1、监管与跟踪的区别
 
-### 2.1 Derivation via error coordinates
+标准 LQR 解决了**调节问题**：将状态驱动为零，同时惩罚 控制量。最优控制是 $u_k = -K_k x_k$——来自当前状态的纯负反馈。
 
-Given a linear system:
+但几乎没有真正的系统调节为零。电机伺服系统跟踪位置命令。无人机遵循航路点路径。机器人手臂追踪所需的末端执行器轨迹。这些是**跟踪问题**：给定参考 $\{r_0, r_1, \ldots, r_N\}$，找到为所有 $k$ 生成 $x_k \approx r_k$ 的控件。
+
+好消息是：除了监管之外，跟踪增加的机制少之又少。反馈增益 $K_k$ 是相同的。您只需要一个 前馈 术语。
+
+---
+
+## 2.LQR追踪
+
+### 2.1 通过误差坐标推导
+
+给定一个线性系统：
 
 $$x_{k+1} = A x_k + B u_k$$
 
-and a reference trajectory $\{r_0, r_1, \ldots, r_N\}$ that satisfies the same dynamics with some nominal control $u_k^{\text{ff}}$:
+以及满足与某些 标称 控制 $u_k^{\text{ff}}$ 相同动态的参考轨迹 $\{r_0, r_1, \ldots, r_N\}$：
 
 $$r_{k+1} = A r_k + B u_k^{\text{ff}}$$
 
-Define the tracking error $e_k = x_k - r_k$ and the control deviation $\tilde{u}_k = u_k - u_k^{\text{ff}}$. Subtracting the reference dynamics from the system dynamics:
+定义跟踪误差 $e_k = x_k - r_k$ 和控制偏差 $\tilde{u}_k = u_k - u_k^{\text{ff}}$。从系统动力学中减去参考动力学：
 
 $$e_{k+1} = A e_k + B \tilde{u}_k$$
 
-This is identical in form to the original dynamics. The error system with input $\tilde{u}_k$ has the same $A$ and $B$. So the tracking problem on $(x, u)$ becomes a **regulation problem on $(e, \tilde{u})$:**
+这在形式上与原始动力学相同。输入为 $\tilde{u}_k$ 的错误系统具有相同的 $A$ 和 $B$。所以$(x, u)$上的追踪问题就变成了$(e, \tilde{u})$上的**监管问题：**
 
 $$\min_{\tilde{u}_0, \ldots, \tilde{u}_{N-1}} \quad e_N^T P e_N + \sum_{k=0}^{N-1} \big( e_k^T Q e_k + \tilde{u}_k^T R \tilde{u}_k \big)$$
 
-The optimal solution is:
+最优解是：
 
 $$\tilde{u}_k = -K_k e_k$$
 
-where $K_k$ comes from the **exact same Riccati recurrence** as the regulation problem. Unfolding back to the original variables:
+其中 $K_k$ 来自与调节问题**完全相同的 Riccati 递归**。展开回到原始变量：
 
 $$u_k = u_k^{\text{ff}} - K_k (x_k - r_k)$$
 
-### 2.2 The two-term structure
+### 2.2 两期结构
 
 $$\underbrace{u_k}_{\text{applied control}} = \underbrace{u_k^{\text{ff}}}_{\text{feedforward}} - \underbrace{K_k (x_k - r_k)}_{\text{feedback correction}}$$
 
-| Term | Role | Depends on |
+|学期|角色|取决于|
 |------|------|------------|
-| $u_k^{\text{ff}}$ | Nominal control that would keep the system on the reference if everything were perfect | $r_k, r_{k+1}, A, B$ |
-| $-K_k (x_k - r_k)$ | Corrects deviations caused by disturbances, initial offsets, or model mismatch | $Q, R$ (the LQR tuning) |
+|ZZToken0ZZ|如果一切都很完美，标称 控制将使系统保持在参考状态|ZZToken0ZZ|
+|ZZToken0ZZ|纠正由干扰、初始偏移或模型不匹配引起的偏差|$Q, R$（LQR 调​​音）|
 
-The feedforward does the heavy lifting — it knows where the trajectory is going. The feedback only cleans up the residuals. If the model were perfect and there were no disturbances, the feedback term would be zero and the feedforward alone would track perfectly.
+前馈 承担着繁重的任务——它知道轨迹的走向。反馈只会清除残留物。如果模型是完美的并且没有干扰，则反馈项将为零，并且仅 前馈 就可以完美跟踪。
 
-### 2.3 Computing the feedforward
+### 2.3 计算前馈
 
-The ideal feedforward requires $r_{k+1} = A r_k + B u_k^{\text{ff}}$, so:
+理想的前馈需要$r_{k+1} = A r_k + B u_k^{\text{ff}}$，所以：
 
 $$u_k^{\text{ff}} = B^+ (r_{k+1} - A r_k)$$
 
-where $B^+$ is the Moore-Penrose pseudoinverse. This is exact when $r_{k+1} - A r_k$ lies in the column space of $B$ (the reference is "dynamically feasible").
+其中 $B^+$ 是 Moore-Penrose 伪逆。当 $r_{k+1} - A r_k$ 位于 $B$ 的列空间中时，这是准确的（引用是“动态可行”）。
 
-For many practical references — e.g., a step change in position — $r_{k+1} - A r_k$ is not in the column space of $B$ exactly. Common workarounds:
+对于许多实际参考（例如，位置的逐步变化），$r_{k+1} - A r_k$ 并不完全位于 $B$ 的列空间中。常见的解决方法：
 
-- **Steady-state feedforward:** Compute $u_{\text{ss}}$ from the DC gain. For a constant reference $r$, the steady-state condition is $r = A r + B u_{\text{ss}}$, so $u_{\text{ss}} = B^+ (I - A) r$.
-- **LQI (integral augmentation):** Augment the state with the integral of the tracking error. The LQR then automatically builds the feedforward into the augmented gain. This is what `lqr_explorer.html` implements for the motor servo.
-- **Preview feedforward:** If the full future reference is known, compute $u_k^{\text{ff}}$ from the reference dynamics at each step using the pseudoinverse. This is exact when the reference obeys the dynamics.
+- **稳态 前馈：** 根据直流增益计算 $u_{\text{ss}}$。对于常量引用 $r$，稳态 条件是 $r = A r + B u_{\text{ss}}$，因此 $u_{\text{ss}} = B^+ (I - A) r$。
+- **LQI（积分增强）：** 用跟踪误差的积分来增强状态。然后，LQR 自动将 前馈 构建到增强增益中。这就是 `lqr_explorer.html` 对电机伺服的实现。
+- **预览 前馈：** 如果已知完整的未来参考，请使用伪逆从每一步的参考动态计算 $u_k^{\text{ff}}$。当参考服从动态时，这是准确的。
 
-### 2.4 Infinite-horizon steady-state case
+### 2.4 无限视野稳态案例
 
-For constant reference $r$ and infinite-horizon LQR ($K_k \to K$ as $k \to \infty$):
+对于常量参考 $r$ 和无限范围 LQR（$K_k \to K$ 为 $k \to \infty$）：
 
 $$u_k = u_{\text{ss}} - K (x_k - r)$$
 
-where $u_{\text{ss}} = B^+ (I - A) r$. The closed-loop system:
+其中 $u_{\text{ss}} = B^+ (I - A) r$。 闭环系统：
 
 $$x_{k+1} = A x_k + B [u_{\text{ss}} - K (x_k - r)] = (A - BK) x_k + B(K r + u_{\text{ss}})$$
 
-At steady state, $x_\infty = r$ (the closed-loop DC gain from $r$ to $x_\infty$ is identity when $u_{\text{ss}}$ is exact, or close to identity with LQI augmentation).
+在稳定状态下，$x_\infty = r$（当 $u_{\text{ss}}$ 精确时，从 $r$ 到 $x_\infty$ 的 闭环 DC 增益是恒等式，或者接近 LQI 增强恒等式）。
 
 ---
 
-## 3. MPC tracking
+## 3.MPC追踪
 
-### 3.1 The regulation QP (recap)
+### 3.1 监管QP（回顾）
 
-From the condensing derivation in `from_lp_to_qp_to_lqr.md`, the regulation MPC solves:
+由`from_lp_to_qp_to_lqr.md`中的凝聚式求导，调节MPC求解：
 
 $$\min_U \quad \frac{1}{2} U^T H U + (F^T x_0)^T U \quad \text{s.t. constr.}$$
 
-where $H = 2(\mathcal{B}^T \bar{Q} \mathcal{B} + \bar{R})$ and $F = 2 \mathcal{B}^T \bar{Q} \mathcal{A}$. $H$ is fixed; only the linear term changes with $x_0$.
+其中 $H = 2(\mathcal{B}^T \bar{Q} \mathcal{B} + \bar{R})$ 和 $F = 2 \mathcal{B}^T \bar{Q} \mathcal{A}$。 $H$ 固定；只有线性项随 $x_0$ 变化。
 
-### 3.2 Adding the reference
+### 3.2 添加参考
 
-Define the stacked reference $\mathbf{R} = [r_1^T, r_2^T, \ldots, r_N^T]^T \in \mathbb{R}^{N n}$. The tracking cost penalizes $\mathbf{X} - \mathbf{R}$ instead of just $\mathbf{X}$:
+定义堆叠引用 $\mathbf{R} = [r_1^T, r_2^T, \ldots, r_N^T]^T \in \mathbb{R}^{N n}$。跟踪成本惩罚 $\mathbf{X} - \mathbf{R}$ 而不仅仅是 $\mathbf{X}$：
 
 $$\begin{aligned}
 J &= (\mathbf{X} - \mathbf{R})^T \bar{Q} (\mathbf{X} - \mathbf{R}) + U^T \bar{R} U \\
@@ -104,35 +104,35 @@ Substitute $\mathbf{X} = \mathcal{A} x_0 + \mathcal{B} U$:
 
 $$\begin{aligned}
 J &= (\mathcal{A} x_0 + \mathcal{B} U)^T \bar{Q} (\mathcal{A} x_0 + \mathcal{B} U) - 2 \mathbf{R}^T \bar{Q} (\mathcal{A} x_0 + \mathcal{B} U) + \text{const} + U^T \bar{R} U \\
-&= U^T (\mathcal{B}^T \bar{Q} \mathcal{B} + \bar{R}) U + 2 x_0^T \mathcal{A}^T \bar{Q} \mathcal{B} U - 2 \mathbf{R}^T \bar{Q} \mathcal{B} U + \text{(terms indep. of }U\text{)}
-\end{aligned}$$
+&= U^T (\mathcal{B}^T \bar{Q} \mathcal{B} + \bar{R}) U + 2 x_0^T \mathcal{A}^T \bar{Q} \mathcal{B} U - 2 \mathbf{R}^T \bar{Q} \mathcal{B} U + \text{(独立于}U\text{的术语)}
+\end{对齐}$$
 
-Collecting the linear-in-$U$ terms:
+收集 $U$ 中的线性项：
 
 $$J = \frac{1}{2} U^T H U + \big( F^T x_0 - 2 \mathcal{B}^T \bar{Q} \mathbf{R} \big)^T U + \text{const}$$
 
-So the QP becomes:
+所以 QP 变为：
 
 $$\boxed{\min_U \quad \frac{1}{2} U^T H U + \big( F^T x_0 + g_{\text{ref}} \big)^T U \quad \text{s.t. constraints}}$$
 
-where:
+在哪里：
 
 $$g_{\text{ref}} = -2 \,\mathcal{B}^T \bar{Q} \,\mathbf{R}$$
 
-### 3.3 What changes vs. what stays
+### 3.3 变化与保留
 
-| Component | Regulation | Tracking | Changed? |
+|成分|规定|追踪|改变了？|
 |-----------|-----------|----------|----------|
-| $H$ | $2(\mathcal{B}^T \bar{Q} \mathcal{B} + \bar{R})$ | same | **No** |
-| $F$ | $2 \mathcal{B}^T \bar{Q} \mathcal{A}$ | same | **No** |
-| Linear cost | $F^T x_0$ | $F^T x_0 + g_{\text{ref}}$ | **Yes** — one extra vector |
-| Constraints | $u_{\min} \leq U \leq u_{\max}$ | same (or extended) | **Usually no** |
+|ZZToken0ZZ|ZZToken0ZZ|相同的|**不**|
+|ZZToken0ZZ|ZZToken0ZZ|相同的|**不**|
+|线性成本|ZZToken0ZZ|ZZToken0ZZ|**是** — 一个额外的向量|
+|约束条件|ZZToken0ZZ|相同（或扩展）|**通常没有**|
 
-$H$ is the heavy part — it's $N m \times N m$, and factorizing it dominates the solve time. The fact that $H$ does not change when switching from regulation to tracking is the key practical insight: **you pre-factorize $H$ once, and tracking only adds a cheap vector addition to the linear term each time step.**
+$H$ 是最重的部分——它是 $N m \times N m$，并且因式分解它主导了求解时间。从调节切换到跟踪时，$H$ 不会改变的事实是关键的实际见解：**您对 $H$ 进行一次预因式分解，而跟踪仅在每个时间步长中向线性项添加廉价的向量加法。**
 
-### 3.4 What $g_{\text{ref}}$ actually does
+### 3.4 $g_{\text{ref}}$ 实际上做了什么
 
-$g_{\text{ref}} = -2 \mathcal{B}^T \bar{Q} \mathbf{R}$ encodes the entire future reference trajectory's influence on the optimal control sequence. Expanding:
+$g_{\text{ref}} = -2 \mathcal{B}^T \bar{Q} \mathbf{R}$ 编码整个未来参考轨迹对最优控制序列的影响。扩展：
 
 $$\mathcal{B}^T \bar{Q} \mathbf{R} = \begin{bmatrix}
 B^T Q r_1 + B^T A^T Q r_2 + B^T (A^2)^T Q r_3 + \cdots \\

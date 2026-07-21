@@ -1,198 +1,198 @@
-# H-Infinity Robust Control: When You Know Your Model Is Wrong
+# H-Infinity 鲁棒控制：当您知道模型错误时
 
-**LQR gives you the optimal controller for the plant you told it about. H∞ gives you the best controller you can guarantee will work for the plant you actually have — which is never exactly the one in the model. If LQR is precision engineering, H∞ is engineering with a margin for error. And margins, in control, are the difference between a design that works on paper and one that works in the field.**
-
----
-
-## 1. The problem LQR can't solve
-
-Imagine you've designed an LQR controller for a motor. You measured the inertia, the resistance, the back-EMF constant. You built the $A$ and $B$ matrices. You solved the Riccati equation. The simulation is beautiful — fast rise time, zero overshoot, perfect rejection of step disturbances. You ship it.
-
-Then the motor heats up. Resistance rises 30%. The load inertia doubles because the robot picked up a heavier part. The bearings wear in and friction changes. Suddenly your beautiful LQR oscillates. Or worse, it goes unstable.
-
-What happened? **LQR optimizes for the nominal plant.** It finds the controller that minimizes a quadratic cost for *one specific* $G(s)$. If the real $G(s)$ is different, LQR makes no promises. It might still work. It might not. The LQR optimal cost $J$ is a guarantee — but only for the plant you modeled.
-
-This is not a flaw in LQR. It's a flaw in the question LQR answers. LQR answers: "What's the best controller for this plant?" The question you should be asking is: **"What's the best controller that works for *every* plant in the uncertainty set?"**
-
-H∞ control answers that question.
+**LQR 为您提供了您所说的 被控对象 的最佳控制器。 H∞ 为您提供了最好的控制器，您可以保证它适用于您实际拥有的 被控对象 - 这绝不是模型中的控制器。如果 LQR 是精密工程，那么 H∞ 就是有误差范围的工程。受控的边距是纸上设计与现场设计之间的区别。**
 
 ---
 
-## 2. The H∞ mindset: design for the worst case
+## 1.LQR无法解决的问题
 
-Let's make this concrete. You have a nominal model $G_0(s)$. You know the real plant $G(s)$ isn't exactly $G_0(s)$ — but you can bound how wrong the model might be. Maybe the gain at resonance is ±3 dB uncertain. Maybe a pole location is known only to within 10%. Maybe there's unmodeled high-frequency dynamics you deliberately neglected.
+假设您为电机设计了 LQR 控制器。您测量了惯量、电阻、反电动势常数。您构建了 $A$ 和 $B$ 矩阵。您解出了 Riccati 方程。模拟非常漂亮——快速上升时间、零过冲、完美抑制阶跃干扰。你运送它。
 
-The set of all possible plants — the **uncertainty set** $\mathcal{G}$ — is the collection of all $G(s)$ that are "close enough" to $G_0(s)$ by some measure. You don't know which $G \in \mathcal{G}$ is the real one. You need a single controller $K(s)$ that:
-1. **Stabilizes** every $G \in \mathcal{G}$ (robust stability)
-2. **Performs adequately** for every $G \in \mathcal{G}$ (robust performance)
+然后电机变热。阻力上升30%。由于机器人拾取了较重的零件，负载惯量加倍。轴承磨损和摩擦力变化。突然，你美丽的 LQR 发生了振荡。或者更糟糕的是，它变得不稳定。
 
-The H∞ approach is direct: define a measure of "how bad things can get" — the maximum closed-loop gain from disturbance to error, over all frequencies and over all plants in the uncertainty set — and then **minimize that worst-case value**.
+发生了什么？ **LQR 针对 标称 被控对象 进行优化。** 它找到能够最小化*一个特定* $G(s)$ 的二次成本的控制器。如果真实的$G(s)$有所不同，LQR不做任何承诺。它可能仍然有效。可能不会。 LQR 最优成本 $J$ 是一个保证——但仅限于您建模的 被控对象。
+
+这不是 LQR 的缺陷。这是 LQR 回答的问题中的一个缺陷。 LQR 回答：“这款 被控对象 最好的控制器是什么？”您应该问的问题是：**“适用于不确定性集中*每个* 被控对象 的最佳控制器是什么？”**
+
+H∞ 控制回答了这个问题。
+
+---
+
+## 2. H∞思维模式：为最坏情况进行设计
+
+让我们具体化一下。您有一个 标称 型号 $G_0(s)$。您知道真正的 被控对象 $G(s)$ 并不完全是 $G_0(s)$ — 但您可以限制模型可能出错的程度。也许谐振增益是±3 dB 不确定的。也许只有不到 10% 的人知道极点的位置。也许存在您故意忽略的未建模的高频动态。
+
+所有可能的 被控对象 的集合 — **不确定性集合** $\mathcal{G}$ — 是在某种程度上与 $G_0(s)$ “足够接近”的所有 $G(s)$ 的集合。你不知道哪一个 $G \in \mathcal{G}$ 是真的。您需要一个控制器 $K(s)$ 来：
+1. **稳定**每个$G \in \mathcal{G}$（稳健的稳定性）
+2. **对于每个 $G \in \mathcal{G}$ 都具有充分的性能**（稳健的性能）
+
+H∞ 方法很直接：定义“事情会变得多么糟糕”的度量——在所有频率和不确定性集中的所有 被控对象 上，从干扰到误差的最大 闭环 增益——然后**最小化最坏情况的值**。
 
 $$ \text{Find } K \text{ that minimizes } \max_{\omega} \bar{\sigma}\big(T_{zw}(j\omega)\big) $$
 
-Here $\bar{\sigma}$ is the maximum singular value (for MIMO) — it's the worst-case amplification at frequency $\omega$. The symbol $\|\cdot\|_\infty$ (pronounced "H-infinity norm") is exactly this: the peak magnitude across all frequencies. Minimizing $\|T_{zw}\|_\infty$ means minimizing the worst thing that can happen.
+这里 $\bar{\sigma}$ 是最大奇异值（对于 MIMO）——它是频率 $\omega$ 下最坏情况的放大。符号$\|\c点\|_\infty$ (pronounced "H-infinity norm") is exactly this: the peak magnitude across all frequencies. Minimizing $\|T_{zw}\|_\infty$ 意味着最小化可能发生的最坏的事情。
 
-The contrast with LQR is stark:
+与 LQR 形成鲜明对比：
 
-| | LQR (H₂) | H∞ |
+| |LQR (H2)|H∞|
 |---|---|---|
-| **Optimizes** | Average (RMS) energy | Peak (worst-case) magnitude |
-| **Plant assumption** | Exact nominal model | Nominal model + uncertainty bound |
-| **Result** | Best nominal performance | Guaranteed robustness |
-| **Guarantee** | None if model is wrong | Stability + performance for all $G \in \mathcal{G}$ |
-| **Cost** | Higher nominal performance sacrificed for robustness |
+|**优化**|平均（RMS）能量|峰值（最坏情况）幅度|
+|**被控对象 假设**|精确的 标称 模型|标称模型+不确定性界限|
+|**结果**|最佳 标称 性能|保证稳健性|
+|**保证**|如果型号错误则无|所有 $G \in \mathcal{G}$ 的稳定性和性能|
+|**成本**|为了稳健性而牺牲了更高的 标称 性能|
 
-H∞ is conservative by design. That's not a bug — it's the feature you're paying for.
+H∞ 在设计上是保守的。这不是一个错误——这是你付费购买的功能。
 
 ---
 
-## 3. Uncertainty: how to describe what you don't know
+## 3. 不确定性：如何描述你不知道的事情
 
-Before you can design for uncertainty, you need to describe it. How do you say "the plant is somewhere in this neighborhood" mathematically?
+在针对不确定性进行设计之前，您需要对其进行描述。你如何用数学方式表达“被控对象 位于附近的某个地方”？
 
-### 3.1 Additive uncertainty
+### 3.1 加性不确定性
 
-The simplest: the real plant is the nominal plus some unknown perturbation:
+最简单：真正的 被控对象 是 标称 加上一些未知的扰动：
 
 $$G(s) = G_0(s) + \Delta(s) \cdot W_a(s)$$
 
-where $\Delta(s)$ is any stable transfer function with $\|\Delta\|_\infty \leq 1$, and $W_a(s)$ is a frequency weight that tells you how big the uncertainty can be at each frequency. $W_a(s)$ is large at frequencies where you're very uncertain; small where you trust the model.
+其中 $\Delta(s)$ 是带有 $\ 的任何稳定传递函数|\三角洲\|_\infty \leq 1$, and $W_a(s)$ is a frequency weight that tells you how big the uncertainty can be at each frequency. $W_a(s)$ 在您非常不确定的频率处很大；小的地方你信任模型。
 
-**When to use:** the uncertainty doesn't scale with the plant gain. An extra vibration mode, a sensor resonance, flexible-body dynamics you didn't model.
+**何时使用：** 不确定性不随 被控对象 增益而变化。额外的振动模式、传感器共振、您未建模的柔性体动力学。
 
-### 3.2 Multiplicative uncertainty
+### 3.2 乘性不确定性
 
-More common: the uncertainty is proportional to the plant's own response:
+更常见的是：不确定性与 被控对象 自身的响应成正比：
 
 $$G(s) = G_0(s) \big(1 + \Delta(s) \cdot W_m(s)\big)$$
 
-Now a 10% uncertainty means 10% of whatever the plant is doing at that frequency. This models parameter variations — resistance changes, gain drift, pole/zero migration.
+现在，10% 的不确定性意味着 被控对象 在该频率下所做的任何事情都有 10%。该模型对参数变化进行建模——电阻变化、增益漂移、极/零迁移。
 
-**When to use:** parameter uncertainty. The plant structure is right; the numbers are wrong.
+**何时使用：**参数不确定。 被控对象结构是正确的；数字是错误的。
 
-### 3.3 Coprime factor uncertainty
+### 3.3 互质因子不确定性
 
-The most general and mathematically natural: perturb the numerator and denominator of a coprime factorization separately:
+最一般和数学上最自然的：分别扰动互质因式分解的分子和分母：
 
 $$G = (M + \Delta_M)^{-1}(N + \Delta_N)$$
 
-This captures uncertainty that moves *both* poles and zeros independently. It's the framework the gap metric uses to measure distance between plants, and it's what `ncfsyn` (normalized coprime factor H∞ synthesis) solves.
+这捕获了独立移动极点和零点的不确定性。它是间隙度量用来测量 被控对象 之间距离的框架，也是 `ncfsyn`（归一化互质因子 H∞ 合成）所解决的问题。
 
-**When to use:** you don't know the model structure. Unmodeled dynamics, neglected coupling, flexible modes you didn't even know existed.
+**何时使用：**你不知道模型结构。未建模的动力学、被忽略的耦合、您甚至不知道存在的灵活模式。
 
-### 3.4 The uncertainty weight: encoding what you know
+### 3.4 不确定性权重：对你所知道的进行编码
 
-The weight $W(s)$ is where your engineering judgment enters. A typical weight:
+权重 $W(s)$ 是您的工程判断的依据。典型重量：
 
 $$W_m(s) = \frac{0.1 s + 1}{0.05 s + 1}$$
 
-At DC ($\omega = 0$): $|W_m(0)| = 1$ — 100% uncertainty. You know the gain can vary a lot at steady state (friction, loading). At high frequency: $|W_m(j\infty)| = 2$ — 200% uncertainty. You're certain there are unmodeled dynamics up there. The crossover where $|W_m| = 1$ (at ~10 rad/s in this case) is the boundary between "mostly confident" and "mostly guessing."
+在 DC ($\omega = 0$): $|宽度米(0)|= 1$ — 100% uncertainty. You know the gain can vary a lot at steady state (friction, loading). At high frequency: $|W_m(j\infty)|= 2$ — 200% uncertainty. You're certain there are unmodeled dynamics up there. The crossover where $|宽米|= 1$（在本例中约为 10 rad/s）是“大部分自信”和“大部分猜测”之间的界限。
 
-Choosing $W(s)$ is not automatic. It requires plant knowledge. But the H∞ framework separates the hard part (how uncertain are you?) from the computation (what controller handles that uncertainty optimally?). You supply the uncertainty description; the algorithm supplies the controller.
+选择 $W(s)$ 不是自动的。它需要 被控对象 知识。但 H∞ 框架将困难部分（你的不确定性有多大？）与计算（哪种控制器能够最佳地处理这种不确定性？）分开。您提供不确定性描述；该算法为控制器提供支持。
 
 ---
 
-## 4. The mixed-sensitivity problem: shaping three things at once
+## 4. 混合敏感性问题：同时塑造三件事
 
-H∞ design is organized around three key closed-loop transfer functions. Each one measures a different aspect of what the controller is doing — and what it's failing at.
+H∞ 设计围绕三个关键的 闭环 传递函数进行组织。每一个都从不同的方面衡量控制器正在做什么以及它在哪里失败。
 
-### 4.1 The sensitivity function $S(s)$
+### 4.1 灵敏度函数$S(s)$
 
 $$S(s) = \frac{1}{1 + G(s)K(s)}$$
 
-$S$ is the transfer function from reference $r$ to error $e = r - y$. It's also the transfer function from output disturbance $d$ to output $y$. If you want the output to track the reference — and reject disturbances — you need $|S(j\omega)|$ to be small.
+$S$ 是从参考 $r$ 到错误 $e = r - y$ 的传递函数。它也是从输出扰动 $d$ 到输出 $y$ 的传递函数。如果您希望输出跟踪参考并抑制干扰，您需要 $|S(j\omega)|$ 很小。
 
-But $S$ can't be small everywhere. Bode's integral formula says: the area under $\log|S(j\omega)|$ for an unstable plant is fixed. Making $S$ small at some frequencies forces it to be large at others. This is the **waterbed effect** — you can push down the sensitivity in one frequency band, but it pops up somewhere else. H∞ design respects this trade-off automatically.
+但$S$不能处处小。波德积分公式表示： $\log 下的面积|S(j\omega)|$ for an unstable ZZTOKEN0ZZ is fixed. Making $S$ 在某些频率处较小，迫使其在其他频率处较大。这就是**水床效应**——您可以降低一个频段的灵敏度，但它会在其他频段突然出现。 H∞ 设计自动尊重这种权衡。
 
-### 4.2 The complementary sensitivity $T(s)$
+### 4.2 互补灵敏度$T(s)$
 
 $$T(s) = \frac{G(s)K(s)}{1 + G(s)K(s)} = 1 - S(s)$$
 
-$T$ is the transfer function from reference $r$ to output $y$ (when tracking), and from sensor noise $n$ to output $y$ (when rejecting noise). $T$ measures how faithfully the output follows the reference — and how much sensor noise passes through.
+$T$ 是从参考 $r$ 到输出 $y$（跟踪时）以及从传感器噪声 $n$ 到输出 $y$（抑制噪声时）的传递函数。 $T$ 测量输出遵循参考值的忠实程度以及通过的传感器噪声量。
 
-Robust stability is determined by $T$: if multiplicative uncertainty is bounded by $|W_m(j\omega)|$, the closed loop remains stable as long as:
+鲁棒稳定性由 $T$ 决定：如果乘性不确定性以 $ 为界|W_m(j\omega)|$，只要满足以下条件，闭环就会保持稳定：
 
 $$|T(j\omega)| < \frac{1}{|W_m(j\omega)|} \quad \forall \omega$$
 
-This is the **small-gain theorem** in action. $T$ must roll off before the uncertainty becomes significant — which is why every practical controller has limited bandwidth.
+这就是实际的**小增益定理**。 $T$ 必须在不确定性变得显着之前滚降 - 这就是每个实际控制器的带宽有限的原因。
 
-### 4.3 The control sensitivity $KS(s)$
+### 4.3 控制灵敏度$KS(s)$
 
 $$KS(s) = \frac{K(s)}{1 + G(s)K(s)}$$
 
-$KS$ is the transfer function from reference $r$ to control effort $u$. It measures how hard the controller is working. If $|KS(j\omega)|$ is large, small errors produce large control signals — the controller is "aggressive." Aggressive control can saturate actuators, excite unmodeled resonances, and waste energy.
+$KS$ 是从参考 $r$ 到 控制量 $u$ 的传递函数。它测量控制器的工作强度。如果$|KS(j\omega)|$ 很大，小错误会产生大控制信号 - 控制器是“积极的”。激进的控制会使执行器饱和、激发未建模的共振并浪费能量。
 
-### 4.4 The mixed-sensitivity formulation
+### 4.4 混合敏感性公式
 
-Put these together with frequency weights, and the design problem becomes:
+将它们与频率权重放在一起，设计问题就变成了：
 
 $$\left\| \begin{bmatrix} W_1(s) S(s) \\ W_2(s) KS(s) \\ W_3(s) T(s) \end{bmatrix} \right\|_\infty < 1$$
 
-The weights mean:
-- $W_1(s)$ shapes $S$ — performance (tracking, disturbance rejection)
-- $W_2(s)$ shapes $KS$ — control effort (actuator limits, energy)
-- $W_3(s)$ shapes $T$ — robustness (noise rejection, stability under uncertainty)
+权重的意思是：
+- $W_1(s)$ 形状 $S$ — 性能（跟踪、干扰抑制）
+- $W_2(s)$ 形状 $KS$ — 控制量（执行器限制、能量）
+- $W_3(s)$ 形状 $T$ — 鲁棒性（噪声抑制、不确定性下的稳定性）
 
-The goal: find $K(s)$ such that every row of this stacked transfer function has magnitude less than 1 at every frequency. If $\|W_1 S\|_\infty < 1$, then $|S(j\omega)| < 1/|W_1(j\omega)|$ — the sensitivity is shaped by the inverse of the weight.
+目标：找到 $K(s)$，使得该堆叠传递函数的每一行在每个频率下的幅度都小于 1。如果$\|W_1 S\|_\infty < 1$, then $|S(j\omega)| < 1/|W_1(j\omega)|$ — 灵敏度由权重的倒数决定。
 
 ---
 
-## 5. Weighting functions: turning specs into math
+## 5. 加权函数：将规格转化为数学
 
-The art of H∞ design is choosing $W_1$, $W_2$, $W_3$. Here is how you translate engineering specifications into transfer functions.
+H∞设计的艺术在于选择$W_1$、$W_2$、$W_3$。以下是将工程规范转化为传递函数的方法。
 
-### 5.1 The performance weight $W_1(s)$
+### 5.1 性能权重$W_1(s)$
 
-**Spec:** "Steady-state tracking error must be less than 0.1% for constant references. Above 100 rad/s, we don't care about tracking."
+**规格：**“对于恒定参考，稳态 跟踪误差必须小于 0.1%。超过 100 rad/s，我们不关心跟踪。”
 
-Translation: at DC ($s = 0$), $|S(0)| < 0.001$, so $|W_1(0)| > 1000$. The weight must be large at low frequency and small at high frequency — an integrator-like shape:
+翻译：在 DC ($s = 0$), $|S(0)|< 0.001$, so $|W_1(0)|> 1000 美元。低频时权重必须较大，高频时权重必须较小——类似于 积分器 的形状：
 
 $$W_1(s) = \frac{s/M_s + \omega_B}{s + \omega_B \cdot A}$$
 
-where:
-- $A = 10^{-3}$ is the allowed steady-state error (0.1%) → DC gain of $1/A = 1000$
-- $M_s = 2$ is the peak sensitivity allowed (prevents excessive amplification from the waterbed effect)
-- $\omega_B = 100$ rad/s is the bandwidth requirement
+在哪里：
+- $A = 10^{-3}$是允许的稳态误差(0.1%)→$1/A = 1000$的DC增益
+- $M_s = 2$ 是允许的峰值灵敏度（防止水床效应过度放大）
+- $\omega_B = 100$ rad/s 是带宽要求
 
-At low frequencies: $|W_1| \approx 1/A$, large — forces $S$ small. At high frequencies: $|W_1| \approx 1/M_s$, small — allows $S$ to be large. The crossover at $\omega_B$ is where tracking stops mattering.
+低频时：$|W_1|\大约 1/A$, large — forces $S$ small. At high frequencies: $|W_1|\approx 1/M_s$, small — allows $S$ to be large. The crossover at $\omega_B$ 是跟踪不再重要的地方。
 
-### 5.2 The control weight $W_2(s)$
+### 5.2 控制权重$W_2(s)$
 
-**Spec:** "The actuator saturates at 10 N·m. Control effort above 500 rad/s is noise and shouldn't be amplified."
+**规格：**“执行器在 10 N·m 时饱和。高于 500 rad/s 的 控制量 是噪声，不应被放大。”
 
 $$W_2(s) = \frac{s + \omega_c / M_u}{\varepsilon s + \omega_c}$$
 
-where $\varepsilon$ limits low-frequency control effort (it grows large at low frequency, restricting $KS$), and $\omega_c$ sets where the weight rolls off. Above $\omega_c$, $W_2$ is small — the controller can amplify high frequencies (which you'll suppress with $W_3$ instead).
+其中$\varepsilon$限制低频控制量（它在低频时变大，限制$KS$），$\omega_c$设置重量滚落的位置。在 $\omega_c$ 之上，$W_2$ 很小 - 控制器可以放大高频（您可以使用 $W_3$ 来抑制高频）。
 
-### 5.3 The robustness weight $W_3(s)$
+### 5.3 鲁棒性权重$W_3(s)$
 
-**Spec:** "Unmodeled dynamics become significant above 300 rad/s. The complementary sensitivity must roll off before then."
+**规格：**“未建模的动力学在超过 300 rad/s 时变得显着。在此之前补充灵敏度必须滚降。”
 
-If multiplicative uncertainty grows like $s$ (typical for unmodeled high-frequency dynamics), set:
+如果乘性不确定性像 $s$ 一样增长（典型的未建模高频动态），则设置：
 
 $$W_3(s) = \frac{s + \omega_0 \cdot r_0}{r_\infty \cdot s + \omega_0 / r_\infty}$$
 
-where $r_0 = 0.1$ (10% uncertainty at DC — parameter uncertainty), $r_\infty = 10$ (1000% at high frequency — unmodeled dynamics dominate), and $\omega_0 = 300$ rad/s (crossover where uncertainty transitions from "small" to "large").
+其中 $r_0 = 0.1$（直流时 10% 不确定性 — 参数不确定性）、$r_\infty = 10$（高频时 1000% — 未建模动态占主导地位）和 $\omega_0 = 300$ rad/s（不确定性从“小”过渡到“大”的交叉）。
 
-At high frequency: $|W_3| \to r_\infty = 10$, so $1/|W_3| \to 0.1$ — forcing $|T| < 0.1$, a 20 dB roll-off above 300 rad/s.
+高频时：$|W_3|\ 到 r_\infty = 10$, so $1/|W_3|\ 至 0.1$ — forcing $|时间|< 0.1$，高于 300 rad/s 时滚降 20 dB。
 
-### 5.4 The weighting matrix
+### 5.4 权重矩阵
 
-The stacked transfer function becomes:
+堆叠传递函数变为：
 
 $$\begin{bmatrix} z_1 \\ z_2 \\ z_3 \end{bmatrix} = \begin{bmatrix} W_1 S \\ W_2 KS \\ W_3 T \end{bmatrix} \cdot w$$
 
-The H∞ problem: find $K$ that makes $\|T_{zw}\|_\infty < 1$. If you can achieve this, all three specifications are simultaneously satisfied.
+H∞ 问题：找到 $K$ 使得 $\|T_{zw}\|_\infty < 1$。如果您能实现这一点，则所有三个规格都同时得到满足。
 
 ---
 
-## 6. The standard H∞ problem
+## 6. 标准H∞问题
 
-All H∞ design problems can be cast in a unified framework. This is not just mathematical formalism — it's what makes the solution computable.
+所有的H∞设计问题都可以放在一个统一的框架中。这不仅仅是数学形式主义——它使解决方案变得可计算。
 
-### 6.1 The generalized plant
+### 6.1 广义的被控对象
 
-Arrange the plant, weights, and interconnection into a single "generalized plant" $P(s)$:
+将 被控对象、权重和互连排列成单个“广义 被控对象”$P(s)$：
 
 ```
      ┌────────────────────────────┐
@@ -207,78 +207,78 @@ Arrange the plant, weights, and interconnection into a single "generalized plant
             └───────┘
 ```
 
-- $w$: exogenous inputs (references, disturbances, noise)
-- $z$: regulated outputs (weighted error, weighted control, weighted output — the things you want to keep small)
-- $u$: control inputs (actuator signals)
-- $y$: measured outputs (sensor signals)
+- $w$：外源输入（参考、干扰、噪声）
+- $z$：调节输出（加权误差、加权控制、加权输出——你想要保持较小的东西）
+- $u$：控制输入（执行器信号）
+- $y$：测量输​​出（传感器信号）
 
-$P(s)$ partitions as:
+$P(s)$ 分区为：
 
 $$\begin{bmatrix} z \\ y \end{bmatrix} = \begin{bmatrix} P_{11} & P_{12} \\ P_{21} & P_{22} \end{bmatrix} \begin{bmatrix} w \\ u \end{bmatrix}$$
 
-The closed-loop transfer function from $w$ to $z$ with $u = Ky$ is the **lower linear fractional transformation** (LFT):
+从 $w$ 到 $z$ 与 $u = Ky$ 的 闭环 传递函数是 **下线性分数变换** (LFT)：
 
 $$T_{zw} = \mathcal{F}_\ell(P, K) = P_{11} + P_{12} K (I - P_{22} K)^{-1} P_{21}$$
 
-This is the map whose H∞ norm you want to minimize.
+这是您想要最小化其 H∞ 范数的映射。
 
-### 6.2 The H∞ optimal control problem
+### 6.2 H∞最优控制问题
 
 $$\text{Find a stabilizing } K(s) \text{ such that } \|\mathcal{F}_\ell(P, K)\|_\infty \text{ is minimized.}$$
 
-Or, more commonly, the **suboptimal** problem:
+或者，更常见的是，**次优**问题：
 
 $$\text{Find a stabilizing } K(s) \text{ such that } \|\mathcal{F}_\ell(P, K)\|_\infty < \gamma.$$
 
-Solve for decreasing $\gamma$ (bisection) until no solution exists. The smallest achievable $\gamma$ is the optimal H∞ norm.
+求解递减的 $\gamma$（二分），直到不存在解。可实现的最小 $\gamma$ 是最优 H∞ 范数。
 
-The output is a controller $K(s)$ that achieves the best possible worst-case performance for the weighted problem you specified.
+输出是控制器 $K(s)$，它针对您指定的加权问题实现最佳的最坏情况性能。
 
 ---
 
-## 7. The DGKF solution: two Riccati equations, one controller
+## 7. DGKF解：两个Riccati方程，一个控制器
 
-The problem "find $K$ such that $\|T_{zw}\|_\infty < \gamma$" sounds intractable. In 1989, Doyle, Glover, Khargonekar, and Francis showed it reduces to checking two algebraic Riccati equations. This is what `hinfsyn` in MATLAB computes. Here's what it does.
+问题“找到 $K$ 使得 $\|T_{zw}\|_\infty < \gamma$" 听起来很棘手。1989 年，Doyle、Glover、Khargonekar 和 Francis 证明它可以简化为检查两个代数 Riccati 方程。这就是 MATLAB 中的 `hinfsyn` 的计算内容。这就是它的作用。
 
-### 7.1 State-space data
+### 7.1 状态空间数据
 
-Start with a state-space realization of the generalized plant $P(s)$:
+从广义 被控对象 $P(s)$ 的状态空间实现开始：
 
 $$\dot{x} = A x + B_1 w + B_2 u$$
 $$z = C_1 x + D_{11} w + D_{12} u$$
 $$y = C_2 x + D_{21} w + D_{22} u$$
 
-The solution requires some technical conditions: $(A, B_2)$ stabilizable, $(C_2, A)$ detectable, $D_{12}$ full column rank, $D_{21}$ full row rank. These ensure the problem is well-posed — there are no pole-zero cancellations on the imaginary axis.
+该解决方案需要一些技术条件：$(A, B_2)$ 可稳定、$(C_2, A)$ 可检测、$D_{12}$ 全列秩、$D_{21}$ 全行秩。这些确保了问题的适定性——虚轴上不存在零极点抵消。
 
-### 7.2 The two Riccati equations
+### 7.2 两个Riccati方程
 
-**Controller Riccati** ($X_\infty$, determines state feedback):
+**控制器Riccati**（$X_\infty$，确定状态反馈）：
 
 $$A^T X_\infty + X_\infty A + C_1^T C_1 + X_\infty (\gamma^{-2} B_1 B_1^T - B_2 B_2^T) X_\infty = 0$$
 
-**Filter Riccati** ($Y_\infty$, determines output injection):
+**过滤Riccati**（$Y_\infty$，确定输出注入）：
 
 $$A Y_\infty + Y_\infty A^T + B_1 B_1^T + Y_\infty (\gamma^{-2} C_1^T C_1 - C_2^T C_2) Y_\infty = 0$$
 
-These look like CARE equations with extra terms. The $\gamma^{-2}$ terms couple the two Riccati equations — they're not independent like in LQG. As $\gamma \to \infty$, the coupling disappears and you recover the separated LQG Riccati equations. As $\gamma$ decreases, the coupling strengthens until, at the optimal $\gamma$, one of the equations becomes singular.
+这些看起来像是带有额外项的 CARE 方程。 $\gamma^{-2}$ 项耦合了两个 Riccati 方程 — 它们并不像 LQG 中那样独立。作为 $\gamma \to \infty$，耦合消失，您可以恢复分离的 LQG Riccati 方程。随着 $\gamma$ 减小，耦合增强，直到达到最佳 $\gamma$ 时，方程之一变得奇异。
 
-### 7.3 The controller
+### 7.3 控制器
 
-If both Riccati solutions $X_\infty$ and $Y_\infty$ are positive semidefinite, and the spectral radius $\rho(X_\infty Y_\infty) < \gamma^2$, then a controller achieving $\|T_{zw}\|_\infty < \gamma$ exists:
+如果 Riccati 解 $X_\infty$ 和 $Y_\infty$ 都是正半定的，且谱半径为 $\rho(X_\infty Y_\infty) < \gamma^2$，则控制器实现 $\|T_{zw}\|_\infty < \gamma$ 存在：
 
 $$\dot{\hat{x}} = A \hat{x} + B_2 u + Z_\infty L_\infty (y - C_2 \hat{x})$$
 $$u = F_\infty \hat{x}$$
 
-where:
-- $F_\infty = -B_2^T X_\infty$ — the state feedback gain
-- $L_\infty = -Y_\infty C_2^T$ — the output injection gain
-- $Z_\infty = (I - \gamma^{-2} Y_\infty X_\infty)^{-1}$ — the coupling term
+在哪里：
+- $F_\infty = -B_2^T X_\infty$ — 状态反馈 增益
+- $L_\infty = -Y_\infty C_2^T$ — 输出注入增益
+- $Z_\infty = (I - \gamma^{-2} Y_\infty X_\infty)^{-1}$ — 耦合项
 
-The controller is **observer-based**: estimate the state, then apply H∞-optimal state feedback. This is the same architecture as LQG — but the gains are different. They're chosen to minimize the *worst-case* response, not the *average*.
+控制器基于 **观测器**：估计状态，然后应用 H∞ 最优 状态反馈。这与 LQG 的架构相同，但增益不同。选择它们是为了最小化“最坏情况”响应，而不是“平均”响应。
 
-### 7.4 The bisection algorithm
+### 7.4 二分算法
 
-`hinfsyn` doesn't solve one pair of Riccati equations. It solves dozens:
+`hinfsyn` 不能求解一对 Riccati 方程。它解决了数十个问题：
 
 ```
 γ_high = large value (guaranteed feasible)
@@ -294,142 +294,142 @@ while γ_high - γ_low > tolerance:
 return controller at γ_high
 ```
 
-The output: a controller $K(s)$ whose order equals the order of the generalized plant $P(s)$ — which is the plant order *plus* all the weighting filter orders.
+输出：一个控制器 $K(s)$，其阶数等于广义 被控对象 $P(s)$ 的阶数 — 这是 被控对象 阶数*加上*所有加权滤波器阶数。
 
 ---
 
-## 8. Why H∞ controllers are high-order (and what to do about it)
+## 8. 为什么 H∞ 控制器是高阶的（以及如何处理）
 
-The generalized plant $P(s)$ has order:
+广义的 被控对象 $P(s)$ 的顺序为：
 
 $$\text{order}(P) = \text{order}(G) + \text{order}(W_1) + \text{order}(W_2) + \text{order}(W_3)$$
 
-A 4th-order plant with three 2nd-order weights gives a 10th-order $P(s)$. The H∞ controller $K(s)$ inherits this full order. A 10th-order controller is mathematically optimal. It is also impractical — 10 states to maintain on a PLC running at 1 kHz.
+具有三个二阶权重的四阶 被控对象 给出了十阶 $P(s)$。 H∞ 控制器 $K(s)$ 继承了这个完整的顺序。 10 阶控制器在数学上是最优的。在以 1 kHz 运行的 PLC 上维持 10 个状态也是不切实际的。
 
-This is the primary practical criticism of H∞ design. It's not that the theory is wrong — it's that the resulting controller is too complex to implement directly. But this is a solved problem.
+这是对 H∞ 设计的主要实际批评。这并不是说这个理论是错误的——而是最终的控制器太复杂而无法直接实现。但这是一个已解决的问题。
 
-### 8.1 Balanced truncation
+### 8.1 平衡截断
 
-Balanced truncation (Moore, 1981) reduces the controller order while preserving stability and providing an error bound.
+平衡截断（Moore，1981）减少了控制器阶数，同时保持稳定性并提供误差范围。
 
-The idea: transform the controller's state-space realization so that each state is equally "reachable" (easy to drive with the input) and "observable" (visible in the output). The Hankel singular values $\sigma_i$ measure how much each balanced state contributes to the input-output map. States with small $\sigma_i$ contribute almost nothing — you can truncate them.
+想法：转换控制器的状态空间实现，使每个状态同样“可到达”（易于使用输入驱动）和“可观察”（在输出中可见）。 Hankel 奇异值 $\sigma_i$ 衡量每个平衡状态对输入输出映射的贡献程度。 $\sigma_i$ 较小的国家几乎没有贡献任何东西——你可以截断它们。
 
-The error bound: if you keep $r$ states out of $n$, the H∞ norm of the approximation error is:
+误差范围：如果将 $r$ 状态保留在 $n$ 之外，则近似误差的 H∞ 范数为：
 
 $$\|K - K_r\|_\infty \leq 2 \sum_{i=r+1}^n \sigma_i$$
 
-This bound is tight. You know exactly how much you're losing.
+这个界限是紧的。你清楚地知道自己损失了多少。
 
-### 8.2 Typical reduction results
+### 8.2 典型还原结果
 
-A 10th-order H∞ controller for a motor drive might have Hankel singular values: $\{4.2, 1.8, 0.31, 0.07, 0.002, \ldots\}$. Keeping 4 states gives an error bound of $2 \times 0.072 = 0.14$, which is negligible for most applications. The reduced 4th-order controller is implementable and nearly indistinguishable from the full-order optimum.
+用于电机驱动的 10 阶 H∞ 控制器可能具有 Hankel 奇异值：$\{4.2, 1.8, 0.31, 0.07, 0.002, \ldots\}$。保留 4 个状态会产生 $2 \times 0.072 = 0.14$ 的错误界限，这对于大多数应用程序来说可以忽略不计。简化的四阶控制器是可实现的，并且与全阶最优控制器几乎没有区别。
 
-### 8.3 Alternative: directly constrain the order
+### 8.3 替代方案：直接约束顺序
 
-Modern approaches solve the H∞ problem subject to a fixed controller order using non-smooth optimization (the `hinfstruct` command in MATLAB). Instead of designing high-order and reducing, you specify the controller order upfront and solve a non-convex but tractable optimization. The result is directly implementable.
+现代方法使用非平滑优化（MATLAB 中的 `hinfstruct` 命令）解决固定控制器阶数下的 H∞ 问题。您无需设计高阶和约简，而是预先指定控制器阶数并求解非凸但易于处理的优化。结果可以直接实现。
 
 ---
 
-## 9. H∞ through the Youla lens: what's really happening
+## 9. Youla 镜头下的 H∞：到底发生了什么
 
-The H∞ problem looks complex — generalized plants, Riccati equations, bisection. But the Youla parameterization reveals what's actually going on underneath.
+H∞ 问题看起来很复杂——广义 被控对象、Riccati 方程、二分法。但 Youla 参数化揭示了底层实际发生的情况。
 
-Recall: the Youla parameterization says that **every** stabilizing controller can be written in terms of a free stable parameter $Q(s)$:
+回想一下：Youla 参数化表示 **每个** 稳定控制器都可以用自由稳定参数 $Q(s)$ 来编写：
 
 $$K(s) = \frac{U_0(s) + M(s)Q(s)}{V_0(s) - N(s)Q(s)}$$
 
-And every closed-loop transfer function is **affine** in $Q$:
+每个 闭环 传递函数在 $Q$ 中都是**仿射**：
 
 $$T_{zw}(Q) = T_0 + T_1 \cdot Q \cdot T_2$$
 
-where $T_0, T_1, T_2$ are fixed (they depend only on $G$ and the anchor $K_0$).
+其中 $T_0, T_1, T_2$ 是固定的（它们仅依赖于 $G$ 和锚点 $K_0$）。
 
-The H∞ problem then becomes:
+H∞ 问题则变为：
 
 $$\text{Find stable } Q(s) \text{ that minimizes } \|T_0 + T_1 Q T_2\|_\infty$$
 
-This is a **convex optimization problem** over a convex set (all stable $Q$). No local minima. No heuristics. The DGKF solution is just one way to solve this convex problem — it's an *interior-point method* in function space, producing the exact solution via Riccati equations.
+这是凸集（所有稳定的 $Q$）上的**凸优化问题**。没有局部最小值。没有启发法。 DGKF 解只是解决该凸问题的一种方法 - 它是函数空间中的“内点方法”，通过 Riccati 方程产生精确解。
 
-This connection explains three things that are otherwise mysterious:
+这种联系解释了三件原本神秘的事情：
 
-1. **Why H∞ works at all.** The problem is convex because every stabilizing controller lives in a convex set parameterized by $Q$. Zames realized this in 1981. Without Youla (1976), H∞ is a non-convex mess. With Youla, it's convex optimization.
+1. **为什么 H∞ 有效。** 问题是凸的，因为每个稳定控制器都位于由 $Q$ 参数化的凸集内。 Zames 在 1981 年意识到了这一点。如果没有 Youla (1976)，H∞ 就是一个非凸的混乱。对于 Youla，它是凸优化。
 
-2. **What the Riccati solution produces.** It finds the $Q$ that minimizes $\|T_{zw}(Q)\|_\infty$ — the point in $Q$-space that's closest (in H∞ norm) to the ideal closed-loop map. The resulting controller $K$ is the image of that optimal $Q$ under the Youla formula.
+2. **Riccati 解决方案产生的结果。** 它找到最小化 $\|T_{zw}(Q)\|_\infty$ 的 $Q$ — $Q$ 空间中最接近理想 闭环 映射（以 H 范数表示）的点。得到的控制器 $K$ 是 Youla 公式下最优 $Q$ 的镜像。
 
-3. **Why the controller order explodes.** The optimal $Q$ is as complex as the problem demands. Since the closed-loop maps are affine in $Q$, and the weights add dynamics, the optimal $Q$ absorbs all that complexity. Youla guarantees the solution exists; it doesn't guarantee it's low-order.
+3. **为什么控制器订单会爆炸。** 最佳 $Q$ 与问题所需的复杂程度一样。由于 闭环 映射在 $Q$ 中是仿射的，并且权重增加了动态性，因此最优的 $Q$ 吸收了所有这些复杂性。 Youla 保证解决方案存在；它不能保证它是低阶的。
 
-In this light, H∞ is not a separate theory from LQR or LQG — it's the same convex problem (optimize over $Q$) with a different norm. LQG minimizes the H₂ norm; H∞ minimizes the H∞ norm. Both are convex over the Youla set. Both are solved by Riccati equations. The choice of norm encodes your attitude toward uncertainty: average it out (H₂) or prepare for the worst (H∞).
-
----
-
-## 10. When to use H∞ (and when not to)
-
-### Use H∞ when:
-
-- **Model uncertainty is your primary concern.** Aerospace, flexible structures, chemical processes with poorly known parameters.
-- **Frequency-domain specifications are given directly.** "±1% below 10 rad/s, ±10% above, roll off at 40 dB/decade after 100 rad/s" — this is exactly a weighting function specification.
-- **You have competing frequency-domain requirements.** Tracking accuracy in one band, noise rejection in another, actuator limits in a third — mixed-sensitivity handles all three.
-- **The plant has RHP zeros or delays.** H∞ explicitly accounts for fundamental limitations — it won't produce impossible demands (requesting high bandwidth beyond a RHP zero) the way unconstrained LQR can.
-- **You need guarantees.** Certification (DO-178C, ISO 26262) sometimes requires proof of robust stability. H∞ + μ-analysis provides that.
-
-### Don't use H∞ when:
-
-- **Your model is accurate and uncertainty is low.** LQR/LQG will give better nominal performance.
-- **You have hard input/state constraints.** H∞ handles frequency-domain specs; MPC handles time-domain constraints (saturation, rate limits). For constrained problems, use MPC.
-- **You need a low-order controller on a resource-constrained platform.** You can reduce the order afterward, but the design workflow is heavier than PID or LQR.
-- **You're tuning interactively.** H∞ design requires specifying weighting functions — you can't just turn a knob and see what happens the way you can with PID gains or LQR's Q/R matrices. (Though the interactive explorer tools in this project help bridge that gap.)
-
-### The practical middle ground
-
-In industry, H∞ is often used as a **design tool**, not a final implementation. The workflow:
-
-1. Design an H∞ controller with appropriate weights
-2. Reduce its order via balanced truncation
-3. Use the reduced controller as a reference — tune a PID or low-order structure to match its frequency response
-
-You get the benefits of systematic robust design without the implementation complexity. This is routine in aerospace flight control: H∞ design → model reduction → gain-scheduled implementation.
+从这个角度来看，H∞ 并不是一个独立于 LQR 或 LQG 的理论——它是具有不同范数的相同凸问题（对 $Q$ 进行优化）。 LQG 最小化 H2 范数； H∞ 最小化 H∞ 范数。两者在 Youla 集上都是凸的。两者均由 Riccati 方程求解。范数的选择编码了你对不确定性的态度：平均（H2）或为最坏的情况做好准备（H∞）。
 
 ---
 
-## 11. Connection to this project
+## 10. 何时使用 H∞（何时不使用）
 
-| Doc | The H∞ connection |
+### 在以下情况下使用 H∞：
+
+- **模型不确定性是您最关心的问题。** 航空航天、柔性结构、参数鲜为人知的化学过程。
+- **频域规格直接给出。**“10 rad/s 以下±1%，以上±10%，100 rad/s 后以 40 dB/十倍频程滚降”——这正是加权函数规格。
+- **您有相互竞争的频域要求。** 一个频段的跟踪精度，另一个频段的噪声抑制，第三个频段的执行器限制 - 混合灵敏度可以处理所有三个频段。
+- ** 被控对象 具有 RHP 零或延迟。** H∞ 明确说明了基本限制 - 它不会像不受约束的 LQR 那样产生不可能的需求（请求超出 RHP 零的高带宽）。
+- **您需要保证。** 认证（DO-178C、ISO 26262）有时需要强大稳定性的证明。 H∞ + μ 分析提供了这一点。
+
+### 在以下情况下不要使用 H∞：
+
+- **您的模型准确且不确定性较低。** LQR/LQG 将提供更好的 标称 性能。
+- **你有严格的输入/状态约束。** H∞ 处理频域规范； MPC 处理时域约束（饱和，速率限制）。对于受限问题，请使用 MPC。
+- **您需要在资源受限的平台上使用低阶控制器。** 您可以随后降低阶数，但设计工作流程比 PID 或 LQR 更繁重。
+- **您正在交互地进行调整。** H∞ 设计需要指定权重函数 - 您不能像使用 PID 增益或 LQR 的 Q/R 矩阵那样，只需转动旋钮即可查看会发生什么情况。 （尽管该项目中的交互式浏览器工具有助于弥补这一差距。）
+
+### 实用的中间立场
+
+在工业中，H∞经常被用作**设计工具**，而不是最终实现。工作流程：
+
+1. 设计具有适当权重的 H∞ 控制器
+2. 通过平衡截断减少其阶数
+3. 使用简化控制器作为参考 — 调整 PID 或低阶结构以匹配其频率响应
+
+您可以获得系统稳健设计的优势，而无需实现复杂性。这是航空航天飞行控制的常规：H∞设计→模型简化→增益调度实施。
+
+---
+
+## 11. 与本项目的连接
+
+|医生|H∞连接|
 |-----|-------------------|
-| `youla_parameterization.md` | Youla makes the set of stabilizing controllers convex. H∞ minimizes a convex objective (the H∞ norm) over this convex set. Without Youla, H∞ is non-convex and intractable. With Youla, it's solved by Riccati equations. Section 9 of this doc explains this in detail. |
-| `core_problems_controller_design.md` | Problem #4 (model uncertainty) is exactly what H∞ addresses. Problem #9 (multi-objective trade-offs) — speed vs robustness, tracking vs noise — is what the mixed-sensitivity weights formalize. |
-| `care_vs_dare.md` | The DGKF solution in Section 7 uses two coupled Riccati equations. As $\gamma \to \infty$, they decouple into the standard CARE equations of LQG. H∞ is LQG with a constraint on the worst-case gain. |
-| `lead_lag_compensator_design.md` | Lead-lag design shapes the open-loop Bode plot manually. H∞ does the same thing automatically, given weighting functions. The weights $W_1, W_3$ encode the same intent as lead (add phase, increase bandwidth) and lag (boost DC gain). |
-| `lqr_explorer.html` | LQR optimizes the H₂ norm (RMS energy) over the Youla set. H∞ optimizes the H∞ norm (peak magnitude) over the same set. The explorer shows how Q/R affect closed-loop poles; H∞ design shows how weights affect the frequency response directly. |
-| `pid_explorer.html` | PID gains are a 3-parameter restriction of the full $Q$-space. H∞ can design a full-order controller, then you can project it onto the PID subspace. The result is a PID with H∞-optimal gains — systematically tuned, not hand-tweaked. |
-| `waterbed_effect.md` | Bode's integral constraint: making $S$ small at some frequencies forces it large at others. H∞ weighting functions respect this fundamental limit — $W_1$ can't demand performance that violates the integral. The $\|W_1 S\|_\infty < 1$ constraint automatically enforces the waterbed trade-off. |
+|ZZToken0ZZ|Youla 使稳定控制器组凸出。 H∞ 最小化该凸集上的凸目标（H∞ 范数）。没有 Youla，H∞ 是非凸且棘手的。对于 Youla，它可以通过 Riccati 方程求解。本文档第 9 节详细解释了这一点。|
+|ZZToken0ZZ|问题#4（模型不确定性）正是 H∞ 所解决的问题。问题#9（多目标权衡）——速度与鲁棒性、跟踪与噪声——是混合灵敏度权重形式化的结果。|
+|ZZToken0ZZ|第 7 节中的 DGKF 解使用两个耦合 Riccati 方程。作为 $\gamma \to \infty$，它们解耦到 LQG 的标准 CARE 方程中。 H∞ 是对最坏情况增益有约束的 LQG。|
+|ZZToken0ZZ|超前滞后设计手动塑造 开环 伯德图。给定权重函数后，H∞ 会自动做同样的事情。权重 $W_1, W_3$ 编码与超前（添加相位、增加带宽）和滞后（提升直流增益）相同的意图。|
+|ZZToken0ZZ|LQR 优化了 Youla 集上的 H2 范数（RMS 能量）。 H∞ 优化同一组上的 H∞ 范数（峰值幅度）。浏览器显示 Q/R 如何影响 闭环 极点； H∞ 设计显示了权重如何直接影响频率响应。|
+|ZZToken0ZZ|PID 增益是整个 $Q$ 空间的 3 参数限制。 H∞可以设计一个全阶控制器，然后将其投影到PID子空间上。结果是具有 H∞ 最优增益的 PID——经过系统调整，而不是手动调整。|
+|ZZToken0ZZ|伯德积分约束：使 $S$ 在某些频率处变小，迫使它在其他频率处变大。 H∞ 加权函数尊重这一基本限制 - $W_1$ 不能要求违反积分的性能。 $\|W_1 S\|_\infty < 1$ 约束自动强制执行水床权衡。|
 
 ---
 
-## 12. Further reading
+## 12. 进一步阅读
 
-**Start here — the most intuitive:**
-- Skogestad, S. & Postlethwaite, I. (2005). *Multivariable Feedback Control: Analysis and Design*, 2nd ed. Wiley. Chapters 2, 7–9. The gold standard for learning H∞. Chapter 2 on frequency-domain specifications, Chapters 7–8 on $S$/$T$ shaping and weights, Chapter 9 on the full H∞ solution. Written for engineers, not mathematicians.
+**从这里开始——最直观的：**
+- Skogestad, S. 和 Postlethwaite, I. (2005)。 *多变量反馈控制：分析与设计*，第二版。威利。第 2 章、第 7-9 章。学习 H∞ 的黄金标准。第 2 章介绍频域规范，第 7-8 章介绍 $S$/$T$ 整形和权重，第 9 章介绍完整的 H∞ 解决方案。为工程师而不是数学家编写。
 
-**The DGKF solution in detail:**
-- Doyle, J.C., Glover, K., Khargonekar, P.P., & Francis, B.A. (1989). "State-space solutions to standard H₂ and H∞ control problems." *IEEE Trans. Automatic Control*, 34(8), 831–847. The paper that made H∞ computable. Dense but essential — if you want to understand what `hinfsyn` actually does.
+**DGKF解决方案详细说明：**
+- Doyle, J.C.、Glover, K.、Khargonekar, P.P. 和 Francis, B.A. （1989）。 “标准 H2 和 H∞ 控制问题的状态空间解决方案。” *IEEE 传输。自动控制*，34(8)，831–847。使 H∞ 可计算的论文。密集但必不可少——如果你想了解 `hinfsyn` 实际做了什么。
 
-**The historical chain:**
-- Zames, G. (1981). "Feedback and optimal sensitivity: Model reference transformations, multiplicative seminorms, and approximate inverses." *IEEE Trans. Automatic Control*, 26(2), 301–320. The paper that connected Youla to H∞ and launched robust control. Introduced the H∞ norm as the right measure for robustness.
-- Youla, D.C., Jabr, H.A., Bongiorno, J.J. (1976). "Modern Wiener-Hopf design of optimal controllers — Part II." *IEEE Trans. Automatic Control*, 21(3), 319–338. The Youla parameterization — the structural result that makes H∞ convex.
+**历史链：**
+- 扎姆斯，G.（1981）。 “反馈和最佳灵敏度：模型参考变换、乘法半范数和近似逆。” *IEEE 传输。自动控制*，26(2)，301–320。这篇论文将 Youla 连接到 H∞ 并推出了鲁棒控制。引入 H∞ 范数作为鲁棒性的正确度量。
+- Youla, D.C.、Jabr, H.A.、Bongiorno, J.J. （1976）。 “最优控制器的现代 Wiener-Hopf 设计 - 第二部分。” *IEEE 传输。自动控制*，21(3)，319–338。 Youla 参数化——使 H∞ 凸的结构结果。
 
-**The comprehensive reference:**
-- Zhou, K., Doyle, J.C., & Glover, K. (1996). *Robust and Optimal Control*. Prentice-Hall. Chapters 14–18. Everything: small-gain theorem, uncertainty modeling, mixed sensitivity, DGKF, μ-analysis, model reduction. The definitive technical reference.
+**综合参考：**
+- 周，K.，多伊尔，J.C.，＆格洛弗，K.（1996）。 *稳健且最佳的控制*。普伦蒂斯·霍尔。第 14-18 章。一切：小增益定理、不确定性建模、混合灵敏度、DGKF、μ 分析、模型简化。权威的技术参考。
 
-**Model reduction:**
-- Moore, B.C. (1981). "Principal component analysis in linear systems: Controllability, observability, and model reduction." *IEEE Trans. Automatic Control*, 26(1), 17–32. Balanced truncation — the standard method for reducing high-order H∞ controllers.
-- Antoulas, A.C. (2005). *Approximation of Large-Scale Dynamical Systems*. SIAM. The modern treatment of model reduction, including balanced truncation, Hankel norm approximation, and Krylov methods.
+**模型缩小：**
+- 摩尔，BC （1981）。 “线性系统中的主成分分析：可控性、可观测性和模型简化。” *IEEE 传输。自动控制*，26(1)，17-32。平衡截断——减少高阶 H∞ 控制器的标准方法。
+- 安图拉斯，A.C. (2005)。 *大型动力系统的近似*。暹。模型简化的现代处理方法，包括平衡截断、汉克尔范数近似和 Krylov 方法。
 
-**The free classic:**
-- Doyle, J.C., Francis, B.A., & Tannenbaum, A.R. (1992). *Feedback Control Theory*. Macmillan. Available as a free PDF. Chapter 8 on H∞ and Chapter 9 on design constraints. Written for undergraduates — the clearest exposition of why H∞ exists and what it solves.
+**免费经典：**
+- Doyle, J.C.、Francis, B.A. 和 Tannenbaum, A.R. （1992）。 *反馈控制理论*。麦克米伦。以免费 PDF 形式提供。第 8 章介绍 H∞，第 9 章介绍设计约束。为本科生写的——最清晰地阐述了 H∞ 为何存在以及它解决了什么问题。
 
-**MATLAB implementations to study:**
-- `hinfsyn` — the standard H∞ solver based on DGKF
-- `mixsyn` — mixed-sensitivity H∞ design (a wrapper that builds $P(s)$ from weights and calls `hinfsyn`)
-- `ncfsyn` — loop-shaping H∞ design using normalized coprime factors (often more intuitive: shape the open loop, then robustly stabilize)
-- `hinfstruct` — fixed-structure H∞ synthesis (optimize a PID's gains subject to H∞ constraints)
-- `balred` / `reduce` — balanced truncation and model reduction
+**要研究的 MATLAB 实现：**
+- `hinfsyn` — 基于 DGKF 的标准 H∞ 求解器
+- `mixsyn` — 混合灵敏度 H∞ 设计（从权重构建 $P(s)$ 并调用 `hinfsyn` 的包装器）
+- `ncfsyn` — 使用归一化互质因子的环路整形 H∞ 设计（通常更直观：塑造开环，然后稳健稳定）
+- `hinfstruct` — 固定结构 H∞ 综合（根据 H∞ 约束优化 PID 的增益）
+- `balred` / `reduce` — 平衡截断和模型缩减

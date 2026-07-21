@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lead and Lag Compensators: The Pole-Zero View</title>
+<title>超前和滞后补偿器：零极点视图</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,243 +169,243 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# Lead and Lag Compensators: The Pole-Zero View
+# 超前和滞后补偿器：零极点视图
 
-**There is exactly one compensator form that matters:**
+**只有一种补偿器形式很重要：**
 
 $$C(s) = K \cdot \frac{s + z}{s + p}$$
 
-**Everything else is where you put $z$ and $p$ relative to each other. Lead: $|z| < |p|$. Lag: $|p| < |z|$. That's it. The rest is design procedure.**
+**其他所有内容都是您将 $z$ 和 $p$ 相互关联的位置。铅： $|z| < |p|ZZToken0ZZ|p| < |z|$。就是这样。剩下的就是设计过程了。**
 
 ---
 
-## 1. The unified form — one transfer function, three compensators
+## 1. 统一形式——一个传递函数，三个补偿器
 
-Start with a single pole, a single zero, and a gain:
+从一个极点、一个零点和一个增益开始：
 
 $$C(s) = K \cdot \frac{s + z}{s + p}$$
 
-Now look at the relative positions of $z$ and $p$ on the negative real axis:
+现在看看 $z$ 和 $p$ 在负实轴上的相对位置：
 
-| Condition | Name | What it does |
+|健康）状况|姓名|它的作用|
 |-----------|------|--------------|
-| $|z| < |p|$ | **Lead** | Zero is closer to the origin. Phase rises above baseline over a range of frequencies — you bought a **phase bump** |
-| $|p| < |z|$ | **Lag** | Pole is closer to the origin. Low-frequency gain exceeds high-frequency gain — you bought a **DC boost** |
-| $z = p$ | Trivial | Pole and zero cancel. $C(s) = K$, a pure gain |
-| Lead × Lag cascade | **Lead-lag** | Two stages in series: one with $|z_1| < |p_1|$, one with $|p_2| < |z_2|$. Phase bump *and* DC boost |
+| $|z| < |p|$ |**带领**|零更接近原点。相位在一定频率范围内上升到基线之上 - 您购买了**相位凸块**|
+| $|p| < |z|$ |**落后**|极点更接近原点。低频增益超过高频增益 - 您购买了**直流升压**|
+|ZZToken0ZZ|琐碎的|极点和零点取消。 $C(s) = K$，纯收益|
+|超前 × 滞后级联|**超前-滞后**|系列的两个阶段：一个阶段为 $|z_1| < |p_1|ZZToken0ZZ|p_2| < |z_2|$。相位凸块*和*直流升压|
 
-Every other representation — $K_c\frac{Ts+1}{\alpha Ts+1}$, $K_c\frac{\beta Ts+1}{Ts+1}$, $\frac{s+z}{s+p}$ with various normalizations — is the same transfer function wearing different clothes. The $z,p$ parameterization is the most direct: you place a zero and a pole, and nature tells you whether it leads or lags.
+所有其他表示形式（具有各种标准化的 $K_c\frac{Ts+1}{\alpha Ts+1}$、$K_c\frac{\beta Ts+1}{Ts+1}$、$\frac{s+z}{s+p}$）都是穿着不同衣服的相同传递函数。 $z,p$ 参数化是最直接的：您放置一个零和一个极点，自然会告诉您它是超前还是滞后。
 
-### 1.1 Geometric intuition — why $|z| < |p|$ means lead
+### 1.1 几何直觉——为什么$|z| < |p|$意味着铅
 
-The cleanest way to see lead and lag is not through Bode formulas but through vectors on the s-plane. Evaluate the compensator at a frequency $\omega$ on the imaginary axis and rewrite it as a ratio of *differences*:
+查看超前和滞后的最简洁方法不是通过伯德公式，而是通过 s 平面上的向量。以虚轴上的频率 $\omega$ 评估补偿器，并将其重写为*差异*的比率：
 
 $$C(j\omega) = K \cdot \frac{j\omega + z}{j\omega + p} = K \cdot \frac{j\omega - (-z)}{j\omega - (-p)}$$
 
-Each term $j\omega - s_0$ is a vector drawn from $s_0$ to the evaluation point $j\omega$. The zero at $-z$ gives you a vector from $-z$ to $j\omega$; the pole at $-p$ gives you a vector from $-p$ to $j\omega$. The magnitude and phase of $C(j\omega)$ are then:
+每一项 $j\omega - s_0$ 都是从 $s_0$ 到评估点 $j\omega$ 绘制的向量。 $-z$ 处的零给出了从 $-z$ 到 $j\omega$ 的向量； $-p$ 处的极点为您提供从 $-p$ 到 $j\omega$ 的向量。 $C(j\omega)$ 的幅度和相位为：
 
 $$|C(j\omega)| = K \cdot \frac{\text{length of zero vector}}{\text{length of pole vector}}, \qquad \angle C(j\omega) = \angle(\text{zero vector}) - \angle(\text{pole vector})$$
 
-The phase is simply **the angle the zero vector makes with the horizontal, minus the angle the pole vector makes with the horizontal.** Both angles are measured from the positive real axis, and both lie between $0^\circ$ and $90^\circ$ since the vectors point from the negative real axis up to the positive imaginary axis.
+相位只是 **零向量与水平面所成的角度减去极向量与水平面所成的角度。** 两个角度都是从正实轴测量的，并且都位于 $0^\circ$ 和 $90^\circ$ 之间，因为矢量从负实轴指向正虚轴。
 
-Now imagine both $-z$ and $-p$ sitting on the negative real axis, and pick a frequency somewhere between them. Trace the two vectors in your mind.
+现在想象 $-z$ 和 $-p$ 都位于负实轴上，并在它们之间选择一个频率。在你的脑海中描绘两个向量。
 
-**Lead — the zero is closer to the origin.** The zero sits at $-z$, the pole at $-p$, with $|z| < |p|$. From $j\omega$, look down and left: the vector to $-z$ has to drop further and angle more steeply than the vector to $-p$, because $-z$ is nearer and the vertical distance to $j\omega$ is proportionally larger compared to the short horizontal reach. The zero vector is therefore more nearly vertical than the pole vector — its angle with the horizontal is larger. Since the phase of $C(j\omega)$ is the zero angle minus the pole angle, and the zero angle is larger, the result is positive. That positive phase is **lead.** Between $|z|$ and $|p|$, every frequency enjoys this geometry: the closer zero always wins the angle race.
+**领先 - 零更接近原点。** 零位于 $-z$，极点位于 $-p$，$|z| < |p|$. From $j\omega$, look down and left: the vector to $-z$ has to drop further and angle more steeply than the vector to $-p$, because $-z$ is nearer and the vertical distance to $j\omega$ is proportionally larger compared to the short horizontal reach. The zero vector is therefore more nearly vertical than the pole vector — its angle with the horizontal is larger. Since the phase of $C(j\omega)$ is the zero angle minus the pole angle, and the zero angle is larger, the result is positive. That positive phase is **lead.** Between $|z|ZZToken0ZZ|p|$，每个频率都享有这种几何形状：越接近零总是赢得角度竞赛。
 
-**Lag — the pole is closer to the origin.** Now swap positions. The pole at $-p$ is nearer the origin, the zero at $-z$ is further out. At any frequency between the two breakpoints, the pole vector — reaching from a nearer point — is the steeper one. Its angle is larger. Subtract it from the zero's angle and you get a negative number. That negative phase is **lag.** The compensator is pulling phase *down* over that frequency range.
+**滞后 - 极点更接近原点。** 现在交换位置。 $-p$ 处的极点更靠近原点，$-z$ 处的零则更远离原点。在两个断点之间的任何频率下，极向量（从较近的点到达）都是较陡的。其角度较大。从零的角度减去它，你会得到一个负数。该负相位是**滞后。**补偿器在该频率范围内将相位“下拉”。
 
-**The limits.** When $\omega$ is far below both breakpoints, the evaluation point hugs the origin. Both vectors are nearly horizontal, both angles near zero. The compensator approximates a real gain: $C \approx K \cdot z/p$. When $\omega$ is far above both breakpoints, the evaluation point climbs high on the imaginary axis. Both vectors point nearly straight up at $90^\circ$. Their angles cancel: $C \approx K$. Everything interesting — the phase bump, the magnitude slope change — happens in the band between the two breakpoints where one vector has already started to tilt upward while the other is still shallow. That is where one angle dominates the other.
+**限制。** 当 $\omega$ 远低于两个断点时，评估点紧邻原点。两个向量都接近水平，两个角度都接近于零。补偿器近似实际增益：$C \approx K \cdot z/p$。当 $\omega$ 远高于两个断点时，评估点在虚轴上爬高。两个向量几乎笔直指向 $90^\circ$。它们的角度抵消：$C \approx K$。所有有趣的事情——相位突变、幅度斜率变化——都发生在两个断点之间的带内，其中一个向量已经开始向上倾斜，而另一个向量仍然很浅。这就是一个角度支配另一个角度的地方。
 
-The Bode magnitude tells the same story. If $|z| < |p|$, the zero kicks in first, raising the magnitude slope by $+20$ dB/decade before the pole arrives to flatten it — a simultaneous bump in magnitude and phase. If $|p| < |z|$, the pole arrives first, dropping the slope before the zero restores it — magnitude takes a step down between the two breakpoints, and phase goes negative.
+伯德震级讲述了同样的故事。如果$|z| < |p|$, the zero kicks in first, raising the magnitude slope by $+20$ dB/decade before the pole arrives to flatten it — a simultaneous bump in magnitude and phase. If $|p| < |z|$，极点首先到达，在零恢复之前降低斜率 - 幅度在两个断点之间下降，相位变为负值。
 
 ---
 
-## 2. The plant — a type-1 system with visible dynamics
+## 2. 被控对象 — 具有可见动态的 1 类系统
 
-We'll work with a plant you can reason about by hand:
+我们将使用您可以手动推理的 被控对象：
 
 $$G(s) = \frac{1}{s(s+2)}$$
 
-This is a **type-1, second-order** system:
-- Pole at $s = 0$ — the integrator. Gives $-90^\circ$ phase and $-20$ dB/decade slope from DC upward.
-- Pole at $s = -2$ — the lag. Adds another $-90^\circ$ of phase lag as frequency increases.
-- Phase starts at $-90^\circ$ (DC) and approaches $-180^\circ$ at high frequencies.
+这是一个 **type-1、二阶**系统：
+- $s = 0$ 的杆子 — 积分器。给出 $-90^\circ$ 相位和 $-20$ dB/十倍频程从 DC 向上的斜率。
+- $s = -2$ 处的极点 — 滞后。随着频率增加，添加另一个 $-90^\circ$ 相位滞后。
+- 相位从 $-90^\circ$ (DC) 开始，并在高频处接近 $-180^\circ$。
 
-The frequency response is:
+频率响应为：
 
 $$|G(j\omega)| = \frac{1}{\omega\sqrt{\omega^2 + 4}}, \qquad \angle G(j\omega) = -90^\circ - \arctan\!\left(\frac{\omega}{2}\right)$$
 
-**Bare plant analysis:**
+**裸被控对象分析：**
 
-The $0$ dB crossover solves $|G(j\omega_{cp})| = 1$:
+$0$ dB 交叉解决了 $|G(j\omega_{cp})| = 1$:
 
 $$\omega_{cp}^4 + 4\omega_{cp}^2 - 1 = 0 \;\Longrightarrow\; \omega_{cp} = \sqrt{\sqrt{5} - 2} \approx 0.486 \text{ rad/s}$$
 
-Phase at crossover: $\angle G(j\omega_{cp}) = -90^\circ - \arctan(0.486/2) \approx -103.7^\circ$
+交叉时的相位：$\angle G(j\omega_{cp}) = -90^\circ - \arctan(0.486/2) \approx -103.7^\circ$
 
-**Phase margin:** $180^\circ - 103.7^\circ = 76.3^\circ$ — generous. **Gain margin:** infinite (phase never reaches $-180^\circ$ at any finite frequency).
+**相裕度：** $180^\circ - 103.7^\circ = 76.3^\circ$ — 慷慨。 **增益裕度：**无限（在任何有限频率下相位永远不会达到 $-180^\circ$）。
 
-So the bare plant is already stable with comfortable margins. What's there to fix? Two things:
+因此，裸露的 被控对象 已经稳定且利润丰厚。有什么要修复的？两件事：
 
-1. **Speed.** The crossover is at 0.49 rad/s — a sluggish system. Push the crossover higher for faster response.
-2. **Tracking accuracy.** As a type-1 system, steady-state error to a step is zero, but error to a ramp is $1/K_v = 2 = 200\%$ — terrible. Boosting the low-frequency gain reduces ramp error dramatically.
+1. **速度。** 交叉速度为 0.49 rad/s — 一个缓慢的系统。将分频器推得更高以获得更快的响应。
+2. **跟踪精度。** 作为 1 类系统，步长的 稳态 误差为零，但斜坡的误差为 $1/K_v = 2 = 200\%$ — 太糟糕了。提高低频增益可显着降低斜坡误差。
 
-This is where compensators shine: lead for speed, lag for accuracy. No trade-off — do both.
+这就是补偿器的亮点：超前用于速度，滞后用于精度。无需权衡——两者都做。
 
 ---
 
-## 3. Lead compensation — buying phase where you need it
+## 3. 领先补偿——在您需要的阶段进行购买
 
-### 3.1 The mechanism
+### 3.1 机理
 
-In the unified form, lead means $|z| < |p|$ — the zero is closer to the origin:
+在统一形式中，lead 的意思是$|z| < |p|$ — 零更接近原点：
 
 $$C_{\text{lead}}(s) = K \cdot \frac{s + z}{s + p}, \qquad |z| < |p|$$
 
-The zero pulls phase up starting near $\omega = |z|$; the pole pulls it back down near $\omega = |p|$. Between them, the net phase is positive — the "phase bump."
+零拉动相位从 $\omega = 附近开始|z|$; the pole pulls it back down near $\omega =|p|$。它们之间的净相位为正——“相位凸点”。
 
-**Why you want it:** every real pole in the plant adds phase lag. When you push the crossover frequency higher (for speed), the plant's phase is more negative at the new crossover. You need extra phase to maintain stability. A lead network provides that phase exactly where you place the bump.
+**为什么需要它：** 被控对象 中的每个实极都会增加相位滞后。当您将交叉频率推得更高（为了速度）时，被控对象 的相位在新交叉处会更负。您需要额外的阶段来保持稳定性。引导网络提供了您放置凸块的确切位置的阶段。
 
-### 3.2 The phase bump: how much, and where?
+### 3.2 相位凸点：多少，在哪里？
 
-The phase contribution of $C_{\text{lead}}(j\omega)$ peaks at the geometric mean of the zero and pole:
+$C_{\text{lead}}(j\omega)$ 的相位贡献在零点和极点的几何平均值处达到峰值：
 
 $$\omega_{\max} = \sqrt{z \cdot p}$$
 
-At that frequency, the maximum phase boost is:
+在该频率下，最大相位提升为：
 
 $$\phi_{\max} = \arcsin\!\left(\frac{p - z}{p + z}\right) = \arcsin\!\left(\frac{r - 1}{r + 1}\right), \qquad r = \frac{p}{z} > 1$$
 
-The ratio $r = p/z$ controls everything:
+比率 $r = p/z$ 控制一切：
 
-| $r = p/z$ | $\phi_{\max}$ | Character |
+|ZZToken0ZZ|ZZToken0ZZ|特点|
 |-----------|---------------|-----------|
-| 2 | 19.5° | Mild lead — gentle boost |
-| 5 | 41.8° | Moderate lead — substantial damping |
-| 10 | 54.9° | Strong lead — aggressive phase advance |
-| 20 | 64.8° | Very strong lead — pushing the limit |
-| $\to \infty$ | $\to 90^\circ$ | Pure differentiator (unrealizable, noise amplifier) |
+| 2 | 19.5° |温和的铅——温和的提升|
+| 5 | 41.8° |中等领先——显着阻尼|
+| 10 | 54.9° |强劲领先——激进的阶段推进|
+| 20 | 64.8° |非常强劲的领先优势——突破极限|
+|ZZToken0ZZ|ZZToken0ZZ|纯微分器（无法实现，噪声放大器）|
 
-### 3.3 Design procedure
+### 3.3 设计流程
 
-The plant $G(s) = 1/(s(s+2))$ has $\text{PM} \approx 76.3^\circ$ at $\omega_{cp} \approx 0.486$ rad/s. Suppose we want to push the crossover higher — say to 1 rad/s — and we need $50^\circ$ of phase boost there to maintain healthy margins.
+被控对象 $G(s) = 1/(s(s+2))$ 的 $\text{PM} \approx 76.3^\circ$ 为 $\omega_{cp} \approx 0.486$ rad/s。假设我们想要将分频推得更高（比如 1 rad/s），并且我们需要 $50^\circ$ 的相位提升来保持健康的利润。
 
-**Step 1 — Determine the required phase boost $\phi_{\max}$.** Add $5^\circ$–$10^\circ$ safety margin because placing the lead will shift the crossover upward slightly. Let's design for $\phi_{\max} = 50^\circ$.
+**第 1 步 — 确定所需的相位升压 $\phi_{\max}$。** 添加 $5^\circ$–$10^\circ$ 安全裕度，因为放置引线会使交叉稍微向上移动。让我们为 $\phi_{\max} = 50^\circ$ 进行设计。
 
-**Step 2 — Compute the pole-zero ratio $r$:**
+**步骤 2 — 计算零极点比率 $r$:**
 
 $$r = \frac{p}{z} = \frac{1 + \sin\phi_{\max}}{1 - \sin\phi_{\max}}$$
 
-For $\phi_{\max} = 50^\circ$: $\sin(50^\circ) \approx 0.766$, so
+对于$\phi_{\max} = 50^\circ$：$\sin(50^\circ) \approx 0.766$，所以
 
 $$r = \frac{1 + 0.766}{1 - 0.766} \approx 7.55$$
 
-**Step 3 — Place the bump at the desired crossover frequency.** Set $\omega_{\max} = \sqrt{zp}$ to the target $\omega_{cp} \approx 0.486$ rad/s (or slightly higher — say $0.5$ rad/s for the demo; the Python code uses the bare crossover directly):
+**步骤 3 — 将凹凸放置在所需的交叉频率处。** 将 $\omega_{\max} = \sqrt{zp}$ 设置为目标 $\omega_{cp} \approx 0.486$ rad/s（或稍高 — 在演示中假设为 $0.5$ rad/s；Python 代码直接使用裸交叉）：
 
 $$z = \frac{\omega_{\max}}{\sqrt{r}} \approx \frac{0.486}{\sqrt{7.55}} \approx 0.177, \qquad p = r \cdot z \approx 1.34$$
 
-**Step 4 — Compute $K$ for unity gain at the crossover.** The lead network adds gain at $\omega_{\max}$. Compensate:
+**步骤 4 — 计算 $K$ 以获得交叉处的单位增益。** 主网络在 $\omega_{\max}$ 处添加增益。补偿：
 
 $$K = \left|\frac{j\omega_{\max} + p}{j\omega_{\max} + z}\right| = \frac{\sqrt{\omega_{\max}^2 + p^2}}{\sqrt{\omega_{\max}^2 + z^2}} \approx \frac{\sqrt{0.236 + 1.80}}{\sqrt{0.236 + 0.0313}} \approx 2.75$$
 
-**Result:** $C_{\text{lead}}(s) = 2.75 \cdot \dfrac{s + 0.177}{s + 1.34}$, with $|z| = 0.177 < |p| = 1.34$ — lead, as expected.
+**结果：** $C_{\text{lead}}(s) = 2.75 \cdot \dfrac{s + 0.177}{s + 1.34}$，含 $|z| = 0.177 < |p|= 1.34$ — 领先，如预期。
 
-**Step 5 — Verify.** The loop transfer function $L(s) = C_{\text{lead}}(s) \cdot G(s)$ now has improved phase margin at the shifted crossover. The step response shows faster rise time and less overshoot (or the same overshoot at a much higher crossover).
+**步骤 5 — 验证。** 环路传递函数 $L(s) = C_{\text{lead}}(s) \cdot G(s)$ 现在在移位交叉处改善了相位裕度。阶跃响应显示出更快的上升时间和更少的过冲（或者在更高的交叉处出现相同的过冲）。
 
-### 3.4 What lead does to the closed loop
+### 3.4 铅对闭环的作用
 
-- **Faster response** — the crossover frequency increases because the zero adds gain above $\omega_{\max}$.
-- **Preserved or improved damping** — phase margin at the new crossover is maintained by the phase bump.
-- **Unchanged steady-state error** — DC gain of the lead network is $K \cdot z/p = 2.75 \cdot 0.177/1.34 \approx 0.36$; the overall loop DC gain remains infinite (type-1 plant). Step error stays zero; ramp error is essentially unchanged because the lead operates near crossover, not at DC.
+- **响应更快** — 交叉频率增加，因为零增加了高于 $\omega_{\max}$ 的增益。
+- **保留或改进的阻尼** - 新分频处的相位裕度由相位凸块维持。
+- **不变的 稳态 误差** — 引导网络的 DC 增益为 $K \cdot z/p = 2.75 \cdot 0.177/1.34 \approx 0.36$；整个环路直流增益保持无限大（类型 1 被控对象）。步距误差保持为零；斜坡误差本质上没有变化，因为引线在交叉点附近工作，而不是在直流下工作。
 
-Lead is the compensator equivalent of **derivative action**: it adds phase lead to counteract the phase lag of the plant. The difference: PD control has a zero and a flat high-frequency response (noise amplifier); lead has a zero *and a pole* that rolls off high-frequency gain, limiting noise amplification.
+超前是相当于**微分作用**的补偿器：它增加相位超前以抵消 被控对象 的相位滞后。区别：PD控制具有零且平坦的高频响应（噪声放大器）；铅有一个零*和一个极*，可以降低高频增益，限制噪声放大。
 
 ---
 
-## 4. Lag compensation — boosting low-frequency gain
+## 4. 滞后补偿——提升低频增益
 
-### 4.1 The mechanism
+### 4.1 机理
 
-In the unified form, lag means $|p| < |z|$ — the pole is closer to the origin:
+在统一形式中，滞后意味着$|p| < |z|$ — 极点更接近原点：
 
 $$C_{\text{lag}}(s) = K \cdot \frac{s + z}{s + p}, \qquad |p| < |z|$$
 
-The pole pulls gain down first (at $\omega = |p|$), then the zero restores it (at $\omega = |z|$). The DC gain (at $s = 0$) is $K \cdot z/p > K$, while the high-frequency gain approaches $K$. You get a **low-frequency boost** without affecting high-frequency behavior — **provided** the pole and zero are both well below the crossover frequency.
+极点首先拉低增益（在 $\omega =|p|$), then the zero restores it (at $\omega =|z|$). The DC gain (at $s = 0$) is $K \cdot z/p > K$, while the high-frequency gain approaches $K$。您可以在不影响高频行为的情况下获得**低频提升** - **假设**极点和零点都远低于交叉频率。
 
-### 4.2 The trick: stay out of the crossover's way
+### 4.2 窍门：远离交叉路口
 
-The lag network introduces *negative* phase (phase lag) between the pole and the zero — that's the price of the DC boost. If that phase dip lands near your crossover, it eats into your phase margin.
+滞后网络在极点和零点之间引入了“负”相位（相位滞后）——这就是直流升压的代价。如果该相位下降落在交叉点附近，则会侵蚀您的相位裕度。
 
-The fix: **place the zero at least a decade below the crossover.** By the time the frequency reaches $\omega_{cp}$, the phase lag has faded to near zero, and the lag network acts like a constant attenuator at the crossover (and an amplifier at DC).
+解决方法：**将零放置在交叉点以下至少十年。**当频率达到 $\omega_{cp}$ 时，相位滞后已衰减到接近零，并且滞后网络的作用就像交叉处的恒定衰减器（以及直流放大器）。
 
-### 4.3 Design procedure
+### 4.3 设计流程
 
-For $G(s) = 1/(s(s+2))$, the ramp-tracking error is $200\%$ — the plant needs about $10\times$ more low-frequency loop gain.
+对于 $G(s) = 1/(s(s+2))$，斜坡跟踪误差为 $200\%$ — 被控对象 需要大约 $10\times$ 更多的低频环路增益。
 
-**Step 1 — Choose the DC boost ratio.** Let $\beta = z/p = 10$. The lag network's DC gain is $K \cdot \beta$.
+**步骤 1 — 选择直流升压比。**令 $\beta = z/p = 10$。滞后网络的直流增益为$K \cdot \beta$。
 
-**Step 2 — Place the pole a decade (or more) below crossover:**
+**第 2 步 — 将杆子放置在交叉线下方十年（或更长时间）处：**
 
 $$p = \frac{\omega_{cp}}{10} \approx 0.0486, \qquad z = \beta \cdot p \approx 0.486$$
 
-**Step 3 — Compute $K$ for unity gain at the crossover.** This keeps the crossover and phase margin essentially unchanged:
+**步骤 3 — 计算 $K$ 以获得交叉处的单位增益。** 这使交叉和相位裕度基本保持不变：
 
 $$K = \left|\frac{j\omega_{cp} + p}{j\omega_{cp} + z}\right| = \frac{\sqrt{\omega_{cp}^2 + p^2}}{\sqrt{\omega_{cp}^2 + z^2}} \approx \frac{\sqrt{0.236 + 0.00236}}{\sqrt{0.236 + 0.236}} \approx 0.71$$
 
-**Result:** $C_{\text{lag}}(s) = 0.71 \cdot \dfrac{s + 0.486}{s + 0.0486}$, with $|p| = 0.0486 < |z| = 0.486$ — lag, as expected.
+**结果：** $C_{\text{lag}}(s) = 0.71 \cdot \dfrac{s + 0.486}{s + 0.0486}$，含 $|p| = 0.0486 < |z|= 0.486$ — 滞后，如预期。
 
-**DC loop gain boost:** The compensator's DC gain is $0.71 \cdot 0.486/0.0486 \approx 7.1$. The overall loop gets $7.1\times$ more low-frequency gain, reducing ramp error from $200\%$ to approximately $200\% / 7.1 \approx 28\%$. Further improvement needs a larger $\beta$ (push the pole even closer to zero).
+**直流环路增益提升：** 补偿器的直流增益为 $0.71 \cdot 0.486/0.0486 \approx 7.1$。整个环路获得 $7.1\times$ 更多低频增益，将斜坡误差从 $200\%$ 减少到大约 $200\% / 7.1 \approx 28\%$。进一步的改进需要更大的$\beta$（将极点推向更接近零的位置）。
 
-### 4.4 What lag does to the closed loop
+### 4.4 滞后对闭环有何影响
 
-- **Dramatically better tracking accuracy** — low-frequency loop gain multiplies by $\beta$, reducing steady-state error proportionally.
-- **Virtually unchanged phase margin** — the phase dip decays well before the crossover.
-- **Slightly slower response** — the crossover may shift slightly lower (the lag network's high-frequency roll-off is $K$, slightly less than $1$, creating a tiny attenuation at the old crossover).
-- **Slow transient mode** — the lag pole is near the origin; large-signal transients recover slowly (potential "windup-like" behavior; anti-windup may be needed).
+- **显着提高跟踪精度** — 低频环路增益乘以 $\beta$，按比例减少 稳态 误差。
+- **相位裕度几乎不变** — 相位下降在交叉之前就衰减了。
+- **响应稍慢** - 分频可能会稍微降低（滞后网络的高频滚降为 $K$，略小于 $1$，在旧分频处产生微小的衰减）。
+- **慢速瞬态模式** — 滞后极点靠近原点；大信号瞬态恢复缓慢（潜在的“类似 积分饱和”行为；可能需要 抗积分饱和）。
 
-Lag is the compensator equivalent of **integral action**: it provides high low-frequency gain. The difference: an integrator (pole at $s = 0$) gives infinite DC gain and guaranteed zero steady-state error but adds a constant $-90^\circ$ of phase lag at *all* frequencies. A lag network places the pole *near* zero — finite but large DC gain, and the phase lag is localized to low frequencies, disappearing before the crossover.
+滞后相当于 **积分作用** 的补偿器：它提供高低频增益。区别：积分器（$s = 0$ 处的极点）提供无限的 DC 增益并保证 稳态 误差为零，但在*所有*频率上增加了恒定的 $-90^\circ$ 相位滞后。滞后网络将极点置于*接近*零——有限但较大的直流增益，并且相位滞后局限于低频，在交叉之前消失。
 
 ---
 
-## 5. Lead-lag — cascade for speed and accuracy
+## 5. 超前-滞后——级联以提高速度和准确性
 
-Cascade a lead stage and a lag stage:
+级联一个超前阶段和一个滞后阶段：
 
 $$C_{\text{lead-lag}}(s) = C_{\text{lead}}(s) \cdot C_{\text{lag}}(s) = K_1 \cdot \frac{s + z_1}{s + p_1} \cdot K_2 \cdot \frac{s + z_2}{s + p_2}$$
 
-with $|z_1| < |p_1|$ (lead) and $|p_2| < |z_2|$ (lag). Combine the gains: $K = K_1 \cdot K_2$.
+与 $|z_1| < |p_1|ZZToken0ZZ|p_2| < |z_2|$ (lag). Combine the gains: $K = K_1 \cdot K_2$。
 
-The lead part adds phase margin near the crossover (speed + damping). The lag part boosts DC gain (accuracy). They operate in different frequency ranges and barely interact, because the lag's pole and zero are a decade or more below $\omega_{\max}$.
+引导部分增加了交叉点附近的相位裕度（速度+阻尼）。滞后部分提高了直流增益（精度）。它们在不同的频率范围内运行并且几乎不相互作用，因为滞后的极点和零点比 $\omega_{\max}$ 低十倍或更多。
 
-**Design order matters:** design lead first (fix the phase margin at the desired crossover), then design lag (fix the steady-state error). Why this order? Because the lead network shifts the crossover upward — if you design lag first relative to the bare crossover, the lead will move the crossover closer to the lag dynamics, potentially eating into the very phase margin you just bought.
+**设计顺序很重要：**首先设计超前（修复所需交叉处的相位裕度），然后设计滞后（修复 稳态 错误）。为什么有这个命令？因为超前网络将分频向上移动 - 如果您首先设计相对于裸分频的滞后，超前网络将使分频更接近滞后动态，可能会占用您刚刚购买的相位裕度。
 
-**Worked example:** cascade the lead compensator from §3.3 and the lag compensator from §4.3:
+**工作示例：**级联第 3.3 节中的超前补偿器和第 4.3 节中的滞后补偿器：
 
 $$C_{\text{lead-lag}}(s) = 2.75 \cdot \frac{s + 0.177}{s + 1.34} \cdot 0.71 \cdot \frac{s + 0.486}{s + 0.0486}$$
 
 $$= 1.95 \cdot \frac{(s + 0.177)(s + 0.486)}{(s + 1.34)(s + 0.0486)}$$
 
-The loop $L(s) = C_{\text{lead-lag}}(s) \cdot G(s)$ has:
-- Phase margin improved by the lead stage (~$50^\circ$ boost near crossover).
-- Low-frequency gain boosted by the lag stage (~$7\times$ DC boost).
-- Crossover frequency increased by the lead's gain contribution.
+循环 $L(s) = C_{\text{lead-lag}}(s) \cdot G(s)$ 具有：
+- 前置级改善了相位裕度（~$50^\circ$ 在交叉点附近升压）。
+- 低频增益由滞后级提升（~$7\times$ DC 升压）。
+- 交叉频率因主线增益贡献而增加​​。
 
-This is the compensator equivalent of **PID control**:
-- Lead $\approx$ derivative (phase advance, damping)
-- Lag $\approx$ integral (low-frequency boost, steady-state accuracy)
-- Overall gain $K \approx$ proportional (sets the crossover frequency)
+这是相当于 **PID 控制**的补偿器：
+- 超前 $\approx$ 导数（相位超前、阻尼）
+- 滞后$\approx$积分（低频提升，稳态精度）
+- 总体增益 $K \approx$ 成比例（设置交叉频率）
 
 ---
 
-## 6. The design workflow, end to end
+## 6. 端到端的设计工作流程
 
 ```
 1. ANALYSE the bare plant
@@ -414,95 +432,95 @@ This is the compensator equivalent of **PID control**:
    → Iterate if needed (one or two passes usually suffice)
 ```
 
-A comparison of all configurations for $G(s) = 1/(s(s+2))$:
+$G(s) = 1/(s(s+2))$所有配置的比较：
 
-| Configuration | PM | ω_cp [rad/s] | Ramp error |
+|配置|下午|ω_cp [弧度/秒]|斜坡误差|
 |--------------|----|-------------|------------|
-| Bare plant | 76.3° | 0.49 | 200% |
-| Lead only | ~126° | ~0.49 | ~200% (unchanged) |
-| Lag only | ~76.3° | ~0.49 | ~28% (7× better) |
-| Lead-lag | ~126° | ~0.49 | ~28% |
+|裸被控对象| 76.3° | 0.49 | 200% |
+|仅铅| ~126° | ~0.49 |~200%（不变）|
+|仅滞后| ~76.3° | ~0.49 |~28%（7 倍更好）|
+|超前滞后| ~126° | ~0.49 | ~28% |
 
-Lead fixes the dynamics. Lag fixes the accuracy. Together they fix both.
+铅可以调节动力。滞后修复了准确性。他们一起解决这两个问题。
 
 ---
 
-## 7. The PID connection — different language, same mathematics
+## 7. PID 连接——不同的语言，相同的数学
 
-The unified form makes the compensator-to-PID mapping transparent:
+统一的形式使得补偿器到 PID 的映射变得透明：
 
-| Compensator | Form | PID analog | Key difference |
+|补偿器|形式|PID模拟量|主要区别|
 |------------|------|-----------|----------------|
-| Lead: $K\frac{s+z}{s+p}$, $|z|<|p|$ | $K_p + K_d s$ (PD) | Lead has a pole that rolls off high-frequency gain — PD amplifies noise indefinitely |
-| Lag: $K\frac{s+z}{s+p}$, $|p|<|z|$ | $K_p + K_i/s$ (PI) | Lag has finite DC gain — PI has infinite DC gain (pole exactly at $s=0$) |
-| Lead-lag cascade | $K_p + K_i/s + K_d s$ (PID) | Lead-lag uses two first-order stages; PID is a single second-order with one pole at zero |
+|铅：$K\frac{s+z}{s+p}$，$|z|<|p|$ |$K_p + K_d s$ (PD)|引线具有会降低高频增益的极点 - PD 会无限放大噪声|
+|滞后：$K\frac{s+z}{s+p}$，$|p|<|z|$ |$K_p + K_i/s$ (PI)|滞后具有有限的直流增益 — PI 具有无限的直流增益（极点恰好位于 $s=0$）|
+|超前-滞后级联|$K_p + K_i/s + K_d s$ (PID)|超前-滞后使用两个一阶阶段； PID 是单极点为零的二阶PID|
 
-The mapping is exact in the limit: let the lead pole $p \to \infty$ and you recover PD; let the lag pole $p \to 0$ and you recover PI. In practice, the lead pole is finite (noise filtering) and the lag pole is near-zero (finite DC gain, less phase penalty).
+映射在极限范围内是精确的：让引导极 $p \to \infty$ 即可恢复 PD；让滞后极 $p \to 0$ 即可恢复 PI。实际上，超前极点是有限的（噪声过滤），滞后极点接近于零（有限的直流增益，较小的相位损失）。
 
-**Why choose one over the other?** PID is simpler — three gains, one transfer function, universally understood. Compensators give you explicit control over *where in frequency* each action takes effect. If you know you want derivative-like action above 1 rad/s and integral-like action below 0.1 rad/s, the pole-zero form encodes that directly. In PID, these frequency ranges are implicit in the gains.
+**为什么选择其中之一？** PID 更简单——三个增益，一个传递函数，普遍理解。补偿器使您可以明确控制每个操作生效的*频率*。如果您知道您想要高于 1 rad/s 的类似导数的作用和低于 0.1 rad/s 的类似积分的作用，则零极点形式会直接对其进行编码。在 PID 中，这些频率范围隐含在增益中。
 
 ---
 
-## 8. Digital implementation
+## 8. 数字化实施
 
-The continuous-time compensator must be converted to discrete time for implementation on a microcontroller. The standard method is the **Tustin (bilinear) transform**:
+连续时间补偿器必须转换为离散时间以便在微控制器上实现。标准方法是 **Tustin（双线性）变换**：
 
 $$s \approx \frac{2}{T_s} \cdot \frac{z - 1}{z + 1}$$
 
-where $T_s$ is the sample period. Substitute this into $C(s) = K \cdot \frac{s+z}{s+p}$ and simplify:
+其中 $T_s$ 是采样周期。将其代入 $C(s) = K \cdot \frac{s+z}{s+p}$ 并简化：
 
 $$C(z) = K \cdot \frac{(2 + z T_s) + (z T_s - 2)z^{-1}}{(2 + p T_s) + (p T_s - 2)z^{-1}} = \frac{b_0 + b_1 z^{-1}}{1 + a_1 z^{-1}}$$
 
-which is a difference equation requiring two multiplications, two additions, and two storage registers per stage:
+这是一个差分方程，每级需要两次乘法、两次加法和两个存储寄存器：
 
 ```c
 // Lead-lag compensator, Tustin discretised at 1 kHz (Ts = 1 ms)
 // For each stage: u[k] = b0·e[k] + b1·e[k-1] - a1·u[k-1]
 ```
 
-At typical control loop rates (100 Hz–10 kHz), the digital implementation is virtually identical to the continuous design within the loop bandwidth.
+在典型的控制环路速率（100 Hz–10 kHz）下，数字实现实际上与环路带宽内的连续设计相同。
 
-**Implementation note:** a lead-lag compensator is two first-order stages in series. Implement them as two cascaded difference equations, not as a single second-order section. This avoids coefficient quantization issues and makes it trivial to bypass one stage during testing.
+**实现说明：**超前滞后补偿器是串联的两个一阶级。将它们实现为两个级联差分方程，而不是单个二阶部分。这避免了系数量化问题，并且使得在测试期间绕过一个阶段变得微不足道。
 
 ---
 
-## 9. Connection to this project
+## 9. 与本项目的连接
 
-| Doc | Connection |
+|医生|联系|
 |-----|-----------|
-| `pid_explorer.html` | PD ≈ lead (adds phase, damping). PI ≈ lag (boosts low-frequency gain). PID ≈ lead-lag. The PID explorer shows what happens when you adjust gains directly; the compensator approach gives the systematic design method for choosing them from frequency-domain specifications |
-| `lqr_explorer.html` | LQR optimizes a quadratic cost over state space — time-domain design. Compensator design optimizes phase margin and bandwidth — frequency-domain design. Both produce stabilizing controllers; compensator design is more direct when specifications are given in frequency-domain terms (PM, bandwidth, disturbance rejection vs. frequency) |
-| `servo_qp_mpc.html` | MPC handles constraints (saturation, rate limits) explicitly. Compensator design handles them not at all. If your plant saturates, you need anti-windup, reference governors, or MPC on top of the compensator |
-| `core_problems_controller_design.md` | Problem #2 (inertia/delay) and #4 (model uncertainty) are exactly what compensator design addresses: phase lag from plant dynamics (lead compensates), and robustness to plant variations (handled through frequency-domain gain/phase margins) |
-| `ip_controller.md` | The IP controller reshapes the set-point path to trade off overshoot against rise time. Compensator design reshapes the *loop transfer function*. Both are frequency-domain thinking: IP modifies the closed-loop zero locations; compensator design modifies the open-loop shape |
-| `lead_lag_explorer.html` | Interactive Bode plot + step response; slide $z$, $p$, and $K$ and watch the compensator reshape the loop in real time. Lead ($|z|<|p|$) and lag ($|p|<|z|$) are distinguished solely by relative slider positions |
-| `lead_lag_compensator_demo.py` | Python implementation of the complete design workflow: plant analysis → lead design ($|z|<|p|$) → lag design ($|p|<|z|$) → lead-lag cascade → Tustin discretisation → side-by-side comparison |
+|ZZToken0ZZ|PD ≈ 超前（增加相位、阻尼）。 PI ≈ lag（提升低频增益）。 PID ≈ 超前-滞后。 PID 浏览器显示直接调整增益时会发生什么；补偿器方法给出了从频域规格中选择它们的系统设计方法|
+|ZZToken0ZZ|LQR 优化了状态空间上的二次成本——时域设计。补偿器设计优化了相位裕度和带宽——频域设计。两者都生产稳定控制器；当规格以频域术语（PM、带宽、干扰抑制与频率）给出时，补偿器设计更加直接|
+|ZZToken0ZZ|MPC 显式处理约束（饱和、速率限制）。补偿器设计根本无法处理这些问题。如果您的 被控对象 饱和，您需要 抗积分饱和、参考调速器或位于补偿器顶部的 MPC|
+|ZZToken0ZZ|问题#2（惯性/延迟）和#4（模型不确定性）正是补偿器设计要解决的问题：被控对象 动态的相位滞后（超前补偿），以及 被控对象 变化的鲁棒性（通过频域增益/相位裕度处理）|
+|ZZToken0ZZ|IP 控制器重塑设定点路径，以权衡过冲与上升时间。补偿器设计重塑了*循环传递函数*。两者都是频域思维：IP修改闭环零位置；补偿器设计修改了开环形状|
+|ZZToken0ZZ|交互式波特图+阶跃响应；滑动 $z$、$p$ 和 $K$ 并观察补偿器实时重塑环路。铅（$|z|<|p|ZZToken0ZZ|p|<|z|$) 仅通过相对滑块位置来区分|
+|ZZToken0ZZ|完整设计工作流程的Python实现：被控对象分析→主导设计（$|z|<|p|ZZToken0ZZ|p|<|z|$) → 超前-滞后级联 → Tustin 离散化 → 并排比较|
 
 ---
 
-## 10. Further reading
+## 10. 进一步阅读
 
-**The classical text:**
-- Franklin, G.F., Powell, J.D., & Emami-Naeini, A. (2019). *Feedback Control of Dynamic Systems*, 8th ed. Pearson. — Chapters 5–6 on root-locus and frequency-response design; the standard undergraduate treatment of lead-lag compensators.
+**经典文本：**
+- Franklin, G.F.、Powell, J.D. 和 Emami-Naeini, A. (2019)。 *动态系统的反馈控制*，第 8 版。皮尔逊. ——第5-6章关于根轨迹和频率响应设计；超前滞后补偿器的标准本科治疗。
 
-**The Bode plot bible:**
-- Bode, H.W. (1945). *Network Analysis and Feedback Amplifier Design.* Van Nostrand. — The original monograph. Dense, but every compensator designer should trace their craft to its source.
+**波特图圣经：**
+- 博德，H.W. （1945）。 *网络分析和反馈放大器设计。* Van Nostrand。 ——原专着。虽然很密集，但每个补偿器设计者都应该追根溯源。
 
-**Power electronics — where compensators are still king:**
-- Erickson, R.W. & Maksimovic, D. (2020). *Fundamentals of Power Electronics*, 3rd ed. Springer. — Chapters 8–9 on converter transfer functions and compensator design. Type II and Type III compensators in switching converters are lead and lead-lag networks by another name.
+**电力电子设备——补偿器仍然是王道：**
+- 埃里克森，R.W. 和马克西莫维奇，D. (2020)。 *电力电子基础知识*，第三版。施普林格。 — 第 8-9 章介绍转换器传递函数和补偿器设计。开关转换器中的 II 型和 III 型补偿器是超前网络和超前滞后网络。
 
-**Understanding poles and zeros intuitively:**
-- Åström, K.J. & Murray, R.M. (2021). *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed. Princeton University Press. — Chapter 9 on frequency-domain design; excellent pole-zero intuition with modern examples. Freely available online.
+**直观地理解极点和零点：**
+- 奥斯特罗姆，K.J. &穆雷，R.M. （2021）。 *反馈系统：科学家和工程师简介*，第二版。普林斯顿大学出版社。 ——第9章频域设计；出色的零极点直觉与现代例子。可在线免费获取。
 
-**Robustness through loop shaping:**
-- Skogestad, S. & Postlethwaite, I. (2005). *Multivariable Feedback Control: Analysis and Design*, 2nd ed. Wiley. — Chapters 1–2 on classical loop shaping; the generalization of lead-lag thinking to MIMO systems. The $H_\infty$ loop-shaping design procedure is essentially automated compensator design.
+**通过循环成形实现稳健性：**
+- Skogestad, S. 和 Postlethwaite, I. (2005)。 *多变量反馈控制：分析与设计*，第二版。威利。 — 第 1-2 章介绍经典循环整形；将超前滞后思想推广到 MIMO 系统。 $H_\infty$ 环路整形设计过程本质上是自动补偿器设计。
 
-**Digital implementation:**
-- Franklin, G.F., Powell, J.D., & Workman, M. (1997). *Digital Control of Dynamic Systems*, 3rd ed. Addison-Wesley. — Chapter 6 on discrete equivalents; covers Tustin, ZOH, and matched pole-zero methods in depth.
+**数字化实施：**
+- 富兰克林，G.F.、鲍威尔，J.D. 和沃克曼，M. (1997)。 *动态系统的数字控制*，第三版。艾迪生-韦斯利。 ——第6章关于离散等价物；深入涵盖 Tustin、ZOH 和匹配的零极点方法。
 
-**This project's reference implementations:**
-- `lead_lag_explorer.html` — interactive Bode plot + step response; move $z$, $p$, $K$ sliders and observe lead vs. lag behavior directly
-- `lead_lag_compensator_demo.py` — Python implementation of the complete design workflow with Tustin discretisation and side-by-side comparison of all configurations
+**本项目参考实现：**
+- `lead_lag_explorer.html` — 交互式波特图 + 阶跃响应；移动 $z$、$p$、$K$ 滑块并直接观察超前与滞后行为
+- `lead_lag_compensator_demo.py` — 完整设计工作流程的 Python 实现，具有 Tustin 离散化和所有配置的并排比较
 
 </script>
 
@@ -532,6 +550,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

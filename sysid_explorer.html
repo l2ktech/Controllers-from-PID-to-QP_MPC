@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>System Identification Explorer — Black-Box Modeling</title>
+<title>System Identification 探索器 — Black-Box Modeling</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -82,17 +82,24 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .insight { font-size: 14px; padding: 12px 16px; }
 }
 </style>
+<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
 </head>
 <body>
+<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
+<p><b>操作顺序：</b>先生成激励、拟合简单模型，再留出验证数据检查误差。它从输入输出数据得到模型；只有足够激励、数据质量和结构选择合理时才可信。</p>
+<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
+<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
+<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
+</details>
 <div class="app">
-  <div class="header"><div class="dot"></div>System Identification Explorer &nbsp; <span class="plant-badge" id="plantBadge">Plant ?</span></div>
+  <div class="header"><div class="dot"></div>System Identification 探索器 &nbsp; <span class="plant-badge" id="plantBadge">被控对象 ?</span></div>
 
   <div class="sidebar">
     <!-- Excitation Controls -->
     <div class="param-group">
       <div class="section-title">PRBS Excitation</div>
       <div class="param-row">
-        <label>Amplitude</label>
+        <label>幅值</label>
         <input type="range" id="prbsAmp" min="0.5" max="5" step="0.1" value="2">
         <span class="val" id="prbsAmpVal">2.0</span>
       </div>
@@ -102,31 +109,31 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
         <span class="val" id="prbsBitVal">5</span>
       </div>
       <div class="param-row">
-        <label>Samples</label>
+        <label>采样点数</label>
         <input type="range" id="prbsLen" min="60" max="400" step="20" value="200">
         <span class="val" id="prbsLenVal">200</span>
       </div>
     </div>
 
-    <!-- Plant Selection (hidden from student: just a "New Plant" button) -->
+    <!-- 被控对象 Selection (hidden from student: just a "新建被控对象" button) -->
     <div class="param-group">
-      <div class="section-title">Hidden Plant</div>
+      <div class="section-title">Hidden 被控对象</div>
       <div class="btn-row">
-        <button class="btn primary" id="btnNewPlant">New Plant</button>
-        <button class="btn" id="btnReveal" style="flex:0 0 auto;font-size:10px;padding:7px 10px;">Reveal</button>
+        <button class="btn primary" id="btnNew被控对象">新建被控对象</button>
+        <button class="btn" id="btn显示真实模型" style="flex:0 0 auto;font-size:10px;padding:7px 10px;">显示真实模型</button>
       </div>
       <div class="tf-display" id="hiddenTF" style="display:none;margin-top:8px;">
-        <span class="label">Hidden Plant TF</span>
+        <span class="label">Hidden 被控对象 TF</span>
         <span id="hiddenTFEq" class="eq">—</span>
       </div>
     </div>
 
-    <!-- Model Structure -->
+    <!-- Model 模型结构 -->
     <div class="param-group">
-      <div class="section-title">Model Structure</div>
+      <div class="section-title">Model 模型结构</div>
       <div class="param-row">
-        <label>Structure</label>
-        <select id="modelStructure">
+        <label>模型结构</label>
+        <select id="model模型结构">
           <option value="1,1,1">ARX(1,1,1) — 1st order</option>
           <option value="2,2,1" selected>ARX(2,2,1) — 2nd order</option>
           <option value="2,2,2">ARX(2,2,2) — 2nd order + delay</option>
@@ -140,8 +147,8 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
         <span class="val" id="valSplitVal">25%</span>
       </div>
       <div class="btn-row" style="margin-top:8px;">
-        <button class="btn primary" id="btnFit">Fit Model</button>
-        <button class="btn" id="btnExcite">New Excitation</button>
+        <button class="btn primary" id="btnFit">拟合模型</button>
+        <button class="btn" id="btnExcite">重新生成激励</button>
       </div>
     </div>
 
@@ -161,7 +168,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <div class="section-title">Identified Model</div>
       <div class="tf-display" id="identTF">
         <span class="label">Discrete ARX</span>
-        <span id="identTFEq" class="eq">Not fitted yet</span>
+        <span id="identTFEq" class="eq">尚未拟合</span>
       </div>
     </div>
   </div>
@@ -171,13 +178,13 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     <canvas id="canvasIO"></canvas>
   </div>
 
-  <div class="plot-step" id="plotStep">
-    <div class="plot-label">Step Response — Hidden Plant vs Identified Model</div>
-    <canvas id="canvasStep"></canvas>
+  <div class="plot-step" id="plot阶跃">
+    <div class="plot-label">阶跃 Response — Hidden 被控对象 vs Identified Model</div>
+    <canvas id="canvas阶跃"></canvas>
   </div>
 
   <div class="insight" id="insightBar">
-    <span id="insightIcon">💡</span> <span id="insightText">Click "New Plant" to set up a hidden system, then "Fit Model" to identify it from I/O data.</span>
+    <span id="insightIcon">💡</span> <span id="insightText">Click "新建被控对象" to set up a hidden system, then "拟合模型" to identify it from I/O data.</span>
   </div>
 </div>
 
@@ -186,8 +193,8 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
    DOM REFS
    ═══════════════════════════════════════════════════════════════════════ */
 const $ = id => document.getElementById(id);
-const canvasIO = $('canvasIO'), canvasStep = $('canvasStep');
-const ctxIO = canvasIO.getContext('2d'), ctxStep = canvasStep.getContext('2d');
+const canvasIO = $('canvasIO'), canvas阶跃 = $('canvas阶跃');
+const ctxIO = canvasIO.getContext('2d'), ctx阶跃 = canvas阶跃.getContext('2d');
 
 /* ═══════════════════════════════════════════════════════════════════════
    HIDDEN PLANT DEFINITIONS
@@ -195,7 +202,7 @@ const ctxIO = canvasIO.getContext('2d'), ctxStep = canvasStep.getContext('2d');
    ═══════════════════════════════════════════════════════════════════════ */
 const HIDDEN_PLANTS = [
   {
-    name: 'Plant A — 1st order',
+    name: '被控对象 A — 1st order',
     type: '1st-order',
     tfLabel: 'G(s) = 2 / (3s + 1)',
     params: { K: 2, tau: 3 },
@@ -220,7 +227,7 @@ const HIDDEN_PLANTS = [
     }
   },
   {
-    name: 'Plant B — 2nd order underdamped',
+    name: '被控对象 B — 2nd order underdamped',
     type: '2nd-under',
     tfLabel: 'G(s) = 1 / (s² + s + 4)',
     params: { K: 1, wn: 2, zeta: 0.25 },
@@ -251,7 +258,7 @@ const HIDDEN_PLANTS = [
     }
   },
   {
-    name: 'Plant C — 2nd order overdamped',
+    name: '被控对象 C — 2nd order overdamped',
     type: '2nd-over',
     tfLabel: 'G(s) = 1.5 / ((2s+1)(s+1))',
     params: { K: 1.5, tau1: 2, tau2: 1 },
@@ -282,7 +289,7 @@ const HIDDEN_PLANTS = [
     }
   },
   {
-    name: 'Plant D — 1st order + delay',
+    name: '被控对象 D — 1st order + delay',
     type: '1st+delay',
     tfLabel: 'G(s) = 3·e^(-1.5s) / (4s + 1)',
     params: { K: 3, tau: 4, delay: 1.5 },
@@ -290,13 +297,13 @@ const HIDDEN_PLANTS = [
       const y = new Array(tArr.length).fill(0);
       let x = 0;
       const { K, tau, delay } = this.params;
-      const delaySteps = Math.round(delay / dt);
-      const uBuf = new Array(delaySteps + 1).fill(0);
+      const delay阶跃s = Math.round(delay / dt);
+      const uBuf = new Array(delay阶跃s + 1).fill(0);
       for (let k = 1; k < tArr.length; k++) {
         // Shift delay buffer
-        for (let i = delaySteps; i > 0; i--) uBuf[i] = uBuf[i - 1];
+        for (let i = delay阶跃s; i > 0; i--) uBuf[i] = uBuf[i - 1];
         uBuf[0] = uArr[k - 1];
-        const uDelayed = delaySteps > 0 ? uBuf[delaySteps] : uBuf[0];
+        const uDelayed = delay阶跃s > 0 ? uBuf[delay阶跃s] : uBuf[0];
         const f = (xv, uv) => (K * uv - xv) / tau;
         const dt2 = dt * 0.5;
         const k1 = f(x, uDelayed);
@@ -516,7 +523,7 @@ function rSquared(yTrue, yPred, start, end) {
 /* ═══════════════════════════════════════════════════════════════════════
    STEP RESPONSE SIMULATION (for comparison plot)
    ═══════════════════════════════════════════════════════════════════════ */
-function simulatePlantStep(plant, tMax, nPts, dt) {
+function simulate被控对象阶跃(plant, tMax, nPts, dt) {
   const t = new Array(nPts).fill(0);
   const u = new Array(nPts).fill(0);
   for (let i = 0; i < nPts; i++) { t[i] = i * dt; u[i] = 1; }
@@ -524,7 +531,7 @@ function simulatePlantStep(plant, tMax, nPts, dt) {
   return { t, y };
 }
 
-function simulateARXStep(theta, na, nb, nk, tMax, nPts, dt) {
+function simulateARX阶跃(theta, na, nb, nk, tMax, nPts, dt) {
   const t = new Array(nPts).fill(0);
   const u = new Array(nPts).fill(0);
   for (let i = 0; i < nPts; i++) { t[i] = i * dt; u[i] = 1; }
@@ -543,7 +550,7 @@ let state = {
   yTrue: null,
   dt: 0.05,       // sampling interval
   t: null,
-  nSamples: 200,
+  n采样点数: 200,
   // Fit results
   theta: null,
   na: 0, nb: 0, nk: 0,
@@ -553,18 +560,18 @@ let state = {
   r2: NaN,
   condNum: NaN,
   trainEnd: 0,         // index where training ends
-  // Step response cache
+  // 阶跃 response cache
   stepHidden: null,
   stepIdent: null,
   stepTMax: 20,
-  // Reveal state
+  // 显示真实模型 state
   revealed: false
 };
 
 /* ═══════════════════════════════════════════════════════════════════════
    SELECT NEW HIDDEN PLANT
    ═══════════════════════════════════════════════════════════════════════ */
-function selectRandomPlant() {
+function selectRandom被控对象() {
   const idx = Math.floor(Math.random() * HIDDEN_PLANTS.length);
   state.plantIdx = idx;
   state.plant = HIDDEN_PLANTS[idx];
@@ -573,25 +580,25 @@ function selectRandomPlant() {
   state.yFitTrain = null;
   state.stepHidden = null;
   state.stepIdent = null;
-  $('plantBadge').textContent = 'Plant ?';
+  $('plantBadge').textContent = '被控对象 ?';
   $('hiddenTF').style.display = 'none';
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
    GENERATE EXCITATION AND SIMULATE
    ═══════════════════════════════════════════════════════════════════════ */
-function excitePlant() {
-  if (!state.plant) { selectRandomPlant(); }
+function excite被控对象() {
+  if (!state.plant) { selectRandom被控对象(); }
 
   const amp = parseFloat($('prbsAmp').value);
   const bitDur = parseInt($('prbsBit').value);
-  state.nSamples = parseInt($('prbsLen').value);
-  state.prbs = generatePRBS(state.nSamples, bitDur, amp);
+  state.n采样点数 = parseInt($('prbsLen').value);
+  state.prbs = generatePRBS(state.n采样点数, bitDur, amp);
 
   // Build time vector and input
-  state.t = new Array(state.nSamples).fill(0);
-  state.u = new Array(state.nSamples).fill(0);
-  for (let i = 0; i < state.nSamples; i++) {
+  state.t = new Array(state.n采样点数).fill(0);
+  state.u = new Array(state.n采样点数).fill(0);
+  for (let i = 0; i < state.n采样点数; i++) {
     state.t[i] = i * state.dt;
     state.u[i] = state.prbs[i];
   }
@@ -603,8 +610,8 @@ function excitePlant() {
   state.stepIdent = null;
 
   // Compute step response with a fixed time range that covers all plants well
-  state.stepTMax = 20; // seconds — enough for τ≈4 to settle (4τ ≈ 16s for Plant D)
-  state.stepHidden = simulatePlantStep(state.plant, state.stepTMax, 400, state.dt);
+  state.stepTMax = 20; // seconds — enough for τ≈4 to settle (4τ ≈ 16s for 被控对象 D)
+  state.stepHidden = simulate被控对象阶跃(state.plant, state.stepTMax, 400, state.dt);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -612,17 +619,17 @@ function excitePlant() {
    ═══════════════════════════════════════════════════════════════════════ */
 function fitModel() {
   try {
-    if (!state.yTrue) { excitePlant(); }
-    const struct = $('modelStructure').value.split(',').map(Number);
+    if (!state.yTrue) { excite被控对象(); }
+    const struct = $('model模型结构').value.split(',').map(Number);
     const na = struct[0], nb = struct[1], nk = struct[2];
     state.na = na; state.nb = nb; state.nk = nk;
 
     const valPct = parseInt($('valSplit').value) / 100;
-    state.trainEnd = Math.floor(state.nSamples * (1 - valPct));
+    state.trainEnd = Math.floor(state.n采样点数 * (1 - valPct));
 
     const theta = leastSquares(na, nb, nk, state.u, state.yTrue, 0, state.trainEnd);
     if (!theta) {
-      $('insightText').textContent = 'Fit failed — not enough data or ill-conditioned regression. Try more samples or a simpler model.';
+      $('insightText').textContent = '拟合失败 — not enough data or ill-conditioned regression. Try more samples or a simpler model.';
       $('insightIcon').textContent = '⚠️';
       state.theta = null;
       state.yFitTrain = null;
@@ -632,11 +639,11 @@ function fitModel() {
     state.theta = theta;
 
     // Predict on all data
-    state.yFitTrain = simulateARX(theta, na, nb, nk, state.u, state.nSamples);
+    state.yFitTrain = simulateARX(theta, na, nb, nk, state.u, state.n采样点数);
 
     // Metrics
     state.trainRMSE = rmse(state.yTrue, state.yFitTrain, 0, state.trainEnd);
-    state.valRMSE = rmse(state.yTrue, state.yFitTrain, state.trainEnd, state.nSamples);
+    state.valRMSE = rmse(state.yTrue, state.yFitTrain, state.trainEnd, state.n采样点数);
     state.r2 = rSquared(state.yTrue, state.yFitTrain, 0, state.trainEnd);
 
     // Condition-number estimate: ratio of max/min diagonal of ΦᵀΦ, computed
@@ -647,8 +654,8 @@ function fitModel() {
       state.condNum = 10;  // default: well-conditioned
     }
 
-    // Step response for identified model
-    state.stepIdent = simulateARXStep(theta, na, nb, nk, state.stepTMax, 400, state.dt);
+    // 阶跃 response for identified model
+    state.stepIdent = simulateARX阶跃(theta, na, nb, nk, state.stepTMax, 400, state.dt);
   } catch (e) {
     console.error('fitModel error:', e);
     state.theta = null;
@@ -692,12 +699,12 @@ function drawIOPlot() {
   if (!state.yTrue) {
     ctx.fillStyle = '#8888aa'; ctx.font = '14px ' + getComputedStyle(document.body).fontFamily;
     ctx.textAlign = 'center';
-    ctx.fillText('Click "New Excitation" or "Fit Model" to generate data', w/2, h/2);
+    ctx.fillText('Click "重新生成激励" or "拟合模型" to generate data', w/2, h/2);
     ctx.restore();
     return;
   }
 
-  const N = state.nSamples;
+  const N = state.n采样点数;
   const tMax = state.t[N - 1];
   const trainEnd = state.trainEnd || Math.floor(N * 0.75);
   const valIdx = state.theta ? trainEnd : N;
@@ -781,8 +788,8 @@ function drawIOPlot() {
 
   // Grid for output
   ctx.strokeStyle = '#2a2a48'; ctx.lineWidth = 0.5;
-  const yStep = (yMax - yMin) > 5 ? 1 : (yMax - yMin) > 2 ? 0.5 : 0.25;
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep) {
+  const y阶跃 = (yMax - yMin) > 5 ? 1 : (yMax - yMin) > 2 ? 0.5 : 0.25;
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃) {
     ctx.beginPath(); ctx.moveTo(margin.left, tyy(yv)); ctx.lineTo(margin.left+pw, tyy(yv)); ctx.stroke();
   }
 
@@ -836,8 +843,8 @@ function drawIOPlot() {
   // Axis labels
   ctx.fillStyle = '#8888aa'; ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
   ctx.textAlign = 'right';
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep)
-    ctx.fillText(yv.toFixed(yStep<0.5?2:1), margin.left-6, tyy(yv)+4);
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃)
+    ctx.fillText(yv.toFixed(y阶跃<0.5?2:1), margin.left-6, tyy(yv)+4);
   ctx.textAlign = 'left';
   ctx.fillText('y(t)', margin.left + 4, yTop + 14);
 
@@ -865,10 +872,10 @@ function drawIOPlot() {
 /* ═══════════════════════════════════════════════════════════════════════
    STEP RESPONSE COMPARISON PLOT
    ═══════════════════════════════════════════════════════════════════════ */
-function drawStepPlot() {
-  const container = $('plotStep');
-  const { w, h, dpr } = resizeCanvas(canvasStep, container);
-  const ctx = ctxStep;
+function draw阶跃Plot() {
+  const container = $('plot阶跃');
+  const { w, h, dpr } = resizeCanvas(canvas阶跃, container);
+  const ctx = ctx阶跃;
   ctx.save(); ctx.scale(dpr, dpr);
 
   const margin = { top: 30, right: 20, bottom: 38, left: 50 };
@@ -901,8 +908,8 @@ function drawStepPlot() {
   ctx.strokeStyle = '#2a2a48'; ctx.lineWidth = 0.5;
   for (let tv = 0; tv <= Math.ceil(tMax); tv += Math.max(1, Math.ceil(tMax/8)))
     { ctx.beginPath(); ctx.moveTo(tx(tv), margin.top); ctx.lineTo(tx(tv), margin.top+ph); ctx.stroke(); }
-  const yStep = (yMax-yMin) > 3 ? 0.5 : 0.25;
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep) {
+  const y阶跃 = (yMax-yMin) > 3 ? 0.5 : 0.25;
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃) {
     if (Math.abs(yv - 1) < 0.001) continue;
     ctx.beginPath(); ctx.moveTo(margin.left, ty(yv)); ctx.lineTo(margin.left+pw, ty(yv)); ctx.stroke();
   }
@@ -943,8 +950,8 @@ function drawStepPlot() {
     ctx.fillText(tv.toFixed(0), tx(tv), margin.top+ph+16);
   ctx.fillText('Time [s]', margin.left+pw/2, margin.top+ph+34);
   ctx.textAlign = 'right';
-  for (let yv = Math.ceil(yMin/yStep)*yStep; yv <= yMax; yv += yStep)
-    ctx.fillText(yv.toFixed(yStep<0.5?2:1), margin.left-8, ty(yv)+4);
+  for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃)
+    ctx.fillText(yv.toFixed(y阶跃<0.5?2:1), margin.left-8, ty(yv)+4);
   ctx.save();
   ctx.translate(14, margin.top+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('Output', 0, 0);
   ctx.restore();
@@ -968,9 +975,9 @@ function drawStepPlot() {
 function updateInsight() {
   const msgs = [];
   if (!state.plant) {
-    msgs.push('No plant loaded. Click "New Plant" to start.');
+    msgs.push('No plant loaded. Click "新建被控对象" to start.');
   } else if (!state.theta) {
-    msgs.push('Plant is hidden behind the black box. Choose a model structure and click "Fit Model" to estimate its parameters from I/O data.');
+    msgs.push('被控对象 is hidden behind the black box. Choose a model structure and click "拟合模型" to estimate its parameters from I/O data.');
     msgs.push('The PRBS excites all frequencies, revealing the plant dynamics.');
   } else {
     const trainGood = state.trainRMSE < 0.3;
@@ -1036,7 +1043,7 @@ function updateReadouts() {
     $('rvR2').textContent = '—'; $('rvCond').textContent = '—';
     $('rvTrainRMSE').style.color = 'var(--text-dim)'; $('rvValRMSE').style.color = 'var(--text-dim)';
     $('rvR2').style.color = 'var(--text-dim)'; $('rvCond').style.color = 'var(--text-dim)';
-    $('identTFEq').textContent = 'Not fitted yet';
+    $('identTFEq').textContent = '尚未拟合';
     $('identTFEq').style.color = 'var(--text-dim)';
   }
 }
@@ -1059,7 +1066,7 @@ function drawAll() {
     syncSliders();
     updateReadouts();
     drawIOPlot();
-    drawStepPlot();
+    draw阶跃Plot();
     updateInsight();
   } catch (e) {
     console.error('drawAll error:', e);
@@ -1069,13 +1076,13 @@ function drawAll() {
 /* ═══════════════════════════════════════════════════════════════════════
    EVENT BINDINGS
    ═══════════════════════════════════════════════════════════════════════ */
-$('btnNewPlant').addEventListener('click', () => {
-  selectRandomPlant();
-  excitePlant();
+$('btnNew被控对象').addEventListener('click', () => {
+  selectRandom被控对象();
+  excite被控对象();
   drawAll();
 });
 
-$('btnReveal').addEventListener('click', () => {
+$('btn显示真实模型').addEventListener('click', () => {
   if (!state.plant) return;
   state.revealed = !state.revealed;
   if (state.revealed) {
@@ -1083,14 +1090,14 @@ $('btnReveal').addEventListener('click', () => {
     $('hiddenTF').style.display = 'block';
     $('hiddenTFEq').textContent = state.plant.tfLabel;
   } else {
-    $('plantBadge').textContent = 'Plant ?';
+    $('plantBadge').textContent = '被控对象 ?';
     $('hiddenTF').style.display = 'none';
   }
 });
 
 $('btnExcite').addEventListener('click', () => {
-  if (!state.plant) selectRandomPlant();
-  excitePlant();
+  if (!state.plant) selectRandom被控对象();
+  excite被控对象();
   state.theta = null;
   state.yFitTrain = null;
   state.stepIdent = null;
@@ -1103,11 +1110,11 @@ $('btnFit').addEventListener('click', () => {
   // Run asynchronously so the browser can update the UI
   setTimeout(() => {
     try {
-      if (!state.yTrue) excitePlant();
+      if (!state.yTrue) excite被控对象();
       fitModel();
       drawAll();
     } finally {
-      $('btnFit').textContent = 'Fit Model';
+      $('btnFit').textContent = '拟合模型';
       $('btnFit').disabled = false;
     }
   }, 10);
@@ -1127,7 +1134,7 @@ $('valSplit').addEventListener('change', () => {
   }
 });
 
-$('modelStructure').addEventListener('change', () => {
+$('model模型结构').addEventListener('change', () => {
   if (state.yTrue) {
     fitModel();
     drawAll();
@@ -1141,8 +1148,8 @@ window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw
 /* ═══════════════════════════════════════════════════════════════════════
    BOOT
    ═══════════════════════════════════════════════════════════════════════ */
-selectRandomPlant();
-excitePlant();
+selectRandom被控对象();
+excite被控对象();
 drawAll();
 </script>
 </body>

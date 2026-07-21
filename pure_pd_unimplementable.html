@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Why Pure PD Is Physically Unimplementable — and Why Your MCU Code Works Anyway</title>
+<title>为什么纯 PD 在物理上无法实现 — 以及为什么您的 MCU 代码仍然可以工作</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,82 +169,82 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# Why Pure PD Is Physically Unimplementable — and Why Your MCU Code Works Anyway
+# 为什么纯 PD 在物理上无法实现 — 以及为什么您的 MCU 代码仍然可以工作
 
-**Pure PD is non-causal and has infinite high-frequency gain. Theory says it cannot exist. Yet you write `D_out = Kd * (error - last_error)` on an STM32 and the servo runs fine. Both are true. Here's why.**
+**纯 PD 是非因果的，并且具有无限的高频增益。理论说它不可能存在。然而，您在 STM32 上写入 `D_out = Kd * (error - last_error)` 并且伺服器运行良好。两者都是真的。这就是原因。**
 
 ---
 
-## 1. The theoretical argument: non-causal and non-proper
+## 1. 理论论证：非因果非正当
 
-In the Laplace domain, a pure PD controller is:
+在拉普拉斯域中，纯 PD 控制器为：
 
 $$C(s) = K_p + K_d s$$
 
-The transfer function has **numerator degree 1, denominator degree 0**. This is an *improper transfer function* — the numerator outranks the denominator.
+传递函数的**分子次数为 1，分母次数为 0**。这是一个*不正确的传递函数*——分子超过分母。
 
-A physically realizable system must be **proper**: denominator degree ≥ numerator degree. The reason is causality. The derivative operation:
+物理上可实现的系统必须是**适当的**：分母次数≥分子次数。原因就是因果关系。导数运算：
 
 $$s X(s) \quad\longleftrightarrow\quad \frac{dx}{dt}$$
 
-requires knowing the instantaneous rate of change. In the frequency domain, $s = j\omega$. As $\omega \to \infty$, the magnitude $|j\omega| \to \infty$. An ideal differentiator has **infinite bandwidth** — it responds to a step with a delta function, which requires infinite energy and infinite slew rate. No physical component (op-amp, transistor, mechanical linkage) can deliver this.
+需要知道瞬时变化率。在频域中，$s = j\omega$。作为$\omega \to \infty$，幅度为$|j\欧米伽|\到\infty$。理想的微分器具有**无限带宽** - 它响应具有增量函数的阶跃，这需要无限的能量和无限的转换速率。没有任何物理组件（运算放大器、晶体管、机械联动装置）可以实现这一点。
 
-A proper transfer function's denominator provides *roll-off* at high frequencies. The missing denominator on pure PD means no roll-off — the gain climbs without bound.
+适当的传递函数的分母在高频下提供*滚降*。纯 PD 缺少的分母意味着不会出现滚降——增益会无限制地攀升。
 
 ---
 
-## 2. The engineering argument: noise amplification
+## 2. 工程论证：噪声放大
 
-This is the one that actually kills it in practice.
+这是在实践中真正杀死它的一个。
 
-Replace $s \to j\omega$. The D term contribution:
+替换 $s \to j\omega$。 D项贡献：
 
 $$|K_d \cdot j\omega| = K_d |\omega|$$
 
-| Frequency $\omega$ | D-term gain |
+|频率 $\omega$|D项增益|
 |---|---|
-| 1 rad/s | $K_d$ |
-| 100 rad/s | $100 \cdot K_d$ |
-| $10^4$ rad/s (16 kHz) | $10^4 \cdot K_d$ |
-| $\to \infty$ | $\to \infty$ |
+|1弧度/秒|ZZToken0ZZ|
+|100 拉德/秒|ZZToken0ZZ|
+|$10^4$ 弧度/秒 (16 kHz)|ZZToken0ZZ|
+|ZZToken0ZZ|ZZToken0ZZ|
 
-Every real sensor signal carries high-frequency noise — thermal noise in the ADC, EMI from nearby switching converters, vibration coupled through the mechanical structure, quantization error from finite bit depth. The noise amplitude might be tiny (a few millivolts, a single ADC count), but its frequency content reaches into the hundreds of kHz.
+每个真实的传感器信号都带有高频噪声——ADC 中的热噪声、附近开关转换器的 EMI、通过机械结构耦合的振动、有限位深度的量化误差。噪声幅度可能很小（几毫伏，单个 ADC 计数），但其频率含量可达数百 kHz。
 
-A pure differentiator multiplies that tiny noise by $\omega$. At 100 kHz, a 1 mV noise spike becomes a 628 V control command. The actuator saturates, the motor screams, the FETs overheat. This isn't a tuning problem — it's structural.
+纯微分器将微小的噪声乘以 $\omega$。在 100 kHz 时，1 mV 噪声尖峰变成 628 V 控制命令。执行器饱和、电机尖叫、FET 过热。这不是一个调优问题——而是结构性的。
 
-**This is why many industrial PID loops are PI-only.** They disable the D term entirely rather than risk the noise amplification, accepting slower response as the cost of reliability.
+**这就是为什么许多工业 PID 环路仅采用 PI。** 它们完全禁用 D 项，而不是冒着噪声放大的风险，接受较慢的响应作为可靠性成本。
 
 ---
 
-## 3. The real solution: filtered PD (practical derivative)
+## 3.真正的解决方案：过滤PD（实用导数）
 
-No one deploys pure PD. What ships is **filtered PD** — a differentiator cascaded with a first-order low-pass filter:
+没有人部署纯 PD。搭载的是**滤波 PD**——与一阶低通滤波器级联的微分器：
 
 $$C(s) = K_p + \frac{K_d s}{1 + T_f s}$$
 
-where $T_f$ is the filter time constant, sometimes expressed as $T_d / N$ with $N = 5\sim20$.
+其中$T_f$是滤波器时间常数，有时表示为$T_d / N$和$N = 5\sim20$。
 
-Now numerator degree = 1, denominator degree = 1 → **proper**. At low frequencies ($\omega \ll 1/T_f$):
+现在分子次数 = 1，分母次数 = 1 → **正确**。低频时 ($\omega \ll 1/T_f$)：
 
 $$\frac{K_d s}{1 + T_f s} \approx K_d s$$
 
-It behaves like a pure differentiator. At high frequencies ($\omega \gg 1/T_f$):
+它的表现就像一个纯粹的差异化因素。在高频下 ($\omega \gg 1/T_f$)：
 
 $$\frac{K_d s}{1 + T_f s} \to \frac{K_d}{T_f}$$
 
-The gain **saturates** at a constant $K_d / T_f$. High-frequency noise is amplified by a fixed factor, not by $\omega$. The noise floor rises — you still pay a penalty — but it doesn't diverge to infinity.
+增益在恒定的 $K_d / T_f$ 处**饱和**。高频噪声按固定因子放大，而不是按 $\omega$ 放大。本底噪声上升——你仍然要付出代价——但它不会发散到无穷大。
 
-### Discrete implementation
+### 离散实施
 
-In a digital control loop with sample period $T_s$, the filtered derivative is a two-step update:
+在采样周期为 $T_s$ 的数字控制环中，滤波后的导数是两步更新：
 
 ```c
 // Backward-Euler discretization of Kd*s/(1 + Tf*s)
@@ -236,113 +254,113 @@ D_state = D_state + (Ts / Tf) * (Kd * (error - prev_error) - D_state);
 u = Kp * error + D_state;
 ```
 
-This is the difference between `(error - last_error)` multiplied by an infinite-gain differentiator, and the same difference passed through a low-pass filter. The code looks similar — both use `error - last_error` — but the filter state bounds the output.
+这是 `(error - last_error)` 乘以无限增益微分器与通过低通滤波器的相同差值之间的差值。代码看起来很相似——都使用 `error - last_error`——但过滤器状态限制了输出。
 
 ---
 
-## 4. Then why does my bare-metal `D_out = Kd*(error - last_error)` work?
+## 4. 那为什么我的裸机`D_out = Kd*(error - last_error)`可以工作呢？
 
-This is the question every embedded developer asks, and the answer reveals something important: **your hardware already contains implicit low-pass filters.** You didn't add them — they were always there.
+这是每个嵌入式开发人员都会问的问题，答案揭示了一些重要的事情：**您的硬件已经包含隐式低通滤波器。**您没有添加它们 - 它们一直都在那里。
 
-### 4.1 The sampling period $T_s$ is a frequency ceiling
+### 4.1 采样周期$T_s$是频率上限
 
-Continuous-time theory lets $\omega \to \infty$. Your MCU's timer interrupt (e.g., 1 kHz) caps what frequencies can even *exist* in the discrete-time system. The discrete derivative:
+连续时间理论让 $\omega \to \infty$。 MCU 的定时器中断（例如 1 kHz）限制了离散时间系统中“存在”的频率。离散导数：
 
 $$D[k] = K_d \frac{e[k] - e[k-1]}{T_s}$$
 
-has a bounded output for any bounded input sequence. The Nyquist frequency $f_s/2$ is a hard cutoff — no frequency above it can be represented. The difference between $e[k]$ and $e[k-1]$ is bounded by the signal's maximum slew rate between samples, which is finite because the physical plant has finite velocity.
+对于任何有界输入序列都有有界输出。奈奎斯特频率 $f_s/2$ 是一个硬截止频率 - 无法表示高于它的频率。 $e[k]$ 和 $e[k-1]$ 之间的差异受到样本之间信号最大转换速率的限制，该转换速率是有限的，因为物理 被控对象 具有有限速度。
 
-**The sampler itself acts as an anti-aliasing filter.** Frequencies above Nyquist are aliased, not passed through with infinite gain. This alone prevents the unbounded amplification that the continuous-time theory predicts.
+**采样器本身充当抗混叠滤波器。**高于奈奎斯特的频率是混叠的，不会以无限增益通过。仅此一点就阻止了连续时间理论预测的无限放大。
 
-### 4.2 The motor is a mechanical low-pass filter
+### 4.2 电机是机械低通滤波器
 
-Suppose your differential term *did* produce a spiky, high-frequency voltage command. What happens next?
+假设您的微分项 *did* 产生了尖峰高频电压命令。接下来会发生什么？
 
-- **Electrical:** The motor winding has inductance $L$. The current cannot change instantaneously — $V = L\,di/dt$ limits the slew rate. The inductance is a low-pass filter with cutoff $\omega_c = R/L$.
-- **Mechanical:** The rotor has inertia $J$. Torque produces angular acceleration $\alpha = \tau/J$. A 1 ms voltage spike barely moves the rotor before the next sample arrives. The mechanical time constant $\tau_m = J R / (K_t K_e)$ for a typical hobby servo is 10–100 ms — an order of magnitude slower than the control loop.
+- **电气：** 电机绕组有电感$L$。电流不能瞬时改变 — $V = L\,di/dt$ 限制转换速率。电感是截止$\omega_c = R/L$ 的低通滤波器。
+- **机械：** 转子惯性$J$。扭矩产生角加速度 $\alpha = \tau/J$。在下一个样本到达之前，1 毫秒的电压尖峰几乎不会移动转子。典型爱好伺服系统的机械时间常数 $\tau_m = J R / (K_t K_e)$ 为 10–100 ms，比控制环慢一个数量级。
 
-The motor's transfer function $P(s) = K / (s(Js + b)(Ls + R))$ is strictly proper (denominator degree 3, numerator degree 0). It rolls off at −60 dB/decade after the electrical pole. High-frequency control commands are attenuated mechanically before they produce observable motion.
+电机的传递函数 $P(s) = K / (s(Js + b)(Ls + R))$ 是严格正确的（分母次数为 3，分子次数为 0）。它在电线杆之后以−60 dB/十年的速度衰减。高频控制命令在产生可观察到的运动之前会被机械衰减。
 
-### 4.3 Hardware filtering on the sensor path
+### 4.3 传感器路径上的硬件过滤
 
-Before the ADC value even reaches your PID loop:
+在 ADC 值到达 PID 环之前：
 
-- **RC filter** on the potentiometer or analog input pin (often 10 kΩ + 100 nF → $f_c \approx 160$ Hz)
-- **Sampling capacitor** in the ADC's sample-and-hold circuit
-- **Oversampling + averaging** if your firmware reads the ADC multiple times per control cycle
+- **电位计或模拟输入引脚上的 RC 滤波器**（通常为 10 kΩ + 100 nF → $f_c \approx 160$ Hz）
+- **ADC 采样保持电路中的采样电容器**
+- **过采样 + 平均** 如果您的固件在每个控制周期多次读取 ADC
 
-Even if you didn't explicitly design these, they're present on most development boards and reference designs. The signal entering `error = setpoint - adc_value` is already band-limited.
+即使您没有明确设计这些，它们也存在于大多数开发板和参考设计中。输入 `error = setpoint - adc_value` 的信号已经受到频带限制。
 
-### 4.4 Quantization floors the noise
+### 4.4 量化降低噪声
 
-For a potentiometer-based servo with a 10-bit ADC and 270° range:
+对于具有 10 位 ADC 和 270° 范围的基于电位计的伺服系统：
 
 $$\text{Resolution} = \frac{270^\circ}{1024} \approx 0.26^\circ$$
 
-A vibration smaller than 0.26° produces **zero change** in the ADC reading. The quantization acts as a dead-zone — sub-LSB noise never reaches the differentiator. Your `error - last_error` is 0 most of the time, and jumps by ±1 count when the shaft actually moves.
+小于 0.26° 的振动会在 ADC 读数中产生**零变化**。量化充当死区 — 亚 LSB 噪声永远不会到达微分器。您的 `error - last_error` 大部分时间为 0，并且当轴实际移动时会跳跃 ±1 计数。
 
 ---
 
-## 5. When your direct difference *will* fail
+## 5. 当你的直接差异*将*失败时
 
-The implicit filtering works when the mechanical system is slow and the sensor is quiet. It stops working when:
+当机械系统缓慢且传感器安静时，隐式滤波起作用。它在以下情况下停止工作：
 
-| Scenario | Why it breaks |
+|设想|为什么会坏|
 |---|---|
-| **Drone flight controller** | Frame is light (low inertia), motors spin at 10k+ RPM (fast response), gyro samples at 8 kHz with 16-bit resolution. Mechanical filtering is gone — the 500 Hz frame vibrations pass straight through. Without a D-term LPF, the ESCs overheat and the drone oscillates violently. |
-| **Voice coil / linear motor stage** | Friction is near-zero, inertia is low, bandwidth is 100+ Hz. The actuator *can* respond to high-frequency commands. Differential noise produces audible squeal and micron-level jitter. |
-| **High-resolution encoders** | A 20-bit optical encoder resolves sub-arcsecond motion. Quantization no longer floors the noise — the sensor is good enough to *see* the vibration, and the D term amplifies it. |
-| **Very fast control loops** | At 20+ kHz sample rates, Nyquist moves up. More noise spectrum enters the loop. The sampler provides less free filtering. |
-| **Direct-drive motors (no gearbox)** | Gearboxes multiply inertia by $N^2$ — a 100:1 gearbox gives the motor a 10,000× mechanical advantage over the load. Direct-drive removes this filtering. Every torque ripple shows up in the output. |
+|**无人机飞行控制器**|框架很轻（低惯性），电机以 10k+ RPM 的速度旋转（快速响应），陀螺仪采样频率为 8 kHz，分辨率为 16 位。机械过滤消失了——500 Hz 的框架振动直接通过。如果没有 D 项 LPF，电调会过热，无人机会剧烈振荡。|
+|**音圈/线性电机级**|摩擦力接近于零，惯性低，带宽为 100+ Hz。执行器*可以*响应高频命令。差分噪声会产生可听见的尖叫声和微米级的抖动。|
+|**高分辨率编码器**|20 位光学编码器可解析亚弧秒运动。量化不再降低噪声——传感器足以“看到”振动，并且 D 项放大了振动。|
+|**非常快的控制循环**|在 20+ kHz 采样率下，奈奎斯特上升。更多噪声频谱进入环路。采样器提供较少的自由过滤。|
+|**直驱电机（无变速箱）**|齿轮箱将惯量乘以 $N^2$ — 100:1 齿轮箱为电机提供了超过负载 10,000 倍的机械优势。直接驱动消除了这种过滤。每个扭矩脉动都会出现在输出中。|
 
-The common thread: **when the mechanical time constant approaches the control loop period, implicit filtering disappears.** A 1 ms control loop on a system with $\tau_m = 2$ ms is fundamentally different from a 1 ms loop on a system with $\tau_m = 100$ ms.
-
----
-
-## 6. The deep point: what "physically unimplementable" actually means
-
-The phrase is precise, not rhetorical. It means three things simultaneously:
-
-1. **Causality.** An improper transfer function requires knowledge of future inputs (the derivative at time $t$ depends on the signal at $t$ and $t + \varepsilon$). No physical device can violate causality.
-
-2. **Energy.** Differentiating a step requires infinite instantaneous power. The energy in a step discontinuity is spread across all frequencies; capturing it all means infinite bandwidth, which means infinite energy. Conservation of energy forbids it.
-
-3. **Approximation is always present.** Every "pure" PD implementation is actually filtered PD in disguise — the filter is just implemented by physics (inductance, inertia, sampling, quantization) rather than by code. The question is never *if* there's a filter, but whether the implicit filter's cutoff is well-placed for your application.
-
-The theory isn't wrong — it's explaining what would happen if you removed every physical constraint. Your MCU code works because physics won't let you remove them.
+共同点：**当机械时间常数接近控制循环周期时，隐式滤波消失。** $\tau_m = 2$ ms 系统上的 1 ms 控制循环与 $\tau_m = 100$ ms 系统上的 1 ms 循环根本不同。
 
 ---
 
-## 7. Practical recommendations
+## 6. 深层要点：“物理上无法实现”的实际含义是什么
 
-| Your system | Recommendation |
+这句话很准确，不是修辞。它同时意味着三件事：
+
+1. **因果关系。** 不正确的传递函数需要了解未来的输入（$t$ 时间的导数取决于 $t$ 和 $t + \varepsilon$ 的信号）。任何物理设备都不能违反因果关系。
+
+2. **能量。** 分化一步需要无限的瞬时力量。阶跃不连续性中的能量分布在所有频率上；捕获这一切意味着无限的带宽，这意味着无限的能量。能量守恒禁止这样做。
+
+3. **近似值始终存在。** 每个“纯”PD 实现实际上都是变相的滤波 PD — 滤波器只是通过物理（电感、惯性、采样、量化）而不是通过代码实现。问题从来不是“是否”存在过滤器，而是隐式过滤器的截断是否适合您的应用程序。
+
+这个理论并没有错——它解释了如果你消除所有的物理限制会发生什么。你的 MCU 代码可以工作，因为物理学不允许你删除它们。
+
+---
+
+## 7. 实用建议
+
+|你的系统|推荐|
 |---|---|
-| **Hobby servo, < 100 Hz loop** | Direct difference is fine. The mechanics filter everything above 10 Hz. |
-| **DC motor with gearbox, 1 kHz loop** | Direct difference still works. Add a moving-average filter on the ADC for safety. |
-| **BLDC FOC, 10 kHz current loop** | Filtered derivative is mandatory. $T_f = T_d / 10$ is a reasonable starting point. |
-| **Drone, 8 kHz IMU** | Multiple cascaded filters are standard — first-order on D, plus notch filters at the frame resonance. This is not optional. |
-| **High-precision CNC** | The D term is usually avoided entirely. Feedforward + PI does the job with zero noise amplification. |
+|**爱好伺服，< 100 Hz 循环**|直接区别就好了。机械装置会过滤 10 Hz 以上的所有内容。|
+|**带变速箱的直流电机，1 kHz 环路**|直接差异仍然有效。为了安全起见，在 ADC 上添加移动平均滤波器。|
+|**BLDC FOC，10 kHz 电流环路**|过滤导数是强制性的。 $T_f = T_d / 10$ 是一个合理的起点。|
+|**无人机，8 kHz IMU**|多个级联滤波器是标准配置 — D 上的一阶滤波器，以及帧谐振处的陷波滤波器。这不是可选的。|
+|**高精度数控**|D 项通常被完全避免。 前馈 + PI 以零噪声放大的方式完成工作。|
 
 ---
 
-## 8. Connection to this project
+## 8. 与本项目的连接
 
-| Doc | Connection |
+|医生|联系|
 |---|---|
-| `ip_controller.md` | The IP controller removes the proportional term from the reference path for the same reason — $K_p s$ in the numerator = overshoot. IP removes the P zero; filtered PD tames the D zero. Same structural insight. |
-| `zero_effect_explorer.html` | A pure differentiator adds a zero at the origin ($s$). Adding the low-pass filter $1/(1 + T_f s)$ turns that into a zero at the origin *and* a pole at $s = -1/T_f$. The zero-effect simulator shows exactly how this shapes the step response. |
-| `core_problems_controller_design.md` | Problem #1 (measurement noise) is the direct motivation for filtering the D term. Problem #8 (computation) is why the filter must be cheap — a two-line IIR is the right trade-off. |
-| `servo_motor_pid.html` | The PID simulator models the 3rd-order motor physics ($L$, $J$, $b$) that provide the implicit filtering described in Section 4. The simulator shows that even with `Kd * (error - last_error)`, the motor's own dynamics prevent unbounded output. |
+|ZZToken0ZZ|出于同样的原因，IP 控制器从参考路径中删除比例项 — 分子中的 $K_p s$ = 过冲。 IP去掉P零；过滤后的 PD 驯服了 D 零。相同的结构洞察力。|
+|ZZToken0ZZ|纯微分器在原点添加零 ($s$)。添加低通滤波器 $1/(1 + T_f s)$ 会将其变为原点处的零*和 $s = -1/T_f$ 处的极点。零效应模拟器准确地显示了它如何塑造阶跃响应。|
+|ZZToken0ZZ|问题#1（测量噪声）是过滤 D 项的直接动机。问题#8（计算）是滤波器必须便宜的原因——两线 IIR 是正确的权衡。|
+|ZZToken0ZZ|PID 模拟器对三阶电机物理场（$L$、$J$、$b$）进行建模，提供第 4 节中描述的隐式滤波。模拟器显示，即使使用 `Kd * (error - last_error)`，电机自身的动态也会阻止无界输出。|
 
 ---
 
-## 9. References
+## 9. 参考文献
 
-- **Åström, K.J. & Hägglund, T.** (2006). *Advanced PID Control.* ISA. — Chapter 3: "Filtering the Derivative." The canonical treatment of practical derivative implementation.
-- **Åström, K.J. & Murray, R.M.** (2021). *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed. Princeton. — Chapter 10 on transfer functions and properness; the clearest undergraduate exposition of why improper systems are non-causal.
-- **Ellis, G.** (2012). *Control System Design Guide*, 4th ed. Butterworth-Heinemann. — Chapter 5: "The D Term and Low-Pass Filters." Practical guidance on choosing $T_f$ for motion systems.
-- **Franklin, G.F., Powell, J.D., & Emami-Naeini, A.** (2019). *Feedback Control of Dynamic Systems*, 8th ed. Pearson. — Section 4.4 on PID implementation; covers the $T_d/N$ formulation.
-- **Dorf, R.C. & Bishop, R.H.** (2016). *Modern Control Systems*, 13th ed. Pearson. — Section 7.7 on the practical derivative with filtering.
+- **奥斯特罗姆，K.J. ＆Hägglund，T.** (2006)。 *先进的 PID 控制。* ISA。 — 第 3 章：“过滤导数”。实际派生实现的规范处理。
+- **奥斯特罗姆，K.J. ＆穆雷，R.M.**（2021）。 *反馈系统：科学家和工程师简介*，第二版。普林斯顿。 ——第10章传递函数和适当性；关于为什么不正确的系统是非因果的最清晰的本科生阐述。
+- **埃利斯，G.** (2012)。 *控制系统设计指南*，第四版。巴特沃斯-海涅曼。 — 第 5 章：“D 项和低通滤波器。”为运动系统选择 $T_f$ 的实用指南。
+- **富兰克林，G.F.、鲍威尔，J.D. 和艾玛米-奈尼，A.** (2019)。 *动态系统的反馈控制*，第 8 版。皮尔逊. ——第4.4节关于PID的实施；涵盖了 $T_d/N$ 公式。
+- **多尔夫，R.C. & Bishop, R.H.** (2016)。 *现代控制系统*，第 13 版。皮尔逊. — 第 7.7 节关于带滤波的实用导数。
 
 </script>
 
@@ -372,6 +390,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 

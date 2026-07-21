@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>System Identification: Where Models Come From</title>
+<title>系统识别：模型从何而来</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@5.1.2/marked.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -141,6 +141,24 @@ body {
 #content th { background: var(--surface); font-weight: 600; }
 #content img { max-width: 100%; border-radius: 6px; }
 
+.learning-card {
+  margin: 20px 0 28px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: rgba(88,166,255,0.07);
+}
+.learning-card h2 { margin-top: 0 !important; color: var(--accent) !important; }
+.learning-card ol { margin-bottom: 0 !important; }
+.formula-card {
+  margin: -2px 0 18px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--orange);
+  background: rgba(240,136,62,0.08);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
 .loading {
   text-align: center;
   padding: 60px 0;
@@ -151,37 +169,37 @@ body {
 <body>
 
 <div class="back-bar">
-  <a href="index.html">&larr; Back to simulators</a>
+  <a href="index.html">&larr; 返回控制器导航页</a>
 </div>
 
 <div id="content">
-  <div class="loading">Loading&hellip;</div>
+  <div class="loading">正在加载中文内容&hellip;</div>
 </div>
 
 <script type="text/markdown" id="md-source">
-# System Identification: Where Models Come From
+# 系统识别：模型从何而来
 
-**Every controller needs a model. LQR needs A, B, C, D. PID needs a plant to tune against. MPC needs a prediction model. None of these come from first principles — they come from data. System identification is the missing first chapter of control theory.**
-
----
-
-## 1. The problem you didn't know you had
-
-Open `servo_motor_pid.html`. Look at the parameters: armature resistance $R = 2.0\ \Omega$, torque constant $K_t = 0.12$ N·m/A, rotor inertia $J = 0.0001$ kg·m². Where did these numbers come from?
-
-Not from Maxwell's equations. Not from first principles of electromagnetism. Somebody measured them — or guessed, or read a datasheet, or copied them from a similar motor. If the numbers are wrong, the simulated PID, LQR, and MPC are all optimizing for a motor that doesn't exist.
-
-Now imagine you're not simulating. You have a real motor on a bench. A microcontroller. A power stage. An encoder. You want to build a controller. **Step zero is not tuning gains. Step zero is getting the model.**
-
-System identification answers one question: given a pile of input-output data $\{u[k], y[k]\}_{k=1}^N$, what is the system that generated it?
+**每个控制器都需要一个模型。 LQR 需要 A、B、C、D。PID 需要 被控对象 进行调整。 MPC 需要一个预测模型。这些都不是来自第一原则——它们来自数据。系统辨识是控制理论缺失的第一章。**
 
 ---
 
-## 2. What the data looks like
+## 1.你不知道自己遇到的问题
 
-Hook up your motor. Apply a voltage sequence $u[k]$ (the input). Measure the resulting position $y[k]$ (the output). You get two columns of numbers:
+打开`servo_motor_pid.html`。看参数：电枢电阻$R = 2.0\ \Omega$、扭矩常数$K_t = 0.12$ N·m/A、转子惯量$J = 0.0001$ kg·m²。这些数字是从哪里来的？
 
-| $k$ | $u[k]$ (volts) | $y[k]$ (encoder counts) |
+不是来自麦克斯韦方程组。不是来自电磁学第一原理。有人测量它们——或者猜测，或者阅读数据表，或者从类似的电机复制它们。如果数字错误，则模拟的 PID、LQR 和 MPC 都会针对不存在的电机进行优化。
+
+现在想象一下您没有进行模拟。你的长凳上有一个真正的发动机。一个微控制器。一个功率级。编码器。您想要构建一个控制器。 **步骤零不是调整增益。第零步是获取模型。**
+
+系统辨识回答一个问题：给定一堆输入输出数据$\{u[k], y[k]\}_{k=1}^N$，生成它的系统是什么？
+
+---
+
+## 2. 数据是什么样的
+
+连接你的电机。应用电压序列 $u[k]$（输入）。测量结果位置 $y[k]$（输出）。您会得到两列数字：
+
+|ZZToken0ZZ|$u[k]$（伏）|$y[k]$（编码器计数）|
 |-----|----------------|-------------------------|
 | 1 | 0.0 | 0 |
 | 2 | 3.0 | 12 |
@@ -191,123 +209,123 @@ Hook up your motor. Apply a voltage sequence $u[k]$ (the input). Measure the res
 | 6 | 3.0 | 312 |
 | ... | ... | ... |
 
-This is all you have. No physics. No differential equations. Just numbers. The question is: can you recover the differential equation that connects $u$ to $y$ from these numbers alone?
+这就是你所拥有的一切。没有物理。没有微分方程。只是数字。问题是：你能仅从这些数字恢复连接 $u$ 到 $y$ 的微分方程吗？
 
-The answer is yes — under conditions we'll understand — and the process is system identification.
+答案是肯定的——在我们会理解的条件下——这个过程就是系统识别。
 
-**The core assumption:** there exists some relationship, however approximate, of the form:
+**核心假设：**存在某种形式的关系，无论多么近似：
 
 $$y[k] + a_1 y[k-1] + \cdots + a_{n_a} y[k-n_a] = b_1 u[k-1] + \cdots + b_{n_b} u[k-n_b] + e[k]$$
 
-where $e[k]$ is "everything we can't explain" — noise, unmodeled dynamics, nonlinearities. The job is to find $a_i$ and $b_i$ (and the structure — $n_a$, $n_b$, and what to do about $e[k]$) that make this equation hold as closely as possible for the data we have.
+其中 $e[k]$ 是“我们无法解释的一切”——噪声、未建模的动态、非线性。我们的工作是找到 $a_i$ 和 $b_i$（以及结构 — $n_a$、$n_b$ 以及如何处理 $e[k]$），使该方程尽可能适合我们拥有的数据。
 
-This is called a **linear difference equation** model. The coefficients $a_i, b_i$ encode the system's dynamics. From them, you can reconstruct poles, zeros, natural frequencies, damping ratios, and DC gain. Everything a controller needs.
+这称为**线性差分方程**模型。系数 $a_i, b_i$ 对系统的动态进行编码。您可以根据它们重建极点、零点、固有频率、阻尼比和直流增益。控制器所需的一切。
 
 ---
 
-## 3. Model structures: ARX, ARMAX, OE
+## 3.模型结构：ARX、ARMAX、OE
 
-The noise term $e[k]$ is where the three main model families diverge. They differ in what they assume about how noise enters the system — and the choice matters more than most people realize.
+噪声项 $e[k]$ 是三个主要模型系列的分歧点。他们对噪声如何进入系统的假设有所不同，而且选择比大多数人意识到的更重要。
 
-### 3.1 ARX: the workhorse
+### 3.1 ARX：主力
 
-**ARX** = AutoRegressive with eXogenous input. The noise enters *before* the plant dynamics:
+**ARX** = 使用外源输入的自回归。噪声在 被控对象 动态*之前*进入：
 
 $$A(q^{-1}) y[k] = B(q^{-1}) u[k] + e[k]$$
 
-where $q^{-1}$ is the backward shift operator ($q^{-1} y[k] = y[k-1]$), and:
+其中 $q^{-1}$ 是向后移位运算符 ($q^{-1} y[k] = y[k-1]$)，并且：
 
 $$A(q^{-1}) = 1 + a_1 q^{-1} + \cdots + a_{n_a} q^{-n_a}$$
 $$B(q^{-1}) = b_1 q^{-1} + \cdots + b_{n_b} q^{-n_b}$$
 
-Rewriting:
+重写：
 
 $$y[k] = \frac{B(q^{-1})}{A(q^{-1})} u[k] + \frac{1}{A(q^{-1})} e[k]$$
 
-The noise filter shares the plant's denominator $A(q^{-1})$. This means the noise is colored by the same dynamics as the plant.
+噪声滤波器共享 被控对象 的分母 $A(q^{-1})$。这意味着噪声的动态变化与 被控对象 相同。
 
-**The great advantage of ARX:** the predictor $\hat{y}[k \mid \theta]$ is **linear in the parameters**:
+**ARX 的巨大优势：**预测器 $\hat{y}[k \mid \theta]$ **在参数上是线性的**：
 
 $$\hat{y}[k] = -a_1 y[k-1] - \cdots - a_{n_a} y[k-n_a] + b_1 u[k-1] + \cdots + b_{n_b} u[k-n_b]$$
 
-This is a linear regression. Stack $N$ data points, and the parameters fall out from a single least-squares solve. No iteration. No local minima. Global optimum in one shot.
+这是一个线性回归。堆叠 $N$ 数据点，参数从单个最小二乘求解中得出。没有迭代。没有局部最小值。一次性实现全局最优。
 
-**The catch:** ARX is biased when the noise doesn't actually enter through $1/A(q^{-1})$. The bias can be large — the estimates converge to the wrong values even with infinite data.
+**问题：** 当噪声实际上并未通过 $1/A(q^{-1})$ 进入时，ARX 就会产生偏差。偏差可能很大——即使数据无限，估计也会收敛到错误的值。
 
-**When to use ARX:** when you want something fast and you don't have strong noise coloring. First pass on any data. Good enough for many control applications. If the model order is high enough, ARX can approximate any linear system arbitrarily well (the bias shrinks as $n_a, n_b$ increase).
+**何时使用 ARX：** 当您想要快速处理并且没有强烈的噪点着色时。首先传递任何数据。对于许多控制应用来说足够好了。如果模型阶数足够高，ARX 可以任意好地逼近任何线性系统（偏差随着 $n_a, n_b$ 的增加而缩小）。
 
-### 3.2 ARMAX: noise has its own dynamics
+### 3.2 ARMAX：噪声有其自身的动态
 
-**ARMAX** = ARX with Moving Average noise:
+**ARMAX** = ARX 与移动平均噪声：
 
 $$A(q^{-1}) y[k] = B(q^{-1}) u[k] + C(q^{-1}) e[k]$$
 
-where $C(q^{-1}) = 1 + c_1 q^{-1} + \cdots + c_{n_c} q^{-n_c}$.
+其中 $C(q^{-1}) = 1 + c_1 q^{-1} + \cdots + c_{n_c} q^{-n_c}$。
 
-The noise gets its *own* filter $C(q^{-1})$, independent of $A(q^{-1})$. This is more realistic: measurement noise often has different spectral characteristics than the plant dynamics.
+噪声有其*自己的*滤波器 $C(q^{-1})$，独立于 $A(q^{-1})$。这更现实：测量噪声通常具有与 被控对象 动态不同的频谱特性。
 
-The predictor becomes:
+预测器变为：
 
 $$\hat{y}[k] = \frac{B(q^{-1})}{C(q^{-1})} u[k] + \frac{C(q^{-1}) - A(q^{-1})}{C(q^{-1})} y[k]$$
 
-This is **nonlinear in the parameters** ($c_i$ appear in denominators). You need iterative optimization — typically prediction error minimization (PEM) — which means local minima, initialization sensitivity, and more computation.
+这是**参数中的非线性**（$c_i$ 出现在分母中）。您需要迭代优化——通常是预测误差最小化 (PEM)——这意味着局部最小值、初始化敏感性和更多计算。
 
-**When to use ARMAX:** when the noise spectrum is clearly different from the plant spectrum, and you need accurate parameter estimates (not just good prediction). Common in econometrics, less common in control where OE is often preferred.
+**何时使用 ARMAX：** 当噪声频谱与 被控对象 频谱明显不同，并且您需要准确的参数估计（而不仅仅是良好的预测）时。在计量经济学中常见，在通常首选 OE 的控制中不太常见。
 
-### 3.3 OE: Output Error — what control engineers actually want
+### 3.3 OE：输出误差——控制工程师真正想要的
 
-**OE** = Output Error. The noise enters *after* the plant dynamics:
+**OE** = 输出错误。噪声在 被控对象 动态*之后*进入：
 
 $$y[k] = \frac{B(q^{-1})}{F(q^{-1})} u[k] + e[k]$$
 
-where $F(q^{-1}) = 1 + f_1 q^{-1} + \cdots + f_{n_f} q^{-n_f}$. Note: $F(q^{-1})$ is used instead of $A(q^{-1})$ to emphasize that it's the plant denominator, not the noise denominator.
+其中 $F(q^{-1}) = 1 + f_1 q^{-1} + \cdots + f_{n_f} q^{-n_f}$。注意：使用 $F(q^{-1})$ 代替 $A(q^{-1})$ 是为了强调它是 被控对象 分母，而不是噪声分母。
 
-The noise is **white at the output** — uncorrelated, honest measurement noise. This is the physically natural assumption for most control applications.
+输出端的噪声是**白噪声** — 不相关的、诚实的测量噪声。这是大多数控制应用的物理自然假设。
 
-The predictor is the *simulated* output, not the one-step-ahead prediction:
+预测器是“模拟”输出，而不是向前一步的预测：
 
 $$\hat{y}[k] = \frac{B(q^{-1})}{F(q^{-1})} u[k]$$
 
-**This is also nonlinear in the parameters.** The predictor involves past *simulated* outputs, not past measured outputs. You need iterative PEM.
+**这在参数中也是非线性的。**预测器涉及过去的“模拟”输出，而不是过去的测量输出。您需要迭代 PEM。
 
-**When to use OE:** when you care about the *simulation* properties of your model (which you do, for control design). OE directly minimizes simulation error. ARX minimizes one-step-ahead prediction error — which can produce models that predict well one step ahead but simulate poorly over a horizon. For MPC, you need a model that simulates well. Use OE.
+**何时使用 OE：**当您关心模型的*模拟*属性时（您在控制设计中这样做）。 OE 直接最小化模拟误差。 ARX 最大限度地减少了向前一步的预测误差，这可以生成能够很好地向前一步预测但在地平线上模拟较差的模型。对于 MPC，您需要一个模拟良好的模型。使用原厂设备。
 
-### 3.4 The bias-variance trade-off in model structure
+### 3.4 模型结构中的偏差-方差权衡
 
-| Structure | Parameter count | Bias risk | Variance | Solver |
+|结构|参数个数|偏见风险|方差|求解器|
 |-----------|----------------|-----------|----------|--------|
-| ARX | $n_a + n_b$ | High (wrong noise model) | Low | Linear least-squares |
-| ARMAX | $n_a + n_b + n_c$ | Medium | Medium | Iterative PEM |
-| OE | $n_f + n_b$ | Low (correct noise structure) | Higher | Iterative PEM |
-| High-order ARX | Large $n_a + n_b$ | Low (approximates OE) | High | Linear least-squares |
+|阿尔克斯|ZZToken0ZZ|高（错误的噪声模型）|低的|线性最小二乘法|
+|阿玛克斯|ZZToken0ZZ|中等的|中等的|迭代质子交换膜|
+|OE|ZZToken0ZZ|低（正确的噪声结构）|更高|迭代质子交换膜|
+|高阶ARX|大$n_a + n_b$|低（大约 OE）|高的|线性最小二乘法|
 
-The practical truth: for control, use high-order ARX first (it's one shot, it's unbiased asymptotically), then validate. If the residual test fails, switch to OE. ARMAX is rarely the right choice in control applications — the extra noise modeling flexibility doesn't help you build a better controller.
+实际情况：对于控制，首先使用高阶 ARX（它是一次性的，渐近无偏），然后进行验证。如果残留测试失败，则切换至 OE。 ARMAX 在控制应用中很少是正确的选择 - 额外的噪声建模灵活性并不能帮助您构建更好的控制器。
 
 ---
 
-## 4. Least-squares estimation: the engine underneath
+## 4. 最小二乘估计：底层的引擎
 
-ARX estimation is ordinary least squares. Let's walk through it concretely.
+ARX 估计是普通最小二乘法。让我们具体地看一下。
 
-### 4.1 The setup
+### 4.1 设置
 
-We have the ARX predictor (order $n_a = 2, n_b = 2$):
+我们有 ARX 预测器（顺序 $n_a = 2, n_b = 2$）：
 
 $$\hat{y}[k] = \underbrace{\begin{bmatrix} -y[k-1] & -y[k-2] & u[k-1] & u[k-2] \end{bmatrix}}_{\varphi^T[k]} \underbrace{\begin{bmatrix} a_1 \\ a_2 \\ b_1 \\ b_2 \end{bmatrix}}_{\theta}$$
 
-For $N$ data points, stack them:
+对于 $N$ 数据点，将它们堆叠起来：
 
 $$\underbrace{\begin{bmatrix} \hat{y}[3] \\ \hat{y}[4] \\ \vdots \\ \hat{y}[N] \end{bmatrix}}_{\hat{Y}} = \underbrace{\begin{bmatrix} -y[2] & -y[1] & u[2] & u[1] \\ -y[3] & -y[2] & u[3] & u[2] \\ \vdots & \vdots & \vdots & \vdots \\ -y[N-1] & -y[N-2] & u[N-1] & u[N-2] \end{bmatrix}}_{\Phi} \underbrace{\begin{bmatrix} a_1 \\ a_2 \\ b_1 \\ b_2 \end{bmatrix}}_{\theta}$$
 
 $$\hat{Y} = \Phi \theta$$
 
-### 4.2 The normal equations
+### 4.2 正规方程
 
-We want $\theta$ that minimizes the sum of squared one-step-ahead prediction errors:
+我们希望 $\theta$ 能够最小化一步预测误差的平方和：
 
 $$J(\theta) = \sum_{k=n+1}^{N} (y[k] - \hat{y}[k])^2 = \|Y - \Phi\theta\|^2$$
 
-This is a quadratic in $\theta$. Set the gradient to zero:
+这是 $\theta$ 中的二次方程。将梯度设置为零：
 
 $$\frac{\partial J}{\partial \theta} = -2\Phi^T(Y - \Phi\theta) = 0$$
 
@@ -315,282 +333,282 @@ $$\Phi^T \Phi \theta = \Phi^T Y$$
 
 $$\boxed{\hat{\theta} = (\Phi^T \Phi)^{-1} \Phi^T Y}$$
 
-These are the **normal equations**. The matrix $\Phi^T \Phi$ is (up to scaling) the sample covariance of the regressors. It must be invertible — which requires *persistent excitation* (the input must be rich enough to probe all the dynamics).
+这些是**正规方程**。矩阵 $\Phi^T \Phi$ 是回归量的样本协方差（按比例缩放）。它必须是可逆的——这需要*持续的激励*（输入必须足够丰富以探测所有动态）。
 
-### 4.3 A concrete 2nd-order example
+### 4.3 一个具体的二阶例子
 
-Suppose the true system is a mass-spring-damper sampled at $T_s = 0.01$ s:
+假设真实系统是在 $T_s = 0.01$ s 处采样的质量弹簧阻尼器：
 
 $$G(s) = \frac{100}{s^2 + 2s + 100} \quad \longrightarrow \quad G(z) = \frac{0.0049 z^{-1} + 0.0048 z^{-2}}{1 - 1.97 z^{-1} + 0.98 z^{-2}}$$
 
-The true parameters are $a_1 = -1.97$, $a_2 = 0.98$, $b_1 = 0.0049$, $b_2 = 0.0048$.
+真实参数为$a_1 = -1.97$、$a_2 = 0.98$、$b_1 = 0.0049$、$b_2 = 0.0048$。
 
-Now run an experiment: apply a random input (uniform white noise, ±1 V), measure the output with small measurement noise ($\sigma = 0.001$), 1000 samples.
+现在运行一个实验：应用随机输入（均匀白噪声，±1 V），用小测量噪声 ($\sigma = 0.001$) 测量输出，1000 个样本。
 
-The regressor matrix for the first few rows:
+前几行的回归矩阵：
 
 $$\Phi_{1:5} = \begin{bmatrix} -y[2] & -y[1] & u[2] & u[1] \\ -y[3] & -y[2] & u[3] & u[2] \\ -y[4] & -y[3] & u[4] & u[3] \\ -y[5] & -y[4] & u[5] & u[4] \\ -y[6] & -y[5] & u[6] & u[5] \end{bmatrix}$$
 
-Solving $(\Phi^T \Phi)^{-1} \Phi^T Y$ gives:
+求解 $(\Phi^T \Phi)^{-1} \Phi^T Y$ 给出：
 
 $$\hat{\theta} = \begin{bmatrix} -1.968 \\ 0.979 \\ 0.00491 \\ 0.00482 \end{bmatrix}$$
 
-Compare to truth: $a_1$ off by 0.1%, $a_2$ off by 0.1%, $b_1$ off by 0.2%, $b_2$ off by 0.4%. From 1000 noisy data points, we recovered the exact system to within half a percent.
+与事实相比：$a_1$ 下跌 0.1%，$a_2$ 下跌 0.1%，$b_1$ 下跌 0.2%，$b_2$ 下跌 0.4%。从 1000 个噪声数据点中，我们将系统的精确度恢复到了 0.5% 以内。
 
-This is the power of least squares: when the model structure is right and the excitation is adequate, consistency is guaranteed.
+这就是最小二乘的威力：当模型结构正确并且激励足够时，一致性就得到保证。
 
-### 4.4 The hat matrix and the residual
+### 4.4 帽子矩阵和残差
 
-The predicted output is:
+预测输出为：
 
 $$\hat{Y} = \Phi \hat{\theta} = \Phi(\Phi^T\Phi)^{-1}\Phi^T Y = H Y$$
 
-$H = \Phi(\Phi^T\Phi)^{-1}\Phi^T$ is the **hat matrix**. It projects $Y$ onto the column space of $\Phi$. The diagonal elements $h_{ii}$ measure the *leverage* of data point $i$ — how much it influences its own prediction.
+$H = \Phi(\Phi^T\Phi)^{-1}\Phi^T$ 是**帽子矩阵**。它将 $Y$ 投影到 $\Phi$ 的列空间上。对角线元素 $h_{ii}$ 衡量数据点 $i$ 的“杠杆率”——它对自身预测的影响程度。
 
-The residual:
+残差：
 
 $$\varepsilon = Y - \hat{Y} = (I - H)Y$$
 
-should be white (uncorrelated) if the model is correct. The sample autocorrelation of $\varepsilon[k]$ is the primary diagnostic.
+如果模型正确，则应为白色（不相关）。 $\varepsilon[k]$ 的样本自相关是主要诊断。
 
-**Estimating the parameter covariance.** Under white Gaussian noise with variance $\sigma^2$:
+**估计参数协方差。** 在方差为 $\sigma^2$ 的高斯白噪声下：
 
 $$\text{Cov}(\hat{\theta}) = \sigma^2 (\Phi^T \Phi)^{-1}$$
 
 $$\hat{\sigma}^2 = \frac{\|Y - \Phi\hat{\theta}\|^2}{N - \dim(\theta)}$$
 
-This gives you standard errors on every parameter. A parameter whose estimate is smaller than its standard error is statistically indistinguishable from zero — your model order is probably too high.
+这将为您提供每个参数的标准误差。估计值小于标准误差的参数在统计上与零无法区分 - 您的模型阶数可能太高。
 
 ---
 
-## 5. PRBS design: how to excite the system
+## 5. PRBS设计：如何激励系统
 
-You can't identify a system from data where the input never changes. You need **persistent excitation**. The input spectrum must have power at all frequencies where the plant has dynamics.
+您无法从输入从未改变的数据中识别系统。 You need **persistent excitation**.输入频谱必须在 被控对象 具有动态的所有频率上具有功率。
 
-### 5.1 Why pseudo-random binary
+### 5.1 为什么使用伪随机二进制
 
-A **PRBS** (Pseudo-Random Binary Sequence) switches between two levels ($+A, -A$) in a pattern that looks random but is deterministic and reproducible. It's generated by a shift register with feedback:
+**PRBS**（伪随机二进制序列）以看似随机但具有确定性和可重复性的模式在两个级别 ($+A, -A$) 之间切换。它由带反馈的移位寄存器生成：
 
 ```
 bit 0 → bit 1 → bit 2 → ... → bit n → [XOR feedback] → bit 0
 ```
 
-A maximum-length PRBS of order $m$ has period $2^m - 1$.
+$m$ 阶的最大长度 PRBS 的周期为 $2^m - 1$。
 
-**Why binary?** Because real actuators are amplitude-limited. A binary signal at $\pm A$ has the maximum possible power for a given amplitude constraint. This maximizes signal-to-noise ratio. If you're stuck with $\pm 12$ V, use all of it.
+**为什么是二进制？**因为真实的执行器是幅度有限的。 $\pm A$ 处的二进制信号对于给定的幅度约束具有最大可能的功率。这可以最大化信噪比。如果您无法使用 $\pm 12$ V，请全部使用。
 
-**Why pseudo-random?** Because a true random sequence would be different every experiment — you couldn't average runs, compare models, or reproduce results. PRBS is deterministic: the same seed gives the same sequence.
+**为什么是伪随机？** 因为真正的随机序列每次实验都会有所不同 - 您无法平均运行、比较模型或重现结果。 PRBS is deterministic: the same seed gives the same sequence.
 
-### 5.2 How long, how fast
+### 5.2 多长、多快
 
-Two rules of thumb:
+两条经验法则：
 
-**Rule 1 — Period > settling time.** The PRBS period must exceed the plant's settling time. Otherwise, the plant never reaches steady state between transitions, and you can't identify the DC gain. For a motor with settling time $T_{\text{settle}} \approx 0.1$ s, you need:
+**规则 1 — 周期 > 稳定时间。** PRBS 周期必须超过 被控对象 的稳定时间。否则，被控对象 永远不会在转换之间达到稳定状态，并且您无法识别直流增益。对于稳定时间为 $T_{\text{settle}} \approx 0.1$ s 的电机，您需要：
 
 $$T_{\text{period}} = (2^m - 1) \cdot T_{\text{bit}} > T_{\text{settle}}$$
 
-**Rule 2 — Bit rate > 5× bandwidth.** The clock period $T_{\text{bit}}$ must be fast enough to excite the plant's dynamics. The PRBS has power from roughly $1/T_{\text{period}}$ to $1/(3 T_{\text{bit}})$. To cover the plant bandwidth $\omega_B$:
+**Rule 2 — Bit rate > 5× bandwidth.** The clock period $T_{\text{bit}}$ must be fast enough to excite the 被控对象's dynamics. The PRBS has power from roughly $1/T_{\text{period}}$ to $1/(3 T_{\text{bit}})$.要覆盖 被控对象 带宽 $\omega_B$：
 
 $$\frac{1}{T_{\text{bit}}} > 5 \cdot \omega_B$$
 
-For the motor: $\omega_B \approx 100$ rad/s. So $T_{\text{bit}} < 1/500 = 2$ ms. A PRBS-7 ($m=7$, period 127) at 2 ms gives $T_{\text{period}} = 0.254$ s, which easily covers the 0.1 s settling time.
+对于电机：$\omega_B \approx 100$ rad/s。所以 $T_{\text{bit}} < 1/500 = 2$ 女士。 2 ms 的 PRBS-7（$m=7$，周期 127）给出 $T_{\text{period}} = 0.254$ s，它可以轻松覆盖 0.1 s 的稳定时间。
 
-**Rule 3 — Amplitude.** As large as the system can safely handle. Higher amplitude → higher SNR → better estimates. But don't break anything. For the servo motor, ±12 V is the supply rail — use it.
+**规则 3 — 幅度。** 系统可以安全处理的大小。更高的幅度→更高的SNR→更好的估计。 But don't break anything.对于伺服电机，±12 V 是电源轨——使用它。
 
-### 5.3 The experiment
+### 5.3 实验
 
-Run the PRBS for 5–10 periods. Discard the first period (transient from initial conditions). The remaining data forms your identification set. Save one period for validation (never used in fitting).
+Run the PRBS for 5–10 periods.丢弃第一个周期（初始条件的瞬态）。其余数据构成您的识别集。保存一段时间用于验证（从未在拟合中使用）。
 
-Total data: $(2^m - 1) \times N_{\text{periods}}$ points. For $m=7$, 8 periods, discard 1, use 6 for identification, 1 for validation: 762 identification points, 127 validation points. Plenty for a 2nd-order model.
+总数据：$(2^m - 1) \times N_{\text{periods}}$ 积分。对于$m=7$，8个周期，丢弃1个，使用6个用于识别，1个用于验证：762个识别点，127个验证点。对于二阶模型来说足够了。
 
 ---
 
-## 6. Model order selection: the art
+## 6. 模型顺序选择：艺术
 
-You don't know $n_a, n_b$ in advance. You must choose them.
+你事先并不知道$n_a, n_b$。你必须选择他们。
 
-### 6.1 The information criteria
+### 6.1 信息标准
 
-Fit ARX models of increasing order. For each, compute:
+Fit ARX models of increasing order.对于每个，计算：
 
-**AIC** (Akaike Information Criterion):
+**AIC**（赤池信息标准）：
 
 $$\text{AIC} = N \ln(\hat{\sigma}^2) + 2p$$
 
-**BIC** (Bayesian Information Criterion, also called MDL — Minimum Description Length):
+**BIC**（贝叶斯信息准则，也称为 MDL — 最小描述长度）：
 
 $$\text{BIC} = N \ln(\hat{\sigma}^2) + p \ln(N)$$
 
-where $p = n_a + n_b$ is the number of parameters and $\hat{\sigma}^2$ is the residual variance.
+其中 $p = n_a + n_b$ 是参数数量，$\hat{\sigma}^2$ 是残差方差。
 
-AIC and BIC penalize complexity differently: BIC penalizes harder (via $\ln N$), favoring simpler models for large $N$. Both balance fit quality against parameter count.
+AIC 和 BIC 对复杂性的惩罚不同：BIC 的惩罚更严厉（通过 $\ln N$），有利于大型 $N$ 的更简单的模型。 Both balance fit quality against parameter count.
 
-Plot AIC vs model order. The minimum is your candidate. But don't just pick the minimum — look for the "elbow" where adding more parameters stops helping meaningfully.
+绘制 AIC 与模型阶数的关系图。最少的是你的候选人。 But don't just pick the minimum — look for the "elbow" where adding more parameters stops helping meaningfully.
 
-### 6.2 The danger of overfitting
+### 6.2 过度拟合的危险
 
-Here's a trap that has trapped everyone. Fit a 20th-order ARX model to 1000 data points:
+这是一个陷阱，困住了所有人。将 20 阶 ARX 模型拟合到 1000 个数据点：
 
 $$\hat{\sigma}^2_{\text{train}} = 0.0003 \quad \text{(looks excellent!)}$$
 
-Now compute the simulation error on the validation set:
+现在计算验证集上的模拟误差：
 
 $$\text{RMSE}_{\text{val}} = 0.47 \quad \text{(terrible)}$$
 
-What happened? The 20th-order model has 40 parameters. With 1000 data points, that's only 25 points per parameter. The model fitted the noise, not the signal. It memorized the training data but learned nothing about the system.
+发生了什么？ 20 阶模型有 40 个参数。如果有 1000 个数据点，则每个参数只有 25 个点。该模型拟合的是噪声，而不是信号。它记住了训练数据，但对系统一无所知。
 
-This is the **bias-variance trade-off**: low-order models have high bias (systematic error from insufficient flexibility) but low variance (stable across different data sets). High-order models have low bias but high variance — they change wildly with different data realizations.
+这就是**偏差-方差权衡**：低阶模型具有高偏差（由于灵活性不足而产生的系统误差），但方差较低（在不同数据集上保持稳定）。高阶模型具有低偏差但高方差——它们随着不同的数据实现而发生巨大的变化。
 
-**The universal sign of overfitting:** excellent one-step-ahead prediction, terrible multi-step simulation. The model predicts $y[k+1]$ from the true $y[k]$ perfectly — because it memorized the noise pattern. But when you simulate (feeding predicted outputs back as inputs), the errors compound and explode. This is why OE validation is essential: simulate the model, don't just predict one step.
+**过度拟合的普遍标志：**优秀的一步预测，糟糕的多步模拟。该模型可以完美地从真实的 $y[k]$ 中预测 $y[k+1]$ - 因为它记住了噪声模式。但是当您进行模拟（将预测输出作为输入反馈）时，错误会复合并爆炸。这就是 OE 验证至关重要的原因：模拟模型，而不仅仅是预测一步。
 
 ---
 
-## 7. Validation: is your model any good?
+## 7. 验证：你的模型好吗？
 
-A model that fits the training data is not necessarily a good model. A model that passes validation tests is.
+适合训练数据的模型不一定是好模型。通过验证测试的模型是。
 
-### 7.1 Residual whiteness test
+### 7.1 残余白度测试
 
-Compute the one-step-ahead residuals:
+计算向前一步残差：
 
 $$\varepsilon[k] = y[k] - \hat{y}[k \mid k-1]$$
 
-If the model captures all the dynamics, $\varepsilon[k]$ should be white — uncorrelated with itself at any lag. Compute the normalized autocorrelation:
+如果模型捕获了所有动态，$\varepsilon[k]$ 应该是白色的——在任何滞后情况下都与自身不相关。计算归一化自相关：
 
 $$\hat{\rho}_\varepsilon(\tau) = \frac{\sum_{k=\tau+1}^{N} \varepsilon[k] \varepsilon[k-\tau]}{\sum_{k=1}^{N} \varepsilon^2[k]}$$
 
-For white noise, $\hat{\rho}_\varepsilon(\tau) \approx 0$ for $\tau \geq 1$, with 95% of values falling within $\pm 1.96 / \sqrt{N}$.
+对于白噪声，$\hat{\rho}_\varepsilon(\tau) \approx 0$ 为 $\tau \geq 1$，其中 95% 的值落在 $\pm 1.96 / \sqrt{N}$ 内。
 
-If you see significant autocorrelation at small lags — your model is missing dynamics. Increase the order. If you see correlation at a specific lag — there's an unmodeled resonance. Add a notch.
+如果您在小滞后处看到显着的自相关性 - 您的模型缺少动态。增加订单。如果您在特定滞后处看到相关性，则存在未建模的共振。添加一个缺口。
 
-### 7.2 Cross-correlation test
+### 7.2 互相关检验
 
-The residuals should also be uncorrelated with *past* inputs (the system can't anticipate the future, so correlation with future inputs is unphysical, but correlation with past inputs means the model left information on the table):
+残差也应该与*过去*输入不相关（系统无法预测未来，因此与未来输入的相关性是不物理的，但与过去输入的相关性意味着模型在表中留下了信息）：
 
 $$\hat{\rho}_{\varepsilon u}(\tau) = \frac{\sum_{k} \varepsilon[k] u[k-\tau]}{\sqrt{\sum \varepsilon^2[k] \sum u^2[k]}}$$
 
-for $\tau \geq 0$. If significant at any $\tau \geq 0$, the model is missing input-output dynamics. This is a stronger test than the whiteness test — it specifically checks for unmodeled transfer function dynamics.
+对于$\tau \geq 0$。如果在任何 $\tau \geq 0$ 上显着，则该模型缺少输入输出动态。这是比白度测试更强的测试——它专门检查未建模的传递函数动态。
 
-### 7.3 Cross-validation: the gold standard
+### 7.3 交叉验证：黄金标准
 
-Split your data: 70% for identification, 30% for validation. Fit on the identification set. Then evaluate on the validation set using **simulation** (not one-step-ahead prediction):
+分割数据：70% 用于识别，30% 用于验证。安装在识别装置上。然后使用**模拟**（不是一步预测）对验证集进行评估：
 
 $$\text{Fit} = 100 \times \left(1 - \frac{\|y_{\text{val}} - \hat{y}_{\text{sim}}\|}{\|y_{\text{val}} - \bar{y}_{\text{val}}\|}\right)$$
 
-A fit of 100% means perfect simulation. Above 90% is excellent. Below 70% is suspect. Below 50% — throw it out.
+100% 的拟合意味着完美的模拟。 90%以上就是优秀了。低于70%是值得怀疑的。低于 50%——扔掉它。
 
-Never validate on the same data you trained on. This is the cardinal rule of system identification. Training fit always improves with model order. Validation fit peaks, then degrades as overfitting sets in. The peak is your model order.
+切勿验证您训练过的相同数据。这是系统识别的基本规则。训练拟合度总是随着模型顺序的提高而提高。验证拟合峰值，然后随着过度拟合的出现而降级。峰值是您的模型阶数。
 
 ---
 
-## 8. From discrete to continuous: the d2c problem
+## 8.从离散到连续：d2c问题
 
-Your ARX model is discrete-time:
+您的 ARX 模型是离散时间的：
 
 $$y[k] + a_1 y[k-1] + a_2 y[k-2] = b_1 u[k-1] + b_2 u[k-2]$$
 
-But LQR and most control design tools want a continuous-time state-space model:
+但 LQR 和大多数控制设计工具都需要连续时间状态空间模型：
 
 $$\dot{x} = A_c x + B_c u$$
 
-How do you get from one to the other?
+你如何从一个到另一个？
 
-### 8.1 Zero-order hold inverse
+### 8.1 零阶保持逆
 
-If the data was collected with a ZOH (constant input between samples, which is what every DAC does), then the discrete-time system is:
+如果使用 ZOH（样本之间的恒定输入，每个 DAC 都会这样做）收集数据，则离散时间系统为：
 
 $$A_d = e^{A_c T_s}, \qquad B_d = \int_0^{T_s} e^{A_c \tau} B_c \, d\tau$$
 
-To invert: from $A_d$, compute $A_c = \frac{1}{T_s} \ln(A_d)$ — the matrix logarithm. From $B_d$, solve $B_c = (A_d - I)^{-1} A_c B_d$. This requires that $T_s$ is small enough that the logarithm is well-defined (no aliasing of fast poles).
+反转：从 $A_d$ 计算 $A_c = \frac{1}{T_s} \ln(A_d)$ — 矩阵对数。从$B_d$，解决$B_c = (A_d - I)^{-1} A_c B_d$。这要求 $T_s$ 足够小，以便对数定义明确（快速极点没有混叠）。
 
-### 8.2 Transfer function approach
+### 8.2 传递函数法
 
-Convert the ARX polynomial to a discrete transfer function:
+将 ARX 多项式转换为离散传递函数：
 
 $$G(z) = \frac{b_1 z^{-1} + b_2 z^{-2}}{1 + a_1 z^{-1} + a_2 z^{-2}} = \frac{b_1 z + b_2}{z^2 + a_1 z + a_2}$$
 
-Then apply the Tustin (bilinear) transform: $z = \frac{1 + s T_s/2}{1 - s T_s/2}$, or ZOH equivalent: solve $G(s)$ from $G(z) = \mathcal{Z}\{ \text{ZOH} \cdot G(s) \}$.
+然后应用 Tustin（双线性）变换：$z = \frac{1 + s T_s/2}{1 - s T_s/2}$ 或 ZOH 等效项：从 $G(z) = \mathcal{Z}\{ \text{ZOH} \cdot G(s) \}$ 求解 $G(s)$。
 
-### 8.3 The practical answer
+### 8.3 实际答案
 
-For the motor model used in this project, the continuous-time parameters were chosen to be physically plausible, not identified from hardware. But if you had a real motor, the workflow would be:
+对于该项目中使用的电机模型，选择的连续时间参数是物理上合理的，而不是从硬件中识别的。但如果你有一个真正的电机，工作流程将是：
 
-1. Apply PRBS voltage signal, record position
-2. Fit ARX(2,2) via least squares → $\hat{a}_1, \hat{a}_2, \hat{b}_1, \hat{b}_2$
-3. Validate: residual whiteness, cross-validation simulation fit
-4. Convert to continuous: $A_c, B_c$ from ZOH inverse
-5. Use $A_c, B_c$ in LQR design; discretize again for MPC
+1. 施加PRBS电压信号，记录位置
+2. 通过最小二乘法拟合 ARX(2,2) → $\hat{a}_1, \hat{a}_2, \hat{b}_1, \hat{b}_2$
+3. 验证：残余白度、交叉验证模拟拟合
+4. 转换为连续：$A_c, B_c$ 来自 ZOH 逆
+5. LQR设计中使用$A_c, B_c$；再次离散化MPC
 
-The model only needs to be good enough to control. A 5% error in $J$ (inertia) means the LQR gains are suboptimal by a few percent — not catastrophic. System identification is robust: you don't need perfection, you need adequacy.
+该模型只需足够好即可控制。 $J$（惯性）中 5% 的误差意味着 LQR 增益未达到最佳状态几个百分点 — 这并不是灾难性的。系统识别是稳健的：你不需要完美，你需要充分。
 
 ---
 
-## 9. Why identification matters: GIGO
+## 9. 为什么身份识别很重要：GIGO
 
-**Garbage In, Garbage Out.** This is not a slogan — it's a theorem. If your model is wrong, your controller optimizes for the wrong plant. The mismatch can produce:
+**垃圾进，垃圾出。**这不是口号——这是一个定理。如果您的模型错误，您的控制器会针对错误的 被控对象 进行优化。不匹配会产生：
 
-- **Sluggish response:** the controller thinks the plant is heavier than it is, so it's too cautious
-- **Oscillation:** the controller thinks the plant responds faster than it does, so it overdrives
-- **Steady-state error:** wrong DC gain means the feedforward term is wrong
-- **Instability:** worst case — the controller pushes at a frequency where the true plant has 180° phase lag that the model doesn't capture
+- **反应迟钝：** 操控者认为被控对象比实际重，所以过于谨慎
+- **振荡：** 控制器认为 被控对象 的响应速度比它快，因此它会超速
+- **稳态 错误：** 错误的 DC 增益意味着 前馈 项是错误的
+- **不稳定性：**最坏情况 - 控制器以真实 被控对象 具有模型无法捕获的 180° 相位滞后的频率推动
 
-Every controller in this project — PID in `servo_motor_pid.html`, LQR in `lqr_explorer.html`, MPC in `servo_qp_mpc.html` — is designed for a plant with parameters $R = 2.0\ \Omega$, $L = 0.005$ H, $K_t = 0.12$ N·m/A, $J = 0.0001$ kg·m², $B = 0.0005$ N·m·s/rad.
+该项目中的每个控制器（`servo_motor_pid.html` 中的 PID、`lqr_explorer.html` 中的 LQR、`servo_qp_mpc.html` 中的 MPC）均专为带有参数 $R = 2.0\ \Omega$、$L = 0.005$ H、$K_t = 0.12$ N·m/A、$J = 0.0001$ kg·m²、$B = 0.0005$ 的 被控对象 设计。牛顿·米·秒/弧度。
 
-If the real motor has $J = 0.0002$ (twice the inertia), the LQR gains are too aggressive by roughly a factor of $\sqrt{2}$. The response overshoots. If $R = 4.0\ \Omega$ (twice the resistance), the current loop has half the bandwidth — high-frequency performance degrades. These are real effects that system identification catches before you waste time tuning a controller for a motor that doesn't exist.
+如果实际电机具有 $J = 0.0002$（惯性的两倍），则 LQR 增益过于激进，大约为 $\sqrt{2}$ 的一个因子。响应超调。如果 $R = 4.0\ \Omega$（电阻的两倍），则电流环路的带宽减半 — 高频性能会下降。在您浪费时间为不存在的电机调整控制器之前，系统识别会捕获这些真实的效果。
 
-**The hierarchy of modeling effort:**
+**建模工作的层次结构：**
 
-| Approach | Effort | Model quality | When to use |
+|方法|努力|模型质量|何时使用|
 |----------|--------|--------------|-------------|
-| Datasheet values | Zero | Approximate | Prototyping, education |
-| Physics + hand tuning | Low | Okay | When physics is simple and parameters are few |
-| System identification | Medium | Good | When you have hardware and need a trustworthy model |
-| Physics + identification (grey-box) | High | Best | When you know the structure but not the parameters |
+|数据表值|零|近似|原型设计、教育|
+|物理+手调|低的|好的|当物理很简单且参数很少时|
+|系统识别|中等的|好的|当您拥有硬件并需要值得信赖的型号时|
+|物理+识别（灰盒）|高的|最好的|当您知道结构但不知道参数时|
 
-The simulators in this project use datasheet-like parameters — the educational sweet spot where the numbers are physically meaningful but not individually measured. A real deployment would run identification.
+该项目中的模拟器使用类似数据表的参数——这是教育的最佳点，其中的数字具有物理意义，但不是单独测量的。真正的部署将运行识别。
 
 ---
 
-## 10. Connection to this project
+## 10. 与本项目的连接
 
-| Document / Simulator | How system identification connects |
+|文档/模拟器|系统识别如何连接|
 |----------------------|-----------------------------------|
-| `servo_motor_pid.html` | Motor parameters ($R, L, K_t, J, B$) are the ground truth. In a real build, these would come from identification — PRBS voltage → position data → ARX → transfer function → physics mapping |
-| `servo_qp_mpc.html` | The discrete-time prediction model ($A_d, B_d$) is derived from continuous-time physics. With real hardware, you'd identify $A_d, B_d$ directly from data, bypassing the physics entirely (black-box approach) |
-| `lqr_explorer.html` | LQR design needs $A, B$. The explorer uses the physics model. On hardware, you'd identify $A, B$ first, then design LQR — the identification step is logically prior to the control step |
-| `core_problems_controller_design.md` | Problem #4 (Model Uncertainty) is why identification matters. Every model has uncertainty; identification quantifies it (parameter covariance, residual spectrum) |
-| `bellman_to_lqr.md` | LQR solves Bellman on a *given* model. Where does the model come from? Identification. The missing chapter before the Riccati equation |
-| `care_vs_dare.md` | Discrete-time LQR (DARE) operates on $A_d, B_d$ — which are exactly what discrete-time identification produces. The continuous-time CARE operates on $A_c, B_c$ from the d2c step |
-| `youla_parameterization.md` | The nominal model $G(s)$ in Youla comes from identification. The uncertainty set (how much $G$ can deviate) is also estimated from identification residuals |
-| `from_lp_to_qp_to_lqr.md` | The QP in MPC condenses a prediction model. The prediction model's accuracy determines MPC performance. Identification → model → condensing → QP → control |
+|ZZToken0ZZ|电机参数（$R, L, K_t, J, B$）是基本事实。在实际构建中，这些将来自识别 — PRBS 电压 → 位置数据 → ARX → 传递函数 → 物理映射|
+|ZZToken0ZZ|离散时间预测模型 ($A_d, B_d$) 源自连续时间物理学。使用真实的硬件，您可以直接从数据中识别 $A_d, B_d$，完全绕过物理原理（黑盒方法）|
+|ZZToken0ZZ|LQR设计需要$A, B$。探索者使用物理模型。在硬件上，您首先识别 $A, B$，然后设计 LQR - 识别步骤逻辑上位于控制步骤之前|
+|ZZToken0ZZ|问题#4（模型不确定性）是识别很重要的原因。每个模型都有不确定性；识别量化它（参数协方差，残差谱）|
+|ZZToken0ZZ|LQR 在*给定*模型上求解 Bellman。模型从哪里来？鉴别。黎卡提方程之前缺失的一章|
+|ZZToken0ZZ|离散时间 LQR (DARE) 在 $A_d, B_d$ 上运行——这正是离散时间识别产生的结果。连续时间 CARE 从 d2c 步骤在 $A_c, B_c$ 上运行|
+|ZZToken0ZZ|友拉标称型号$G(s)$来自鉴定。不确定性集（$G$ 可以偏离多少）也是根据识别残差来估计的|
+|ZZToken0ZZ|MPC中的QP浓缩了一个预测模型。预测模型的准确性决定了 MPC 的性能。辨识→模型→凝聚→QP→控制|
 
 ---
 
-## 11. Further reading
+## 11. 进一步阅读
 
-**Start here — accessible and practical:**
-- Ljung, L. (1999). *System Identification: Theory for the User*, 2nd ed. Prentice Hall. — The bible. Chapter 4 (ARX/ARMAX/OE) and Chapter 7 (model structure selection) are the essential sections. Ljung's writing is clear, and the MATLAB System Identification Toolbox follows this book exactly.
+**从这里开始 - 易于理解且实用：**
+- 隆，L.（1999）。 *系统识别：用户理论*，第二版。普伦蒂斯·霍尔。 ——圣经。第4章（ARX/ARMAX/OE）和第7章（模型结构选择）是重要部分。 Ljung 的写作很清晰，MATLAB 系统识别工具箱完全遵循这本书。
 
-**The applied reference:**
-- Ljung, L. & Glad, T. (1994). *Modeling of Dynamic Systems.* Prentice Hall. — Shorter than Ljung (1999), more focused on the "how" than the "why." Excellent for engineers who need to get an identification experiment running.
+**应用参考：**
+- Ljung, L. 和 Glad, T. (1994)。 *动态系统建模。* Prentice Hall。 — 比 Ljung (1999) 更短，更关注“如何”而不是“为什么”。非常适合需要运行识别实验的工程师。
 
-**PRBS and experiment design:**
-- Godfrey, K.R. (1993). *Perturbation Signals for System Identification.* Prentice Hall. — Everything about PRBS, multi-sine, chirp, and step signals. Chapter 3 covers PRBS design rules in detail.
+**PRBS 和实验设计：**
+- 戈弗雷，K.R. （1993）。 *用于系统识别的扰动信号。* Prentice Hall。 — 有关 PRBS、多重正弦、线性调频脉冲和阶跃信号的所有内容。第 3 章详细介绍了 PRBS 设计规则。
 
-**The theoretical foundations:**
-- Söderström, T. & Stoica, P. (1989). *System Identification.* Prentice Hall. — The complete statistical treatment. Consistency, asymptotic normality, Cramér-Rao bounds. For when you need proofs, not just recipes.
+**理论基础：**
+- Söderström, T. 和 Stoica, P. (1989)。 *系统识别。* Prentice Hall。 — 完整的统计处理。一致性、渐近正态性、Cramér-Rao 界限。当您需要证据而不仅仅是食谱时。
 
-**Grey-box identification (physics + data):**
-- Bohlin, T. (2006). *Practical Grey-box Process Identification.* Springer. — When you know the differential equation structure (from physics) but not the parameters. Much more efficient than black-box ARX when the structure is right.
+**灰盒识别（物理+数据）：**
+- 博林，T.（2006）。 *实用的灰盒过程识别。*施普林格。 — 当您知道微分方程结构（来自物理学）但不知道参数时。当结构正确时，比黑盒 ARX 效率更高。
 
-**Online identification and adaptive control:**
-- Åström, K.J. & Wittenmark, B. (1995). *Adaptive Control*, 2nd ed. Addison-Wesley. — Chapters 2–4 cover recursive least squares and online identification. The bridge from offline identification to controllers that update their own models in real time.
+**在线识别与自适应控制：**
+- 奥斯特罗姆，K.J. ＆维滕马克，B.（1995）。 *自适应控制*，第二版。艾迪生-韦斯利。 — 第 2-4 章介绍递归最小二乘法和在线识别。从离线识别到实时更新自己模型的控制器的桥梁。
 
-**The original Ljung classic:**
-- Ljung, L. (1978). "Convergence analysis of parametric identification methods." *IEEE Trans. Automatic Control*, 23(5), 770–783. — The paper that proved PEM converges under weak conditions. The mathematical foundation for everything in MATLAB's `ssest()` and `pem()`.
+**原版Ljung经典：**
+- 隆，L.（1978）。 “参数辨识方法的收敛性分析。” *IEEE 传输。自动控制*，23(5)，770–783。 ——证明PEM在弱条件下收敛的论文。 MATLAB `ssest()` 和 `pem()` 中所有内容的数学基础。
 
-**For this project specifically:**
-- The motor simulators (`servo_motor_pid.html`, `lqr_explorer.html`, `servo_qp_mpc.html`) use a 3rd-order motor model ($RLC$ + mechanical). A real identification experiment would recover this as a 3rd-order ARX or OE model. The d2c conversion would recover a 3rd-order state-space model, which could then be compared to the physics-based parameters. The agreement (or disagreement) between identified and physics-based parameters is itself a validation of both approaches.
+**具体针对该项目：**
+- 电机模拟器（`servo_motor_pid.html`、`lqr_explorer.html`、`servo_qp_mpc.html`）使用三阶电机模型（$RLC$ + 机械）。真正的识别实验会将其恢复为三阶 ARX 或 OE 模型。 d2c 转换将恢复三阶状态空间模型，然后可以将其与基于物理的参数进行比较。确定的参数和基于物理的参数之间的一致（或不一致）本身就是对两种方法的验证。
 
 </script>
 
@@ -620,6 +638,28 @@ renderMathInElement(document.getElementById('content'), {
     {left: '$', right: '$', display: false}
   ],
   throwOnError: false
+});
+
+const guide = document.createElement('section');
+guide.className = 'learning-card';
+guide.innerHTML = `<h2>怎样使用这一页</h2>
+<ol>
+<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
+<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
+<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
+<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
+<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
+<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
+<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+</ol>`;
+const firstHeading = document.querySelector('#content h1');
+if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
+
+document.querySelectorAll('#content .katex-display').forEach((formula) => {
+  const card = document.createElement('div');
+  card.className = 'formula-card';
+  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  formula.insertAdjacentElement('afterend', card);
 });
 </script>
 
