@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>System Identification 探索器 — Black-Box Modeling</title>
+<title>系统辨识 探索器 — 黑箱建模</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -82,29 +82,54 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .insight { font-size: 14px; padding: 12px 16px; }
 }
 </style>
-<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
+<style id="cn-learning-style">
+.cn-learning{position:fixed;top:54px;right:12px;z-index:2147483000;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;border:1px solid #2383e2;border-radius:10px;background:#eef7ff;color:#183b56;font:14px/1.65 system-ui,-apple-system,sans-serif;box-shadow:0 12px 38px rgba(0,0,0,.22)}
+.cn-learning:not([open]){width:auto;overflow:visible}.cn-learning summary{cursor:pointer;font-weight:750;padding:9px 12px;list-style:none}.cn-learning summary::-webkit-details-marker{display:none}.cn-learning .cn-body{padding:0 16px 14px}.cn-learning b{color:#1269aa}.cn-learning h3{font-size:15px;margin:12px 0 4px}.cn-learning p{margin:6px 0}.cn-learning ol{padding-left:20px}.cn-learning code{font-family:ui-monospace,monospace}
+body[data-theme="night"] .cn-learning,.dark .cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.dark .cn-learning b,body[data-theme="night"] .cn-learning b{color:#82c8ff}
+@media(max-width:640px){.cn-learning{top:48px;right:6px;width:calc(100vw - 12px)}}
+</style>
+<!-- universal-cn-ui-style:start -->
+<style id="universal-cn-ui-style">
+:root{--universal-bg:#f6f7f9;--universal-surface:#fff;--universal-text:#25262b;--universal-muted:#667085;--universal-border:#d0d5dd;--universal-accent:#1677c8}
+html[data-universal-theme="night"]{--universal-bg:#0f1117;--universal-surface:#191d27;--universal-text:#e6edf3;--universal-muted:#9aa4b2;--universal-border:#354052;--universal-accent:#58a6ff;color-scheme:dark}
+html[data-universal-theme="day"]{color-scheme:light}
+html[data-universal-theme="day"],html[data-universal-theme="day"] body,body[data-theme="day"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#eef2f6;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+html[data-universal-theme="night"],html[data-universal-theme="night"] body,body[data-theme="night"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#222938;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+#universal-cn-toolbar{position:fixed;right:10px;bottom:10px;z-index:2147483646;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 20px);padding:6px;border:1px solid var(--universal-border);border-radius:12px;background:color-mix(in srgb,var(--universal-surface) 94%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.22);font:13px/1.2 system-ui,-apple-system,sans-serif}
+#universal-cn-toolbar button{appearance:none;border:1px solid var(--universal-border);border-radius:8px;padding:7px 9px;background:var(--universal-surface);color:var(--universal-text);cursor:pointer;font:inherit}
+#universal-cn-toolbar button:hover,#universal-cn-toolbar button[aria-pressed="true"]{border-color:var(--universal-accent);color:var(--universal-accent)}
+#universal-term-help{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:18px;background:rgba(0,0,0,.55);font:14px/1.65 system-ui,-apple-system,sans-serif}
+#universal-term-help.open{display:grid}
+#universal-term-help .term-card{width:min(680px,100%);max-height:85vh;overflow:auto;border:1px solid var(--universal-border);border-radius:14px;padding:18px;background:var(--universal-surface);color:var(--universal-text);box-shadow:0 18px 60px rgba(0,0,0,.35)}
+#universal-term-help h2{margin:0 0 8px;font-size:20px}#universal-term-help p{margin:5px 0}#universal-term-help strong{color:var(--universal-accent)}#universal-term-help .close{float:right}
+@media(max-width:640px){#universal-cn-toolbar{right:6px;bottom:6px}#universal-cn-toolbar button{padding:6px 7px;font-size:12px}}
+</style>
+<!-- universal-cn-ui-style:end -->
 </head>
 <body>
-<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
-<p><b>操作顺序：</b>先生成激励、拟合简单模型，再留出验证数据检查误差。它从输入输出数据得到模型；只有足够激励、数据质量和结构选择合理时才可信。</p>
-<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
-<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
-<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
-</details>
+<details class="cn-learning"><summary>📘 本页怎么学（点开）</summary><div class="cn-body">
+<p><b>一句话：</b>系统辨识像轻推一辆未知重量的小车，再从它的反应猜参数。</p>
+<p><b>生活类比：</b>要让小车充分展示脾气，输入不能一直不动；拟合数据和考试数据也要分开。</p>
+<h3>先这样操作</h3><p>先生成激励和训练数据，再用另一段数据验证，不要只看训练误差。</p>
+<h3>公式翻译</h3><p>选择参数，让模型预测与真实输出之间的误差平方和尽量小。</p>
+<h3>面试可能会问</h3><p>问：为什么训练拟合好仍可能是坏模型？答：可能过拟合、激励不足或验证数据分布不同，必须留出独立数据。</p>
+<h3>结果不对先查什么</h3><p>先查时间戳和单位，再查激励范围、数据泄漏、模型阶次和残差。</p>
+<p><b>证据边界：</b>本页是教学仿真，不等于真实电机或机器人已经验证。</p>
+</div></details>
 <div class="app">
-  <div class="header"><div class="dot"></div>System Identification 探索器 &nbsp; <span class="plant-badge" id="plantBadge">被控对象 ?</span></div>
+  <div class="header"><div class="dot"></div>系统辨识 探索器 &nbsp; <span class="plant-badge" id="plantBadge">被控对象 ?</span></div>
 
   <div class="sidebar">
     <!-- Excitation Controls -->
     <div class="param-group">
-      <div class="section-title">PRBS Excitation</div>
+      <div class="section-title">伪随机二进制序列激励</div>
       <div class="param-row">
         <label>幅值</label>
         <input type="range" id="prbsAmp" min="0.5" max="5" step="0.1" value="2">
         <span class="val" id="prbsAmpVal">2.0</span>
       </div>
       <div class="param-row">
-        <label>Bit duration</label>
+        <label>每位持续时间</label>
         <input type="range" id="prbsBit" min="2" max="12" step="1" value="5">
         <span class="val" id="prbsBitVal">5</span>
       </div>
@@ -117,32 +142,32 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 
     <!-- 被控对象 Selection (hidden from student: just a "新建被控对象" button) -->
     <div class="param-group">
-      <div class="section-title">Hidden 被控对象</div>
+      <div class="section-title">隐藏的被控对象</div>
       <div class="btn-row">
         <button class="btn primary" id="btnNew被控对象">新建被控对象</button>
         <button class="btn" id="btn显示真实模型" style="flex:0 0 auto;font-size:10px;padding:7px 10px;">显示真实模型</button>
       </div>
       <div class="tf-display" id="hiddenTF" style="display:none;margin-top:8px;">
-        <span class="label">Hidden 被控对象 TF</span>
+        <span class="label">隐藏的被控对象 TF</span>
         <span id="hiddenTFEq" class="eq">—</span>
       </div>
     </div>
 
     <!-- Model 模型结构 -->
     <div class="param-group">
-      <div class="section-title">Model 模型结构</div>
+      <div class="section-title">模型结构</div>
       <div class="param-row">
         <label>模型结构</label>
         <select id="model模型结构">
-          <option value="1,1,1">ARX(1,1,1) — 1st order</option>
-          <option value="2,2,1" selected>ARX(2,2,1) — 2nd order</option>
-          <option value="2,2,2">ARX(2,2,2) — 2nd order + delay</option>
-          <option value="3,3,1">ARX(3,3,1) — 3rd order</option>
-          <option value="2,1,1">ARX(2,1,1) — 2 poles, 1 zero</option>
+          <option value="1,1,1">ARX(1,1,1) — 1st 阶</option>
+          <option value="2,2,1" selected>ARX(2,2,1) — 二阶系统</option>
+          <option value="2,2,2">ARX(2,2,2) — 二阶系统 + 延迟</option>
+          <option value="3,3,1">ARX(3,3,1) — 3rd 阶</option>
+          <option value="2,1,1">ARX(2,1,1) — 2 两个极点、一个零点</option>
         </select>
       </div>
       <div class="param-row">
-        <label>Val. split</label>
+        <label>验证集比例</label>
         <input type="range" id="valSplit" min="10" max="50" step="5" value="25">
         <span class="val" id="valSplitVal">25%</span>
       </div>
@@ -154,37 +179,37 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 
     <!-- Fit Results Readout -->
     <div class="param-group">
-      <div class="section-title">Fit Results</div>
+      <div class="section-title">拟合结果</div>
       <div class="readout-grid">
-        <div class="readout-item"><div class="rv" id="rvTrainRMSE">—</div><div class="rl">Train RMSE</div></div>
-        <div class="readout-item"><div class="rv" id="rvValRMSE">—</div><div class="rl">Val. RMSE</div></div>
-        <div class="readout-item"><div class="rv" id="rvR2">—</div><div class="rl">R² (train)</div></div>
-        <div class="readout-item"><div class="rv" id="rvCond">—</div><div class="rl">Cond. Number</div></div>
+        <div class="readout-item"><div class="rv" id="rvTrainRMSE">—</div><div class="rl">训练集均方根误差</div></div>
+        <div class="readout-item"><div class="rv" id="rvValRMSE">—</div><div class="rl">验证集均方根误差</div></div>
+        <div class="readout-item"><div class="rv" id="rvR2">—</div><div class="rl">训练集决定系数 R²</div></div>
+        <div class="readout-item"><div class="rv" id="rvCond">—</div><div class="rl">条件数</div></div>
       </div>
     </div>
 
     <!-- Identified TF -->
     <div class="param-group">
-      <div class="section-title">Identified Model</div>
+      <div class="section-title">辨识得到的模型</div>
       <div class="tf-display" id="identTF">
-        <span class="label">Discrete ARX</span>
+        <span class="label">离散 ARX 模型</span>
         <span id="identTFEq" class="eq">尚未拟合</span>
       </div>
     </div>
   </div>
 
   <div class="plot-io" id="plotIO">
-    <div class="plot-label">Input &amp; Output Data — Training / Validation</div>
+    <div class="plot-label">输入输出数据——训练集与验证集</div>
     <canvas id="canvasIO"></canvas>
   </div>
 
   <div class="plot-step" id="plot阶跃">
-    <div class="plot-label">阶跃 Response — Hidden 被控对象 vs Identified Model</div>
+    <div class="plot-label">阶跃响应 — 隐藏对象与辨识模型对比</div>
     <canvas id="canvas阶跃"></canvas>
   </div>
 
   <div class="insight" id="insightBar">
-    <span id="insightIcon">💡</span> <span id="insightText">Click "新建被控对象" to set up a hidden system, then "拟合模型" to identify it from I/O data.</span>
+    <span id="insightIcon">💡</span> <span id="insightText">先点“新建被控对象”生成未知系统，再点“拟合模型”，用输入输出数据辨识它。</span>
   </div>
 </div>
 
@@ -661,7 +686,7 @@ function fitModel() {
     state.theta = null;
     state.yFitTrain = null;
     state.stepIdent = null;
-    $('insightText').textContent = 'Fit error — please try again or choose a different model structure.';
+    $('insightText').textContent = '拟合失败——请重试或选择其他模型结构。';
     $('insightIcon').textContent = '⚠️';
   }
 }
@@ -699,7 +724,7 @@ function drawIOPlot() {
   if (!state.yTrue) {
     ctx.fillStyle = '#8888aa'; ctx.font = '14px ' + getComputedStyle(document.body).fontFamily;
     ctx.textAlign = 'center';
-    ctx.fillText('Click "重新生成激励" or "拟合模型" to generate data', w/2, h/2);
+    ctx.fillText('点击“重新生成激励”或“拟合模型”生成数据', w/2, h/2);
     ctx.restore();
     return;
   }
@@ -855,7 +880,7 @@ function drawIOPlot() {
     ctx.fillStyle = '#4cc9f0'; ctx.fillText('— Fitted (train)', lx, ly + 16);
     if (trainEnd < N) {
       ctx.fillStyle = '#06d6a0'; ctx.fillText('— Predicted (val)', lx, ly + 32);
-      ctx.fillStyle = 'rgba(247,119,0,0.6)'; ctx.fillText('Validation region', lx + 150, ly + 32);
+      ctx.fillStyle = 'rgba(247,119,0,0.6)'; ctx.fillText('验证数据区域', lx + 150, ly + 32);
     }
   }
 
@@ -864,7 +889,7 @@ function drawIOPlot() {
   ctx.textAlign = 'center';
   for (let tv = 0; tv <= Math.ceil(tMax); tv += Math.max(1, Math.ceil(tMax/8)))
     ctx.fillText(tv.toFixed(0), tyx(tv), yBot+12);
-  ctx.fillText('Time [s]', margin.left+pw/2, yBot+12);
+  ctx.fillText('时间 [秒]', margin.left+pw/2, yBot+12);
 
   ctx.restore();
 }
@@ -887,7 +912,7 @@ function draw阶跃Plot() {
   if (!state.stepHidden) {
     ctx.fillStyle = '#8888aa'; ctx.font = '14px ' + getComputedStyle(document.body).fontFamily;
     ctx.textAlign = 'center';
-    ctx.fillText('Fit a model to see the step response comparison', w/2, h/2);
+    ctx.fillText('先拟合模型，再查看阶跃响应对比', w/2, h/2);
     ctx.restore();
     return;
   }
@@ -948,12 +973,12 @@ function draw阶跃Plot() {
   ctx.textAlign = 'center';
   for (let tv = 0; tv <= Math.ceil(tMax); tv += Math.max(1, Math.ceil(tMax/8)))
     ctx.fillText(tv.toFixed(0), tx(tv), margin.top+ph+16);
-  ctx.fillText('Time [s]', margin.left+pw/2, margin.top+ph+34);
+  ctx.fillText('时间 [秒]', margin.left+pw/2, margin.top+ph+34);
   ctx.textAlign = 'right';
   for (let yv = Math.ceil(yMin/y阶跃)*y阶跃; yv <= yMax; yv += y阶跃)
     ctx.fillText(yv.toFixed(y阶跃<0.5?2:1), margin.left-8, ty(yv)+4);
   ctx.save();
-  ctx.translate(14, margin.top+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('Output', 0, 0);
+  ctx.translate(14, margin.top+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('输出', 0, 0);
   ctx.restore();
 
   // Legend
@@ -975,28 +1000,28 @@ function draw阶跃Plot() {
 function updateInsight() {
   const msgs = [];
   if (!state.plant) {
-    msgs.push('No plant loaded. Click "新建被控对象" to start.');
+    msgs.push('尚未创建被控对象。点击“新建被控对象”开始。');
   } else if (!state.theta) {
     msgs.push('被控对象 is hidden behind the black box. Choose a model structure and click "拟合模型" to estimate its parameters from I/O data.');
-    msgs.push('The PRBS excites all frequencies, revealing the plant dynamics.');
+    msgs.push('PRBS 会激励多个频率，帮助显露被控对象的动态。');
   } else {
     const trainGood = state.trainRMSE < 0.3;
     const valGood = state.valRMSE < 0.5;
     if (trainGood && valGood) {
-      msgs.push('Good fit! Train RMSE='+state.trainRMSE.toFixed(3)+', Val RMSE='+state.valRMSE.toFixed(3)+'. The model structure captures the plant dynamics well.');
+      msgs.push('拟合良好！训练集 RMSE='+state.trainRMSE.toFixed(3)+', Val RMSE='+state.valRMSE.toFixed(3)+'。当前模型结构较好地描述了被控对象动态。');
       msgs.push('R²='+state.r2.toFixed(4)+' — the model explains most of the output variance.');
     } else if (trainGood && !valGood) {
-      msgs.push('Overfitting: low training error (RMSE='+state.trainRMSE.toFixed(3)+') but high validation error (RMSE='+state.valRMSE.toFixed(3)+'). Try a simpler model or more data.');
+      msgs.push('出现过拟合：训练误差较低（RMSE='+state.trainRMSE.toFixed(3)+'），但验证误差较高（RMSE='+state.valRMSE.toFixed(3)+'）。请尝试更简单的模型或增加数据。');
     } else if (!trainGood && valGood) {
-      msgs.push('Unusual: validation better than training. The validation data may be easier to predict.');
+      msgs.push('验证结果反而好于训练结果，可能是验证数据更容易预测。');
     } else {
-      msgs.push('Poor fit. Train RMSE='+state.trainRMSE.toFixed(3)+', Val RMSE='+state.valRMSE.toFixed(3)+'. The chosen model structure may not match the hidden plant. Try a different order or add delay.');
+      msgs.push('拟合较差。训练集 RMSE='+state.trainRMSE.toFixed(3)+', Val RMSE='+state.valRMSE.toFixed(3)+'。所选结构可能不匹配隐藏对象，请尝试其他阶次或加入延迟。');
     }
     if (state.condNum > 1e8) {
-      msgs.push('Ill-conditioned regression (cond ≈ '+state.condNum.toExponential(1)+'). The data may not be persistently exciting — try longer PRBS or higher amplitude.');
+      msgs.push('回归问题条件较差（条件数约为 '+state.condNum.toExponential(1)+'）。数据可能没有充分激励，请使用更长的 PRBS 或更大幅值。');
     }
     const structStr = 'ARX('+state.na+','+state.nb+','+ state.nk+')';
-    msgs.push('Identified model: '+structStr+' with '+ (state.na+state.nb)+' parameters. Compare the step responses below to validate.');
+    msgs.push('辨识模型：'+structStr+' with '+ (state.na+state.nb)+' 个参数。请比较下面的阶跃响应进行验证。');
   }
   $('insightText').textContent = msgs.join(' · ');
   $('insightIcon').textContent = state.theta ? (state.trainRMSE < 0.3 ? '✅' : '🔍') : '💡';
@@ -1105,7 +1130,7 @@ $('btnExcite').addEventListener('click', () => {
 });
 
 $('btnFit').addEventListener('click', () => {
-  $('btnFit').textContent = 'Fitting…';
+  $('btnFit').textContent = '拟合中…';
   $('btnFit').disabled = true;
   // Run asynchronously so the browser can update the UI
   setTimeout(() => {
@@ -1152,5 +1177,92 @@ selectRandom被控对象();
 excite被控对象();
 drawAll();
 </script>
+<!-- universal-cn-ui-script:start -->
+<script id="universal-cn-ui-script">
+(() => {
+  const THEME_KEY = 'controllersTheme';
+  const translations = {"Disturbance": "扰动", "Observer": "状态观测器", "Luenberger State Estimation": "龙伯格状态估计", "Pole Placement": "极点配置", "Eigenvalue Design": "特征值设计", "Sensor Bandwidth": "传感器带宽", "System Identification": "系统辨识", "Black-Box Modeling": "黑箱建模", "Zero Effect": "零点效应", "2nd-Order Systems": "二阶系统", "Brushed DC Motor": "有刷直流电机", "Position Control": "位置控制", "Step Response": "阶跃响应", "Pole-Zero Map": "零极点图", "Poles & Zeros": "极点与零点", "Parameters": "参数", "Controller": "控制器", "Plant": "被控对象", "Reference": "目标值", "Response": "响应", "Position": "位置", "Velocity": "速度", "Speed": "速度", "Voltage": "电压", "Current": "电流", "Time": "时间", "Settings": "设置", "Preset": "预设", "Presets": "预设", "Balanced": "平衡", "Aggressive": "激进", "Conservative": "保守", "Run": "运行", "Pause": "暂停", "Reset": "重置", "Start": "开始", "Stop": "停止", "Clear": "清空", "Apply": "应用", "Back": "返回", "Home": "主页", "Light": "浅色", "Dark": "深色", "Theme": "背景配色", "Stable": "稳定", "Unstable": "不稳定", "Open Loop": "开环", "Closed Loop": "闭环", "No Control": "无控制", "Noise": "噪声", "Model": "模型", "True State": "真实状态", "Estimated State": "估计状态", "Training Data": "训练数据", "Validation Data": "验证数据", "Bandwidth": "带宽", "Phase Margin": "相位裕度", "Gain Margin": "增益裕度"};
+  const termHelp = {"PID": "比例-积分-微分控制：根据现在、过去和变化速度纠正误差。", "LQR": "线性二次型调节器：在状态误差和控制用力之间寻找最小总代价。", "LQI": "带积分状态的 LQR：让长期误差也进入优化。", "MPC": "模型预测控制：向前预测多步，每次只执行第一步。", "QP": "二次规划：目标里有平方项、同时可以带约束的优化问题。", "ADRC": "自抗扰控制：估计总扰动后主动抵消。", "ESO": "扩张状态观测器：用来估计状态和总扰动。", "CARE": "连续时间代数 Riccati 方程。", "DARE": "离散时间代数 Riccati 方程。", "ODE": "常微分方程：描述量随时间怎样变化。", "LHP": "左半平面，连续系统极点在这里通常表示会衰减。", "RHP": "右半平面，极点在这里通常不稳定；零点在这里会带来逆响应限制。", "RK4": "四阶 Runge-Kutta 数值积分方法。"};
+  const skipped = new Set(['SCRIPT','STYLE','CODE','PRE','TEXTAREA','KBD']);
+
+  function translateTextNode(node) {
+    if (!node?.parentElement || skipped.has(node.parentElement.tagName)) return;
+    const raw = node.nodeValue || '';
+    const compact = raw.trim();
+    if (!compact || !translations[compact]) return;
+    node.nodeValue = raw.replace(compact, translations[compact]);
+  }
+
+  function translate(root = document.body) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(translateTextNode);
+    root.querySelectorAll?.('[aria-label],[title],[placeholder]').forEach(el => {
+      for (const attr of ['aria-label','title','placeholder']) {
+        const value = el.getAttribute(attr);
+        if (translations[value]) el.setAttribute(attr, translations[value]);
+      }
+    });
+    root.querySelectorAll?.('button,label,summary,h1,h2,h3,.section-title,.plot-label').forEach(el => {
+      const found = Object.keys(termHelp).filter(term => new RegExp('(^|[^A-Za-z])' + term + '([^A-Za-z]|$)').test(el.textContent || ''));
+      if (found.length && !el.title) el.title = found.map(term => term + '：' + termHelp[term]).join('\n');
+    });
+  }
+
+  function setTheme(theme, persist = true) {
+    const value = theme === 'night' || theme === 'dark' ? 'night' : 'day';
+    document.documentElement.dataset.universalTheme = value;
+    document.documentElement.classList.toggle('dark', value === 'night');
+    document.documentElement.classList.toggle('light', value === 'day');
+    if (document.body) document.body.dataset.theme = value;
+    document.querySelectorAll('[data-universal-theme]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.universalTheme === value)));
+    if (persist) { try { localStorage.setItem(THEME_KEY, value); } catch (error) {} }
+    if (typeof window.setTheme === 'function' && window.setTheme !== setTheme) {
+      try { window.setTheme(value, { persist }); } catch (error) {}
+    }
+  }
+
+  function buildTools() {
+    if (document.getElementById('universal-cn-toolbar')) return;
+    const toolbar = document.createElement('div');
+    toolbar.id = 'universal-cn-toolbar';
+    toolbar.setAttribute('aria-label', '页面工具');
+    toolbar.innerHTML = '<button type="button" data-universal-theme="day">☀️ 浅色背景</button><button type="button" data-universal-theme="night">🌙 深色背景</button><button type="button" data-open-terms>英文缩写说明</button>';
+    document.body.appendChild(toolbar);
+    const help = document.createElement('div');
+    help.id = 'universal-term-help';
+    help.innerHTML = '<section class="term-card" role="dialog" aria-modal="true" aria-label="英文缩写说明"><button type="button" class="close">关闭</button><h2>英文缩写说明</h2><p>这些缩写是行业通用名字，所以保留字母，同时给出中文解释：</p>' + Object.entries(termHelp).map(([term, explanation]) => '<p><strong>' + term + '</strong>：' + explanation + '</p>').join('') + '</section>';
+    document.body.appendChild(help);
+    toolbar.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (button?.dataset.universalTheme) setTheme(button.dataset.universalTheme);
+      if (button?.hasAttribute('data-open-terms')) help.classList.add('open');
+    });
+    help.addEventListener('click', event => { if (event.target === help || event.target.closest('.close')) help.classList.remove('open'); });
+  }
+
+  function start() {
+    buildTools();
+    translate();
+    let initial = 'day';
+    try { initial = localStorage.getItem(THEME_KEY) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch (error) {}
+    setTheme(initial, false);
+    const observer = new MutationObserver(records => records.forEach(record => {
+      record.addedNodes.forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) translate(node);
+      });
+    }));
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'notionnext-theme') setTheme(event.data.theme, false);
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- universal-cn-ui-script:end -->
 </body>
 </html>

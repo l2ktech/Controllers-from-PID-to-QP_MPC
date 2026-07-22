@@ -23,9 +23,13 @@ class GitHubPagesDeployTest(unittest.TestCase):
             "actions/upload-pages-artifact@v3",
             "actions/deploy-pages@v4",
             "python3 generate_podcast_html.py",
+            "python3 add_zero_baseline_teaching.py",
+            "python3 localize_interactive_strings.py",
+            "python3 add_interactive_teaching.py",
+            "python3 upgrade_html_ui.py",
             "python3 diagram_check.py *.md",
             "node test_lqr.js",
-            "python3 -m unittest -v test_site_bundle.py test_pages_deploy.py",
+            "python3 -m unittest -v test_teaching_pages.py test_site_bundle.py test_pages_deploy.py",
             "python3 build_site_bundle.py --output _site/index.html",
         ):
             self.assertIn(expected, text)

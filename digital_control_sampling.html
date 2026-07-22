@@ -165,6 +165,23 @@ body {
   color: var(--text-secondary);
 }
 </style>
+<!-- universal-cn-ui-style:start -->
+<style id="universal-cn-ui-style">
+:root{--universal-bg:#f6f7f9;--universal-surface:#fff;--universal-text:#25262b;--universal-muted:#667085;--universal-border:#d0d5dd;--universal-accent:#1677c8}
+html[data-universal-theme="night"]{--universal-bg:#0f1117;--universal-surface:#191d27;--universal-text:#e6edf3;--universal-muted:#9aa4b2;--universal-border:#354052;--universal-accent:#58a6ff;color-scheme:dark}
+html[data-universal-theme="day"]{color-scheme:light}
+html[data-universal-theme="day"],html[data-universal-theme="day"] body,body[data-theme="day"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#eef2f6;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+html[data-universal-theme="night"],html[data-universal-theme="night"] body,body[data-theme="night"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#222938;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+#universal-cn-toolbar{position:fixed;right:10px;bottom:10px;z-index:2147483646;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 20px);padding:6px;border:1px solid var(--universal-border);border-radius:12px;background:color-mix(in srgb,var(--universal-surface) 94%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.22);font:13px/1.2 system-ui,-apple-system,sans-serif}
+#universal-cn-toolbar button{appearance:none;border:1px solid var(--universal-border);border-radius:8px;padding:7px 9px;background:var(--universal-surface);color:var(--universal-text);cursor:pointer;font:inherit}
+#universal-cn-toolbar button:hover,#universal-cn-toolbar button[aria-pressed="true"]{border-color:var(--universal-accent);color:var(--universal-accent)}
+#universal-term-help{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:18px;background:rgba(0,0,0,.55);font:14px/1.65 system-ui,-apple-system,sans-serif}
+#universal-term-help.open{display:grid}
+#universal-term-help .term-card{width:min(680px,100%);max-height:85vh;overflow:auto;border:1px solid var(--universal-border);border-radius:14px;padding:18px;background:var(--universal-surface);color:var(--universal-text);box-shadow:0 18px 60px rgba(0,0,0,.35)}
+#universal-term-help h2{margin:0 0 8px;font-size:20px}#universal-term-help p{margin:5px 0}#universal-term-help strong{color:var(--universal-accent)}#universal-term-help .close{float:right}
+@media(max-width:640px){#universal-cn-toolbar{right:6px;bottom:6px}#universal-cn-toolbar button{padding:6px 7px;font-size:12px}}
+</style>
+<!-- universal-cn-ui-style:end -->
 </head>
 <body>
 
@@ -178,6 +195,71 @@ body {
 
 <script type="text/markdown" id="md-source">
 # 数字控制和采样：从 s 到 z 时会发生什么变化
+
+<\!-- zero-baseline-teaching:start -->
+
+> [!summary] 小学生先记这一句话
+> 数字控制像动画片：真实运动连续发生，电脑却只能一张一张地看和改。
+
+## 先别看公式：把它想成生活里的事情
+
+钟表秒针连续走，但你每秒拍一张照片；照片间发生的事可能被漏掉。
+
+## 用很小的数字先试一次
+
+对象最快变化周期是 0.1 秒，如果每 0.2 秒才看一次，就可能把方向看错；每 0.01 秒看一次更安全。
+
+> [!tip] 做题顺序
+> 先找“目标是多少”，再找“现在是多少”，算出差多少；然后检查机器最多能做多大动作。不要一上来背字母。
+
+## 公式翻译器：公式其实在说什么
+
+采样把连续时间 s 域问题变成离散时间 z 域问题，并额外带来保持和延迟。
+
+读公式时按这个顺序：
+
+1. 先读等号左边：这一步到底要算谁？
+2. 再读等号右边：用了哪些已知量？
+3. 把每个字母换成当前数字和单位。
+4. 最后问一句：结果有没有超过电压、电流、速度等真实限制？
+
+> [!note]- 小词卡：`s`
+> **它是什么意思：**连续时间分析变量。看到它时先读中文意思，不必先背英文。
+
+> [!note]- 小词卡：`z`
+> **它是什么意思：**离散时间分析变量。看到它时先读中文意思，不必先背英文。
+
+> [!note]- 小词卡：`ZOH`
+> **它是什么意思：**零阶保持，两次更新之间保持上次命令。看到它时先读中文意思，不必先背英文。
+
+## 本知识点常见面试问题与答案
+
+面试时先用一句生活语言回答，再补公式和工程限制。不要只背名词。
+
+### 问题 1：这个知识点解决什么问题？
+
+**参考答案：**让连续对象能够由微控制器按固定周期控制。
+
+### 问题 2：为什么不用更简单的方法就好？
+
+**参考答案：**忽略采样和计算延迟会让纸面稳定的控制器在数字实现中变差。
+
+### 问题 3：核心公式怎样用普通话解释？
+
+**参考答案：**采样把连续时间 s 域问题变成离散时间 z 域问题，并额外带来保持和延迟。
+
+### 问题 4：它在什么条件下才靠谱？
+
+**参考答案：**采样必须足够快，离散化和时间戳必须一致。
+
+### 问题 5：结果不对时，第一步怎样排查？
+
+**参考答案：**先量实际周期和抖动，再核对离散模型，不要只看设定频率。
+
+> [!warning] 事实边界
+> 本页互动图和计算属于教学仿真，只能说明当前模型与参数下的现象，不能直接证明真实电机或机器人已经稳定运行。
+
+<\!-- zero-baseline-teaching:end -->
 
 **您已经设计了一个漂亮的连续时间控制器——超前-滞后、LQR、H∞，等等。现在，您需要它在微控制器上运行，该微控制器每毫秒读取传感器并每毫秒更新执行器。在连续时间内完美工作的控制器可能会振荡、超调，甚至在离散时变得不稳定。为什么？因为抽样改变了规则。本文档准确解释了哪些变化、原因以及如何正确实施。**
 
@@ -576,15 +658,14 @@ renderMathInElement(document.getElementById('content'), {
 
 const guide = document.createElement('section');
 guide.className = 'learning-card';
-guide.innerHTML = `<h2>怎样使用这一页</h2>
+guide.innerHTML = `<h2>小学生也能懂：怎样使用这一页</h2>
 <ol>
-<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
-<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
-<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
-<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
-<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
-<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
-<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+<li><strong>先看生活类比：</strong>把电机想成小车、秋千或水龙头，先明白它想做什么。</li>
+<li><strong>再算小数字：</strong>先用 1、2、3 这样的小数字算一次，不要一开始背字母。</li>
+<li><strong>最后看公式：</strong>先读等号左边“要算谁”，再把右边每个字母换成中文和单位。</li>
+<li><strong>动手操作：</strong>从温和预设开始，一次只改一个参数，先猜结果再看曲线。</li>
+<li><strong>面试回答：</strong>先说解决什么问题、怎样做、有什么限制，再补公式。</li>
+<li><strong>别夸大：</strong>网页仿真只说明当前模型，不能代替真实电机或机器人验证。</li>
 </ol>`;
 const firstHeading = document.querySelector('#content h1');
 if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
@@ -592,10 +673,97 @@ if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
 document.querySelectorAll('#content .katex-display').forEach((formula) => {
   const card = document.createElement('div');
   card.className = 'formula-card';
-  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  card.innerHTML = '<strong>公式翻译卡：</strong>把公式当成一句话。先问“等号左边要算谁”，再把右边每个字母换成中文和当前数字。最后检查单位是否一样、结果有没有超过电压或电流上限。公式不是咒语，它只是把前面的生活动作写得更准确。';
   formula.insertAdjacentElement('afterend', card);
 });
 </script>
 
+<!-- universal-cn-ui-script:start -->
+<script id="universal-cn-ui-script">
+(() => {
+  const THEME_KEY = 'controllersTheme';
+  const translations = {"Disturbance": "扰动", "Observer": "状态观测器", "Luenberger State Estimation": "龙伯格状态估计", "Pole Placement": "极点配置", "Eigenvalue Design": "特征值设计", "Sensor Bandwidth": "传感器带宽", "System Identification": "系统辨识", "Black-Box Modeling": "黑箱建模", "Zero Effect": "零点效应", "2nd-Order Systems": "二阶系统", "Brushed DC Motor": "有刷直流电机", "Position Control": "位置控制", "Step Response": "阶跃响应", "Pole-Zero Map": "零极点图", "Poles & Zeros": "极点与零点", "Parameters": "参数", "Controller": "控制器", "Plant": "被控对象", "Reference": "目标值", "Response": "响应", "Position": "位置", "Velocity": "速度", "Speed": "速度", "Voltage": "电压", "Current": "电流", "Time": "时间", "Settings": "设置", "Preset": "预设", "Presets": "预设", "Balanced": "平衡", "Aggressive": "激进", "Conservative": "保守", "Run": "运行", "Pause": "暂停", "Reset": "重置", "Start": "开始", "Stop": "停止", "Clear": "清空", "Apply": "应用", "Back": "返回", "Home": "主页", "Light": "浅色", "Dark": "深色", "Theme": "背景配色", "Stable": "稳定", "Unstable": "不稳定", "Open Loop": "开环", "Closed Loop": "闭环", "No Control": "无控制", "Noise": "噪声", "Model": "模型", "True State": "真实状态", "Estimated State": "估计状态", "Training Data": "训练数据", "Validation Data": "验证数据", "Bandwidth": "带宽", "Phase Margin": "相位裕度", "Gain Margin": "增益裕度"};
+  const termHelp = {"PID": "比例-积分-微分控制：根据现在、过去和变化速度纠正误差。", "LQR": "线性二次型调节器：在状态误差和控制用力之间寻找最小总代价。", "LQI": "带积分状态的 LQR：让长期误差也进入优化。", "MPC": "模型预测控制：向前预测多步，每次只执行第一步。", "QP": "二次规划：目标里有平方项、同时可以带约束的优化问题。", "ADRC": "自抗扰控制：估计总扰动后主动抵消。", "ESO": "扩张状态观测器：用来估计状态和总扰动。", "CARE": "连续时间代数 Riccati 方程。", "DARE": "离散时间代数 Riccati 方程。", "ODE": "常微分方程：描述量随时间怎样变化。", "LHP": "左半平面，连续系统极点在这里通常表示会衰减。", "RHP": "右半平面，极点在这里通常不稳定；零点在这里会带来逆响应限制。", "RK4": "四阶 Runge-Kutta 数值积分方法。"};
+  const skipped = new Set(['SCRIPT','STYLE','CODE','PRE','TEXTAREA','KBD']);
+
+  function translateTextNode(node) {
+    if (!node?.parentElement || skipped.has(node.parentElement.tagName)) return;
+    const raw = node.nodeValue || '';
+    const compact = raw.trim();
+    if (!compact || !translations[compact]) return;
+    node.nodeValue = raw.replace(compact, translations[compact]);
+  }
+
+  function translate(root = document.body) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(translateTextNode);
+    root.querySelectorAll?.('[aria-label],[title],[placeholder]').forEach(el => {
+      for (const attr of ['aria-label','title','placeholder']) {
+        const value = el.getAttribute(attr);
+        if (translations[value]) el.setAttribute(attr, translations[value]);
+      }
+    });
+    root.querySelectorAll?.('button,label,summary,h1,h2,h3,.section-title,.plot-label').forEach(el => {
+      const found = Object.keys(termHelp).filter(term => new RegExp('(^|[^A-Za-z])' + term + '([^A-Za-z]|$)').test(el.textContent || ''));
+      if (found.length && !el.title) el.title = found.map(term => term + '：' + termHelp[term]).join('\n');
+    });
+  }
+
+  function setTheme(theme, persist = true) {
+    const value = theme === 'night' || theme === 'dark' ? 'night' : 'day';
+    document.documentElement.dataset.universalTheme = value;
+    document.documentElement.classList.toggle('dark', value === 'night');
+    document.documentElement.classList.toggle('light', value === 'day');
+    if (document.body) document.body.dataset.theme = value;
+    document.querySelectorAll('[data-universal-theme]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.universalTheme === value)));
+    if (persist) { try { localStorage.setItem(THEME_KEY, value); } catch (error) {} }
+    if (typeof window.setTheme === 'function' && window.setTheme !== setTheme) {
+      try { window.setTheme(value, { persist }); } catch (error) {}
+    }
+  }
+
+  function buildTools() {
+    if (document.getElementById('universal-cn-toolbar')) return;
+    const toolbar = document.createElement('div');
+    toolbar.id = 'universal-cn-toolbar';
+    toolbar.setAttribute('aria-label', '页面工具');
+    toolbar.innerHTML = '<button type="button" data-universal-theme="day">☀️ 浅色背景</button><button type="button" data-universal-theme="night">🌙 深色背景</button><button type="button" data-open-terms>英文缩写说明</button>';
+    document.body.appendChild(toolbar);
+    const help = document.createElement('div');
+    help.id = 'universal-term-help';
+    help.innerHTML = '<section class="term-card" role="dialog" aria-modal="true" aria-label="英文缩写说明"><button type="button" class="close">关闭</button><h2>英文缩写说明</h2><p>这些缩写是行业通用名字，所以保留字母，同时给出中文解释：</p>' + Object.entries(termHelp).map(([term, explanation]) => '<p><strong>' + term + '</strong>：' + explanation + '</p>').join('') + '</section>';
+    document.body.appendChild(help);
+    toolbar.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (button?.dataset.universalTheme) setTheme(button.dataset.universalTheme);
+      if (button?.hasAttribute('data-open-terms')) help.classList.add('open');
+    });
+    help.addEventListener('click', event => { if (event.target === help || event.target.closest('.close')) help.classList.remove('open'); });
+  }
+
+  function start() {
+    buildTools();
+    translate();
+    let initial = 'day';
+    try { initial = localStorage.getItem(THEME_KEY) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch (error) {}
+    setTheme(initial, false);
+    const observer = new MutationObserver(records => records.forEach(record => {
+      record.addedNodes.forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) translate(node);
+      });
+    }));
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'notionnext-theme') setTheme(event.data.theme, false);
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- universal-cn-ui-script:end -->
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Zero Effect 探索器 — 2nd-Order Systems</title>
+<title>零点效应 探索器 — 二阶系统</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -91,64 +91,89 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .header { font-size: 14px; }
 }
 </style>
-<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
+<style id="cn-learning-style">
+.cn-learning{position:fixed;top:54px;right:12px;z-index:2147483000;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;border:1px solid #2383e2;border-radius:10px;background:#eef7ff;color:#183b56;font:14px/1.65 system-ui,-apple-system,sans-serif;box-shadow:0 12px 38px rgba(0,0,0,.22)}
+.cn-learning:not([open]){width:auto;overflow:visible}.cn-learning summary{cursor:pointer;font-weight:750;padding:9px 12px;list-style:none}.cn-learning summary::-webkit-details-marker{display:none}.cn-learning .cn-body{padding:0 16px 14px}.cn-learning b{color:#1269aa}.cn-learning h3{font-size:15px;margin:12px 0 4px}.cn-learning p{margin:6px 0}.cn-learning ol{padding-left:20px}.cn-learning code{font-family:ui-monospace,monospace}
+body[data-theme="night"] .cn-learning,.dark .cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.dark .cn-learning b,body[data-theme="night"] .cn-learning b{color:#82c8ff}
+@media(max-width:640px){.cn-learning{top:48px;right:6px;width:calc(100vw - 12px)}}
+</style>
+<!-- universal-cn-ui-style:start -->
+<style id="universal-cn-ui-style">
+:root{--universal-bg:#f6f7f9;--universal-surface:#fff;--universal-text:#25262b;--universal-muted:#667085;--universal-border:#d0d5dd;--universal-accent:#1677c8}
+html[data-universal-theme="night"]{--universal-bg:#0f1117;--universal-surface:#191d27;--universal-text:#e6edf3;--universal-muted:#9aa4b2;--universal-border:#354052;--universal-accent:#58a6ff;color-scheme:dark}
+html[data-universal-theme="day"]{color-scheme:light}
+html[data-universal-theme="day"],html[data-universal-theme="day"] body,body[data-theme="day"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#eef2f6;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+html[data-universal-theme="night"],html[data-universal-theme="night"] body,body[data-theme="night"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#222938;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+#universal-cn-toolbar{position:fixed;right:10px;bottom:10px;z-index:2147483646;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 20px);padding:6px;border:1px solid var(--universal-border);border-radius:12px;background:color-mix(in srgb,var(--universal-surface) 94%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.22);font:13px/1.2 system-ui,-apple-system,sans-serif}
+#universal-cn-toolbar button{appearance:none;border:1px solid var(--universal-border);border-radius:8px;padding:7px 9px;background:var(--universal-surface);color:var(--universal-text);cursor:pointer;font:inherit}
+#universal-cn-toolbar button:hover,#universal-cn-toolbar button[aria-pressed="true"]{border-color:var(--universal-accent);color:var(--universal-accent)}
+#universal-term-help{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:18px;background:rgba(0,0,0,.55);font:14px/1.65 system-ui,-apple-system,sans-serif}
+#universal-term-help.open{display:grid}
+#universal-term-help .term-card{width:min(680px,100%);max-height:85vh;overflow:auto;border:1px solid var(--universal-border);border-radius:14px;padding:18px;background:var(--universal-surface);color:var(--universal-text);box-shadow:0 18px 60px rgba(0,0,0,.35)}
+#universal-term-help h2{margin:0 0 8px;font-size:20px}#universal-term-help p{margin:5px 0}#universal-term-help strong{color:var(--universal-accent)}#universal-term-help .close{float:right}
+@media(max-width:640px){#universal-cn-toolbar{right:6px;bottom:6px}#universal-cn-toolbar button{padding:6px 7px;font-size:12px}}
+</style>
+<!-- universal-cn-ui-style:end -->
 </head>
 <body>
-<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
-<p><b>操作顺序：</b>从无零点的预设开始，逐个加入左半平面或右半平面零点，观察响应先后方向。它解释传递函数分子如何塑造瞬态；右半平面零点是物理限制，控制器不能消掉它。</p>
-<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
-<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
-<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
-</details>
+<details class="cn-learning"><summary>📘 本页怎么学（点开）</summary><div class="cn-body">
+<p><b>一句话：</b>零点像推小车的位置：车的脾气没变，但刚开始可能更快，甚至先往反方向动。</p>
+<p><b>生活类比：</b>右半平面零点像从船尾侧面推船，船头可能先朝反方向摆一下。</p>
+<h3>先这样操作</h3><p>从无零点开始，再一次加入一个左半平面或右半平面零点，盯住响应最初方向。</p>
+<h3>公式翻译</h3><p>传递函数分子为零的位置叫零点；它主要塑造输入怎样激发系统的瞬态。</p>
+<h3>面试可能会问</h3><p>问：右半平面零点为什么麻烦？答：它造成逆响应和速度上限，不能靠稳定控制器完美取消。</p>
+<h3>结果不对先查什么</h3><p>先核对输入输出方向，再看零点在哪个半平面，最后检查是否误做极零抵消。</p>
+<p><b>证据边界：</b>本页是教学仿真，不等于真实电机或机器人已经验证。</p>
+</div></details>
 
 <div class="app">
-  <div class="header"><div class="dot"></div>Zero Effect 探索器 &mdash; 2nd-Order Systems</div>
+  <div class="header"><div class="dot"></div>零点效应 探索器 &mdash; 二阶系统</div>
 
   <div class="sidebar">
     <div class="param-group">
-      <div class="section-title">System 参数</div>
+      <div class="section-title">系统参数</div>
       <div class="param-row">
-        <label>&zeta;</label>
+        <label>&ζ（阻尼比）;</label>
         <input type="range" id="zeta" min="0.05" max="2" step="0.01" value="0.5">
         <span class="val" id="zetaVal">0.50</span>
       </div>
       <div class="param-row">
-        <label>&omega;<sub>n</sub></label>
+        <label>&ω（振荡频率）;<sub>n</sub></label>
         <input type="range" id="wn" min="0.3" max="8" step="0.1" value="2">
         <span class="val" id="wnVal">2.0</span>
       </div>
     </div>
 
     <div class="param-group">
-      <div class="section-title">Zeros &nbsp;<span style="font-weight:400;text-transform:none;letter-spacing:0">(negative = LHP, positive = RHP)</span></div>
+      <div class="section-title">零点 &nbsp;<span style="font-weight:400;text-transform:none;letter-spacing:0">(负数表示左半平面，正数表示右半平面)</span></div>
       <div class="zero-card z1 enabled" id="zCard1">
-        <div class="zero-header"><div class="z-dot"></div><span>Zero 1</span>
+        <div class="zero-header"><div class="z-dot"></div><span>零点 1</span>
           <label class="toggle"><input type="checkbox" id="z1enabled" checked><span class="slider"></span></label>
         </div>
         <div class="zero-pos-row">
-          <span style="font-size:10px;color:var(--text-dim)">LHP&blacktriangleleft;</span>
+          <span style="font-size:10px;color:var(--text-dim)">左半平面 ◀</span>
           <input type="range" id="z1pos" min="-15" max="15" step="0.05" value="-4">
           <span style="font-size:10px;color:var(--text-dim)">&blacktriangleright;RHP</span>
           <span class="zp-val" id="z1posVal">s=&minus;4.0</span>
         </div>
       </div>
       <div class="zero-card z2" id="zCard2">
-        <div class="zero-header"><div class="z-dot"></div><span>Zero 2</span>
+        <div class="zero-header"><div class="z-dot"></div><span>零点 2</span>
           <label class="toggle"><input type="checkbox" id="z2enabled"><span class="slider"></span></label>
         </div>
         <div class="zero-pos-row">
-          <span style="font-size:10px;color:var(--text-dim)">LHP&blacktriangleleft;</span>
+          <span style="font-size:10px;color:var(--text-dim)">左半平面 ◀</span>
           <input type="range" id="z2pos" min="-15" max="15" step="0.05" value="-1.5">
           <span style="font-size:10px;color:var(--text-dim)">&blacktriangleright;RHP</span>
           <span class="zp-val" id="z2posVal">s=&minus;1.5</span>
         </div>
       </div>
       <div class="zero-card z3" id="zCard3">
-        <div class="zero-header"><div class="z-dot"></div><span>Zero 3</span>
+        <div class="zero-header"><div class="z-dot"></div><span>零点 3</span>
           <label class="toggle"><input type="checkbox" id="z3enabled"><span class="slider"></span></label>
         </div>
         <div class="zero-pos-row">
-          <span style="font-size:10px;color:var(--text-dim)">LHP&blacktriangleleft;</span>
+          <span style="font-size:10px;color:var(--text-dim)">左半平面 ◀</span>
           <input type="range" id="z3pos" min="-15" max="15" step="0.05" value="2.5">
           <span style="font-size:10px;color:var(--text-dim)">&blacktriangleright;RHP</span>
           <span class="zp-val" id="z3posVal">s=+2.5</span>
@@ -159,30 +184,30 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     <div class="param-group">
       <div class="section-title">预设</div>
       <div class="preset-row">
-        <button class="preset-btn active" data-preset="baseline">Baseline</button>
-        <button class="preset-btn" data-preset="lhpFar">LHP: far (z=&minus;10)</button>
-        <button class="preset-btn" data-preset="lhpNear">LHP: near (z=&minus;0.8)</button>
-        <button class="preset-btn" data-preset="rhpFar">RHP: far (z=+6)</button>
-        <button class="preset-btn" data-preset="rhpNear">RHP: near (z=+0.7)</button>
-        <button class="preset-btn" data-preset="twoZeros">Two LHP zeros</button>
-        <button class="preset-btn" data-preset="mixed">LHP + RHP mix</button>
+        <button class="preset-btn active" data-preset="baseline">基准情况</button>
+        <button class="preset-btn" data-preset="lhpFar">左半平面：较远 (z=&minus;10)</button>
+        <button class="preset-btn" data-preset="lhpNear">左半平面：较近 (z=&minus;0.8)</button>
+        <button class="preset-btn" data-preset="rhpFar">右半平面：较远 (z=+6)</button>
+        <button class="preset-btn" data-preset="rhpNear">右半平面：较近 (z=+0.7)</button>
+        <button class="preset-btn" data-preset="twoZeros">两个左半平面零点</button>
+        <button class="preset-btn" data-preset="mixed">左右半平面零点混合</button>
       </div>
     </div>
   </div>
 
   <div class="plot-step" id="plot阶跃">
-    <div class="plot-label">阶跃 Response</div>
+    <div class="plot-label">阶跃响应</div>
     <div class="metrics" id="metrics阶跃"></div>
     <canvas id="canvas阶跃"></canvas>
   </div>
 
   <div class="plot-pzmap" id="plotPZ">
-    <div class="plot-label">Pole&ndash;Zero Map</div>
+    <div class="plot-label">零极点图</div>
     <canvas id="canvasPZ"></canvas>
   </div>
 
   <div class="insight" id="insightBar">
-    <span>💡</span> <span id="insightText">Drag the sliders to explore how zeros change the step response.</span>
+    <span>💡</span> <span id="insightText">拖动滑块，观察零点怎样改变阶跃响应。</span>
   </div>
 </div>
 
@@ -438,7 +463,7 @@ function draw阶跃Plot() {
   ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
   ctx.textAlign = 'center';
   for (let t = 0; t <= tMax; t += 2) ctx.fillText(t, tx(t), margin.top + ph + 16);
-  ctx.fillText('Time [s]', margin.left + pw / 2, margin.top + ph + 34);
+  ctx.fillText('时间 [秒]', margin.left + pw / 2, margin.top + ph + 34);
 
   ctx.textAlign = 'right';
   for (let y = Math.ceil(yMin / y阶跃) * y阶跃; y <= yMax; y += y阶跃)
@@ -447,7 +472,7 @@ function draw阶跃Plot() {
   ctx.save();
   ctx.translate(14, margin.top + ph / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillText('Output', 0, 0);
+  ctx.fillText('输出', 0, 0);
   ctx.restore();
 
   // 5. Draw traces
@@ -645,12 +670,12 @@ function updateInsight(zeta, wn, activeZeros) {
       else msgs.push(`RHP zero at s=${z.pos.toFixed(1)} is close to origin — severe undershoot! Hard bandwidth limit ≈ |z|/2.`);
     }
   }
-  if (activeZeros.length === 0) msgs.push('Baseline 2nd-order system with no zeros. Response determined entirely by the two poles.');
-  if (activeZeros.length >= 2) msgs.push('Multiple zeros compound — each adds its own derivative kick.');
+  if (activeZeros.length === 0) msgs.push('基准二阶系统没有零点，响应完全由两个极点决定。');
+  if (activeZeros.length >= 2) msgs.push('多个零点的作用会叠加，每个零点都会带来自己的微分式冲击。');
   if (activeZeros.some(z => z.pos > 0 && Math.abs(z.pos) / wn < 5))
-    msgs.push('Real-world RHP zero: boiler drum level — adding cold feedwater drops the level before it rises.');
+    msgs.push('右半平面零点实例：锅炉汽包加入冷水后，水位可能先下降再上升。');
   if (activeZeros.some(z => z.pos < 0 && Math.abs(z.pos) / wn < 1.5))
-    msgs.push('PID derivative action adds an LHP zero — placement determines helpful speed boost vs. destructive overshoot.');
+    msgs.push('PID 的微分作用会引入左半平面零点；零点位置决定它是有益提速还是造成过大超调。');
   $('insightText').textContent = msgs.join(' · ');
 }
 
@@ -723,5 +748,92 @@ window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(upda
    ═══════════════════════════════════════════════════════════════════════ */
 updateAll();
 </script>
+<!-- universal-cn-ui-script:start -->
+<script id="universal-cn-ui-script">
+(() => {
+  const THEME_KEY = 'controllersTheme';
+  const translations = {"Disturbance": "扰动", "Observer": "状态观测器", "Luenberger State Estimation": "龙伯格状态估计", "Pole Placement": "极点配置", "Eigenvalue Design": "特征值设计", "Sensor Bandwidth": "传感器带宽", "System Identification": "系统辨识", "Black-Box Modeling": "黑箱建模", "Zero Effect": "零点效应", "2nd-Order Systems": "二阶系统", "Brushed DC Motor": "有刷直流电机", "Position Control": "位置控制", "Step Response": "阶跃响应", "Pole-Zero Map": "零极点图", "Poles & Zeros": "极点与零点", "Parameters": "参数", "Controller": "控制器", "Plant": "被控对象", "Reference": "目标值", "Response": "响应", "Position": "位置", "Velocity": "速度", "Speed": "速度", "Voltage": "电压", "Current": "电流", "Time": "时间", "Settings": "设置", "Preset": "预设", "Presets": "预设", "Balanced": "平衡", "Aggressive": "激进", "Conservative": "保守", "Run": "运行", "Pause": "暂停", "Reset": "重置", "Start": "开始", "Stop": "停止", "Clear": "清空", "Apply": "应用", "Back": "返回", "Home": "主页", "Light": "浅色", "Dark": "深色", "Theme": "背景配色", "Stable": "稳定", "Unstable": "不稳定", "Open Loop": "开环", "Closed Loop": "闭环", "No Control": "无控制", "Noise": "噪声", "Model": "模型", "True State": "真实状态", "Estimated State": "估计状态", "Training Data": "训练数据", "Validation Data": "验证数据", "Bandwidth": "带宽", "Phase Margin": "相位裕度", "Gain Margin": "增益裕度"};
+  const termHelp = {"PID": "比例-积分-微分控制：根据现在、过去和变化速度纠正误差。", "LQR": "线性二次型调节器：在状态误差和控制用力之间寻找最小总代价。", "LQI": "带积分状态的 LQR：让长期误差也进入优化。", "MPC": "模型预测控制：向前预测多步，每次只执行第一步。", "QP": "二次规划：目标里有平方项、同时可以带约束的优化问题。", "ADRC": "自抗扰控制：估计总扰动后主动抵消。", "ESO": "扩张状态观测器：用来估计状态和总扰动。", "CARE": "连续时间代数 Riccati 方程。", "DARE": "离散时间代数 Riccati 方程。", "ODE": "常微分方程：描述量随时间怎样变化。", "LHP": "左半平面，连续系统极点在这里通常表示会衰减。", "RHP": "右半平面，极点在这里通常不稳定；零点在这里会带来逆响应限制。", "RK4": "四阶 Runge-Kutta 数值积分方法。"};
+  const skipped = new Set(['SCRIPT','STYLE','CODE','PRE','TEXTAREA','KBD']);
+
+  function translateTextNode(node) {
+    if (!node?.parentElement || skipped.has(node.parentElement.tagName)) return;
+    const raw = node.nodeValue || '';
+    const compact = raw.trim();
+    if (!compact || !translations[compact]) return;
+    node.nodeValue = raw.replace(compact, translations[compact]);
+  }
+
+  function translate(root = document.body) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(translateTextNode);
+    root.querySelectorAll?.('[aria-label],[title],[placeholder]').forEach(el => {
+      for (const attr of ['aria-label','title','placeholder']) {
+        const value = el.getAttribute(attr);
+        if (translations[value]) el.setAttribute(attr, translations[value]);
+      }
+    });
+    root.querySelectorAll?.('button,label,summary,h1,h2,h3,.section-title,.plot-label').forEach(el => {
+      const found = Object.keys(termHelp).filter(term => new RegExp('(^|[^A-Za-z])' + term + '([^A-Za-z]|$)').test(el.textContent || ''));
+      if (found.length && !el.title) el.title = found.map(term => term + '：' + termHelp[term]).join('\n');
+    });
+  }
+
+  function setTheme(theme, persist = true) {
+    const value = theme === 'night' || theme === 'dark' ? 'night' : 'day';
+    document.documentElement.dataset.universalTheme = value;
+    document.documentElement.classList.toggle('dark', value === 'night');
+    document.documentElement.classList.toggle('light', value === 'day');
+    if (document.body) document.body.dataset.theme = value;
+    document.querySelectorAll('[data-universal-theme]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.universalTheme === value)));
+    if (persist) { try { localStorage.setItem(THEME_KEY, value); } catch (error) {} }
+    if (typeof window.setTheme === 'function' && window.setTheme !== setTheme) {
+      try { window.setTheme(value, { persist }); } catch (error) {}
+    }
+  }
+
+  function buildTools() {
+    if (document.getElementById('universal-cn-toolbar')) return;
+    const toolbar = document.createElement('div');
+    toolbar.id = 'universal-cn-toolbar';
+    toolbar.setAttribute('aria-label', '页面工具');
+    toolbar.innerHTML = '<button type="button" data-universal-theme="day">☀️ 浅色背景</button><button type="button" data-universal-theme="night">🌙 深色背景</button><button type="button" data-open-terms>英文缩写说明</button>';
+    document.body.appendChild(toolbar);
+    const help = document.createElement('div');
+    help.id = 'universal-term-help';
+    help.innerHTML = '<section class="term-card" role="dialog" aria-modal="true" aria-label="英文缩写说明"><button type="button" class="close">关闭</button><h2>英文缩写说明</h2><p>这些缩写是行业通用名字，所以保留字母，同时给出中文解释：</p>' + Object.entries(termHelp).map(([term, explanation]) => '<p><strong>' + term + '</strong>：' + explanation + '</p>').join('') + '</section>';
+    document.body.appendChild(help);
+    toolbar.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (button?.dataset.universalTheme) setTheme(button.dataset.universalTheme);
+      if (button?.hasAttribute('data-open-terms')) help.classList.add('open');
+    });
+    help.addEventListener('click', event => { if (event.target === help || event.target.closest('.close')) help.classList.remove('open'); });
+  }
+
+  function start() {
+    buildTools();
+    translate();
+    let initial = 'day';
+    try { initial = localStorage.getItem(THEME_KEY) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch (error) {}
+    setTheme(initial, false);
+    const observer = new MutationObserver(records => records.forEach(record => {
+      record.addedNodes.forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) translate(node);
+      });
+    }));
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'notionnext-theme') setTheme(event.data.theme, false);
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- universal-cn-ui-script:end -->
 </body>
 </html>

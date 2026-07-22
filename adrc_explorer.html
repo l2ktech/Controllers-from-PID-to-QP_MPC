@@ -50,65 +50,90 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   .param-row input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
 }
 </style>
-<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
+<style id="cn-learning-style">
+.cn-learning{position:fixed;top:54px;right:12px;z-index:2147483000;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;border:1px solid #2383e2;border-radius:10px;background:#eef7ff;color:#183b56;font:14px/1.65 system-ui,-apple-system,sans-serif;box-shadow:0 12px 38px rgba(0,0,0,.22)}
+.cn-learning:not([open]){width:auto;overflow:visible}.cn-learning summary{cursor:pointer;font-weight:750;padding:9px 12px;list-style:none}.cn-learning summary::-webkit-details-marker{display:none}.cn-learning .cn-body{padding:0 16px 14px}.cn-learning b{color:#1269aa}.cn-learning h3{font-size:15px;margin:12px 0 4px}.cn-learning p{margin:6px 0}.cn-learning ol{padding-left:20px}.cn-learning code{font-family:ui-monospace,monospace}
+body[data-theme="night"] .cn-learning,.dark .cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.dark .cn-learning b,body[data-theme="night"] .cn-learning b{color:#82c8ff}
+@media(max-width:640px){.cn-learning{top:48px;right:6px;width:calc(100vw - 12px)}}
+</style>
+<!-- universal-cn-ui-style:start -->
+<style id="universal-cn-ui-style">
+:root{--universal-bg:#f6f7f9;--universal-surface:#fff;--universal-text:#25262b;--universal-muted:#667085;--universal-border:#d0d5dd;--universal-accent:#1677c8}
+html[data-universal-theme="night"]{--universal-bg:#0f1117;--universal-surface:#191d27;--universal-text:#e6edf3;--universal-muted:#9aa4b2;--universal-border:#354052;--universal-accent:#58a6ff;color-scheme:dark}
+html[data-universal-theme="day"]{color-scheme:light}
+html[data-universal-theme="day"],html[data-universal-theme="day"] body,body[data-theme="day"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#eef2f6;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+html[data-universal-theme="night"],html[data-universal-theme="night"] body,body[data-theme="night"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#222938;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+#universal-cn-toolbar{position:fixed;right:10px;bottom:10px;z-index:2147483646;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 20px);padding:6px;border:1px solid var(--universal-border);border-radius:12px;background:color-mix(in srgb,var(--universal-surface) 94%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.22);font:13px/1.2 system-ui,-apple-system,sans-serif}
+#universal-cn-toolbar button{appearance:none;border:1px solid var(--universal-border);border-radius:8px;padding:7px 9px;background:var(--universal-surface);color:var(--universal-text);cursor:pointer;font:inherit}
+#universal-cn-toolbar button:hover,#universal-cn-toolbar button[aria-pressed="true"]{border-color:var(--universal-accent);color:var(--universal-accent)}
+#universal-term-help{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:18px;background:rgba(0,0,0,.55);font:14px/1.65 system-ui,-apple-system,sans-serif}
+#universal-term-help.open{display:grid}
+#universal-term-help .term-card{width:min(680px,100%);max-height:85vh;overflow:auto;border:1px solid var(--universal-border);border-radius:14px;padding:18px;background:var(--universal-surface);color:var(--universal-text);box-shadow:0 18px 60px rgba(0,0,0,.35)}
+#universal-term-help h2{margin:0 0 8px;font-size:20px}#universal-term-help p{margin:5px 0}#universal-term-help strong{color:var(--universal-accent)}#universal-term-help .close{float:right}
+@media(max-width:640px){#universal-cn-toolbar{right:6px;bottom:6px}#universal-cn-toolbar button{padding:6px 7px;font-size:12px}}
+</style>
+<!-- universal-cn-ui-style:end -->
 </head>
 <body>
-<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
-<p><b>操作顺序：</b>先比较 PID 与 ADRC 的扰动恢复，再提高观测器带宽看噪声代价。它把未知项合成总扰动并由 ESO 估计；模型增益符号、测量噪声和带宽选择是关键边界。</p>
-<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
-<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
-<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
-</details>
+<details class="cn-learning"><summary>📘 本页怎么学（点开）</summary><div class="cn-body">
+<p><b>一句话：</b>ADRC 像边走边猜风力，再把风的影响抵消。</p>
+<p><b>生活类比：</b>它把摩擦、负载和模型误差放进一个“总捣乱”盒子，由 ESO 来估计。</p>
+<h3>先这样操作</h3><p>先比较 PID 与 ADRC 的扰动恢复，再提高观测器带宽，看恢复变快时噪声是否也变大。</p>
+<h3>公式翻译</h3><p>控制动作约等于任务需要的动作减去估计扰动；ESO 用测量误差不断修正自己的猜测。</p>
+<h3>面试可能会问</h3><p>问：观测器带宽越大越好吗？答：不是；更快通常也更容易放大测量噪声和离散误差。</p>
+<h3>结果不对先查什么</h3><p>先查输入增益符号，再看 ESO 估计是否合理，最后检查噪声与采样。</p>
+<p><b>证据边界：</b>本页是教学仿真，不等于真实电机或机器人已经验证。</p>
+</div></details>
 <div class="app">
-  <div class="header"><div class="dot"></div>ADRC vs PID 探索器 — same plant, two controllers, one disturbance</div>
+  <div class="header"><div class="dot"></div>ADRC vs PID 探索器 — 同一个被控对象、两个控制器和一个扰动</div>
 
   <div class="sidebar">
     <div class="param-group">
-      <div class="section-title">被控对象 — 2nd order  G(s) = b<sub>0</sub> / (s² + 2&zeta;&omega;<sub>n</sub>s + &omega;<sub>n</sub>²)</div>
+      <div class="section-title">被控对象 — 二阶系统  G(s) = b<sub>0</sub> / (s² + 2&ζ（阻尼比）;&ω（振荡频率）;<sub>n</sub>s + &ω（振荡频率）;<sub>n</sub>²)</div>
       <div class="param-row">
-        <label>&omega;<sub>n</sub></label>
+        <label>&ω（振荡频率）;<sub>n</sub></label>
         <input type="range" id="wn" min="0.5" max="20" step="0.5" value="2">
         <span class="val" id="wnVal">2</span>
       </div>
       <div class="param-row">
-        <label>&zeta;</label>
+        <label>&ζ（阻尼比）;</label>
         <input type="range" id="zeta" min="0.05" max="2" step="0.05" value="0.7">
         <span class="val" id="zetaVal">0.70</span>
       </div>
     </div>
 
     <div class="param-group">
-      <div class="section-title">Disturbance</div>
+      <div class="section-title">扰动</div>
       <div class="param-row">
-        <label>Type</label>
+        <label>类型</label>
         <select id="distType">
           <option value="step">阶跃 at t=1s</option>
-          <option value="sine">Sine 5 rad/s</option>
-          <option value="ramp" selected>Ramp + step</option>
-          <option value="pulse">Pulse train</option>
+          <option value="sine">正弦 5 弧度/秒</option>
+          <option value="ramp" selected>斜坡加阶跃</option>
+          <option value="pulse">脉冲序列</option>
         </select>
       </div>
       <div class="param-row">
-        <label>Amp</label>
+        <label>幅值</label>
         <input type="range" id="distAmp" min="5" max="80" step="1" value="30">
         <span class="val" id="distAmpVal">30</span>
       </div>
       <div class="param-row">
-        <label>Param shift</label>
+        <label>参数变化</label>
         <input type="range" id="paramShift" min="0" max="80" step="1" value="0">
         <span class="val" id="paramShiftVal">0%</span>
       </div>
     </div>
 
     <div class="param-group">
-      <div class="section-title">ADRC — 3 knobs: &omega;<sub>c</sub>, &omega;<sub>o</sub>, b<sub>0</sub></div>
+      <div class="section-title">ADRC — 3 调节旋钮: &ω（振荡频率）;<sub>c</sub>, &ω（振荡频率）;<sub>o</sub>, b<sub>0</sub></div>
       <div class="param-row">
-        <label>&omega;<sub>c</sub></label>
+        <label>&ω（振荡频率）;<sub>c</sub></label>
         <input type="range" id="wc" min="2" max="60" step="1" value="4">
         <span class="val" id="wcVal">15</span>
       </div>
       <div class="param-row">
-        <label>&omega;<sub>o</sub></label>
+        <label>&ω（振荡频率）;<sub>o</sub></label>
         <input type="range" id="wo" min="5" max="200" step="5" value="20">
         <span class="val" id="woVal">60</span>
       </div>
@@ -120,7 +145,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     </div>
 
     <div class="param-group">
-      <div class="section-title">PID tuning</div>
+      <div class="section-title">PID 整定</div>
       <div class="param-row">
         <label>K<sub>p</sub></label>
         <input type="range" id="kp" min="1" max="40" step="0.5" value="6">
@@ -141,28 +166,28 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     <div class="readout">
       <div class="item"><div class="rv" id="adrcISE" style="color:var(--accent2)">—</div><div class="rl">ADRC ISE</div></div>
       <div class="item"><div class="rv" id="pidISE" style="color:var(--warn)">—</div><div class="rl">PID ISE</div></div>
-      <div class="item"><div class="rv" id="adrcPeak" style="color:var(--accent2)">—</div><div class="rl">ADRC max|u|</div></div>
-      <div class="item"><div class="rv" id="pidPeak" style="color:var(--warn)">—</div><div class="rl">PID max|u|</div></div>
+      <div class="item"><div class="rv" id="adrcPeak" style="color:var(--accent2)">—</div><div class="rl">ADRC 最大控制量 |u|</div></div>
+      <div class="item"><div class="rv" id="pidPeak" style="color:var(--warn)">—</div><div class="rl">PID 最大控制量 |u|</div></div>
     </div>
   </div>
 
   <div class="main">
     <div class="plot-box" id="plotOutput">
-      <div class="plot-label">Output y(t) — <span style="color:#06d6a0">ADRC</span> vs <span style="color:#f72585">PID</span></div>
+      <div class="plot-label">输出 y(t) — <span style="color:#06d6a0">ADRC</span> vs <span style="color:#f72585">PID</span></div>
       <canvas id="canvasOutput"></canvas>
     </div>
     <div class="plot-box" id="plotDisturbance">
-      <div class="plot-label">Disturbance — true d(t) vs ADRC estimate f̂(t)</div>
+      <div class="plot-label">扰动 — 真实扰动 d(t) 与 ADRC 估计 f̂(t)</div>
       <canvas id="canvasDist"></canvas>
     </div>
     <div class="plot-box" id="plotControl">
-      <div class="plot-label">Control signal u(t)</div>
+      <div class="plot-label">控制信号 u(t)</div>
       <canvas id="canvasControl"></canvas>
     </div>
   </div>
 
   <div class="insight" id="insightBar">
-    <span>💡</span> <span id="insightText">Both controllers tuned for the nominal plant. ADRC estimates and cancels the disturbance; PID relies on its integrator.</span>
+    <span>💡</span> <span id="insightText">两种控制器都按标称对象整定。ADRC 会估计并抵消扰动；PID 主要依靠积分作用慢慢消除影响。</span>
   </div>
 </div>
 
@@ -407,7 +432,7 @@ function drawLinePlot(canvasId, containerId, traces, yLabel, opts) {
   ctx.fillStyle = '#8888aa'; ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
   ctx.textAlign = 'center';
   for (let tv = 0; tv <= tMax; tv += 1) ctx.fillText(tv, tx(tv), m.top+ph+14);
-  ctx.fillText('Time [s]', m.left+pw/2, m.top+ph+28);
+  ctx.fillText('时间 [秒]', m.left+pw/2, m.top+ph+28);
 
   // Legend
   if (opts.legend) {
@@ -490,18 +515,18 @@ function updateAll() {
   // Insight
   const msgs = [];
   if (sim.iseADRC < sim.isePID * 0.7) {
-    msgs.push('ADRC tracks significantly better — its ESO estimates the disturbance and cancels it before the output deviates.');
+    msgs.push('ADRC 的跟踪明显更好：ESO 会估计扰动，并在输出明显偏离前进行抵消。');
   } else if (sim.isePID < sim.iseADRC * 0.7) {
-    msgs.push('PID wins here — the integrator is sufficient for this disturbance. ADRC may be over-tuned.');
+    msgs.push('这个场景下 PID 更好：积分器已足以处理该扰动，ADRC 可能整定得过强。');
   } else {
-    msgs.push('ADRC and PID perform comparably on this scenario. Try increasing the disturbance amplitude or adding a parameter shift.');
+    msgs.push('这个场景下 ADRC 与 PID 表现接近。可以增大扰动幅值或加入参数变化继续比较。');
   }
   const paramShift = parseFloat($('paramShift').value);
   if (paramShift > 30) {
     msgs.push(`Parameter shift ${paramShift}%: PID was tuned for the old plant — it degrades. ADRC treats the shift as part of f and adapts automatically.`);
   }
   if (parseFloat($('distAmp').value) > 50) {
-    msgs.push('Large disturbance: PID integrator may wind up. ADRC estimates and cancels without accumulation.');
+    msgs.push('扰动较大：PID 积分器可能发生积分饱和；ADRC 会估计扰动并抵消，不依靠长期累积。');
   }
   $('insightText').textContent = msgs.join(' · ');
 }
@@ -516,5 +541,92 @@ let rt;
 window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(updateAll, 100); });
 updateAll();
 </script>
+<!-- universal-cn-ui-script:start -->
+<script id="universal-cn-ui-script">
+(() => {
+  const THEME_KEY = 'controllersTheme';
+  const translations = {"Disturbance": "扰动", "Observer": "状态观测器", "Luenberger State Estimation": "龙伯格状态估计", "Pole Placement": "极点配置", "Eigenvalue Design": "特征值设计", "Sensor Bandwidth": "传感器带宽", "System Identification": "系统辨识", "Black-Box Modeling": "黑箱建模", "Zero Effect": "零点效应", "2nd-Order Systems": "二阶系统", "Brushed DC Motor": "有刷直流电机", "Position Control": "位置控制", "Step Response": "阶跃响应", "Pole-Zero Map": "零极点图", "Poles & Zeros": "极点与零点", "Parameters": "参数", "Controller": "控制器", "Plant": "被控对象", "Reference": "目标值", "Response": "响应", "Position": "位置", "Velocity": "速度", "Speed": "速度", "Voltage": "电压", "Current": "电流", "Time": "时间", "Settings": "设置", "Preset": "预设", "Presets": "预设", "Balanced": "平衡", "Aggressive": "激进", "Conservative": "保守", "Run": "运行", "Pause": "暂停", "Reset": "重置", "Start": "开始", "Stop": "停止", "Clear": "清空", "Apply": "应用", "Back": "返回", "Home": "主页", "Light": "浅色", "Dark": "深色", "Theme": "背景配色", "Stable": "稳定", "Unstable": "不稳定", "Open Loop": "开环", "Closed Loop": "闭环", "No Control": "无控制", "Noise": "噪声", "Model": "模型", "True State": "真实状态", "Estimated State": "估计状态", "Training Data": "训练数据", "Validation Data": "验证数据", "Bandwidth": "带宽", "Phase Margin": "相位裕度", "Gain Margin": "增益裕度"};
+  const termHelp = {"PID": "比例-积分-微分控制：根据现在、过去和变化速度纠正误差。", "LQR": "线性二次型调节器：在状态误差和控制用力之间寻找最小总代价。", "LQI": "带积分状态的 LQR：让长期误差也进入优化。", "MPC": "模型预测控制：向前预测多步，每次只执行第一步。", "QP": "二次规划：目标里有平方项、同时可以带约束的优化问题。", "ADRC": "自抗扰控制：估计总扰动后主动抵消。", "ESO": "扩张状态观测器：用来估计状态和总扰动。", "CARE": "连续时间代数 Riccati 方程。", "DARE": "离散时间代数 Riccati 方程。", "ODE": "常微分方程：描述量随时间怎样变化。", "LHP": "左半平面，连续系统极点在这里通常表示会衰减。", "RHP": "右半平面，极点在这里通常不稳定；零点在这里会带来逆响应限制。", "RK4": "四阶 Runge-Kutta 数值积分方法。"};
+  const skipped = new Set(['SCRIPT','STYLE','CODE','PRE','TEXTAREA','KBD']);
+
+  function translateTextNode(node) {
+    if (!node?.parentElement || skipped.has(node.parentElement.tagName)) return;
+    const raw = node.nodeValue || '';
+    const compact = raw.trim();
+    if (!compact || !translations[compact]) return;
+    node.nodeValue = raw.replace(compact, translations[compact]);
+  }
+
+  function translate(root = document.body) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(translateTextNode);
+    root.querySelectorAll?.('[aria-label],[title],[placeholder]').forEach(el => {
+      for (const attr of ['aria-label','title','placeholder']) {
+        const value = el.getAttribute(attr);
+        if (translations[value]) el.setAttribute(attr, translations[value]);
+      }
+    });
+    root.querySelectorAll?.('button,label,summary,h1,h2,h3,.section-title,.plot-label').forEach(el => {
+      const found = Object.keys(termHelp).filter(term => new RegExp('(^|[^A-Za-z])' + term + '([^A-Za-z]|$)').test(el.textContent || ''));
+      if (found.length && !el.title) el.title = found.map(term => term + '：' + termHelp[term]).join('\n');
+    });
+  }
+
+  function setTheme(theme, persist = true) {
+    const value = theme === 'night' || theme === 'dark' ? 'night' : 'day';
+    document.documentElement.dataset.universalTheme = value;
+    document.documentElement.classList.toggle('dark', value === 'night');
+    document.documentElement.classList.toggle('light', value === 'day');
+    if (document.body) document.body.dataset.theme = value;
+    document.querySelectorAll('[data-universal-theme]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.universalTheme === value)));
+    if (persist) { try { localStorage.setItem(THEME_KEY, value); } catch (error) {} }
+    if (typeof window.setTheme === 'function' && window.setTheme !== setTheme) {
+      try { window.setTheme(value, { persist }); } catch (error) {}
+    }
+  }
+
+  function buildTools() {
+    if (document.getElementById('universal-cn-toolbar')) return;
+    const toolbar = document.createElement('div');
+    toolbar.id = 'universal-cn-toolbar';
+    toolbar.setAttribute('aria-label', '页面工具');
+    toolbar.innerHTML = '<button type="button" data-universal-theme="day">☀️ 浅色背景</button><button type="button" data-universal-theme="night">🌙 深色背景</button><button type="button" data-open-terms>英文缩写说明</button>';
+    document.body.appendChild(toolbar);
+    const help = document.createElement('div');
+    help.id = 'universal-term-help';
+    help.innerHTML = '<section class="term-card" role="dialog" aria-modal="true" aria-label="英文缩写说明"><button type="button" class="close">关闭</button><h2>英文缩写说明</h2><p>这些缩写是行业通用名字，所以保留字母，同时给出中文解释：</p>' + Object.entries(termHelp).map(([term, explanation]) => '<p><strong>' + term + '</strong>：' + explanation + '</p>').join('') + '</section>';
+    document.body.appendChild(help);
+    toolbar.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (button?.dataset.universalTheme) setTheme(button.dataset.universalTheme);
+      if (button?.hasAttribute('data-open-terms')) help.classList.add('open');
+    });
+    help.addEventListener('click', event => { if (event.target === help || event.target.closest('.close')) help.classList.remove('open'); });
+  }
+
+  function start() {
+    buildTools();
+    translate();
+    let initial = 'day';
+    try { initial = localStorage.getItem(THEME_KEY) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch (error) {}
+    setTheme(initial, false);
+    const observer = new MutationObserver(records => records.forEach(record => {
+      record.addedNodes.forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) translate(node);
+      });
+    }));
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'notionnext-theme') setTheme(event.data.theme, false);
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- universal-cn-ui-script:end -->
 </body>
 </html>
