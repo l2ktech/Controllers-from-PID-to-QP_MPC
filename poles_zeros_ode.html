@@ -172,14 +172,14 @@ html[data-universal-theme="night"]{--universal-bg:#0f1117;--universal-surface:#1
 html[data-universal-theme="day"]{color-scheme:light}
 html[data-universal-theme="day"],html[data-universal-theme="day"] body,body[data-theme="day"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#eef2f6;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
 html[data-universal-theme="night"],html[data-universal-theme="night"] body,body[data-theme="night"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#222938;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
-#universal-cn-toolbar{position:fixed;left:10px;right:auto;bottom:10px;z-index:2147483646;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;max-width:calc(100vw - 20px);padding:6px;border:1px solid var(--universal-border);border-radius:12px;background:color-mix(in srgb,var(--universal-surface) 94%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.22);font:13px/1.2 system-ui,-apple-system,sans-serif}
+#universal-cn-toolbar{position:static;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;width:100%;max-width:100%;margin:0 0 8px;padding:6px;border:1px solid var(--universal-border);border-radius:10px;background:var(--universal-surface);box-shadow:none;font:13px/1.2 system-ui,-apple-system,sans-serif}
 #universal-cn-toolbar button{appearance:none;border:1px solid var(--universal-border);border-radius:8px;padding:7px 9px;background:var(--universal-surface);color:var(--universal-text);cursor:pointer;font:inherit}
 #universal-cn-toolbar button:hover,#universal-cn-toolbar button[aria-pressed="true"]{border-color:var(--universal-accent);color:var(--universal-accent)}
 #universal-term-help{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:18px;background:rgba(0,0,0,.55);font:14px/1.65 system-ui,-apple-system,sans-serif}
 #universal-term-help.open{display:grid}
 #universal-term-help .term-card{width:min(680px,100%);max-height:85vh;overflow:auto;border:1px solid var(--universal-border);border-radius:14px;padding:18px;background:var(--universal-surface);color:var(--universal-text);box-shadow:0 18px 60px rgba(0,0,0,.35)}
 #universal-term-help h2{margin:0 0 8px;font-size:20px}#universal-term-help p{margin:5px 0}#universal-term-help strong{color:var(--universal-accent)}#universal-term-help .close{float:right}
-@media(max-width:640px){#universal-cn-toolbar{left:6px;right:auto;bottom:6px}#universal-cn-toolbar button{padding:6px 7px;font-size:12px}}
+@media(max-width:640px){#universal-cn-toolbar{gap:4px;margin-bottom:6px;padding:5px}#universal-cn-toolbar button{padding:6px 7px;font-size:12px}}
 </style>
 <!-- universal-cn-ui-style:end -->
 </head>
@@ -641,7 +641,11 @@ document.querySelectorAll('#content .katex-display').forEach((formula) => {
     toolbar.id = 'universal-cn-toolbar';
     toolbar.setAttribute('aria-label', '页面工具');
     toolbar.innerHTML = '<button type="button" data-universal-theme="day">☀️ 浅色背景</button><button type="button" data-universal-theme="night">🌙 深色背景</button><button type="button" data-open-terms>英文缩写说明</button>';
-    document.body.appendChild(toolbar);
+    const sidebar = document.querySelector('.sidebar, .left-panel');
+    const backBar = document.querySelector('.back-bar');
+    if (sidebar) sidebar.prepend(toolbar);
+    else if (backBar) backBar.insertAdjacentElement('afterend', toolbar);
+    else document.body.prepend(toolbar);
     const help = document.createElement('div');
     help.id = 'universal-term-help';
     help.innerHTML = '<section class="term-card" role="dialog" aria-modal="true" aria-label="英文缩写说明"><button type="button" class="close">关闭</button><h2>英文缩写说明</h2><p>这些缩写是行业通用名字，所以保留字母，同时给出中文解释：</p>' + Object.entries(termHelp).map(([term, explanation]) => '<p><strong>' + term + '</strong>：' + explanation + '</p>').join('') + '</section>';

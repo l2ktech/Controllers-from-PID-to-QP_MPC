@@ -75,10 +75,12 @@ class ZeroBaselineTeachingTest(unittest.TestCase):
                 self.assertIn("left:12px;right:auto", text)
                 self.assertNotRegex(text, r'<details class="cn-learning"[^>]*\sopen')
 
-    def test_universal_tools_are_on_the_left(self):
+    def test_universal_tools_are_in_the_left_layout(self):
         text = (ROOT / "pid_explorer.html").read_text(encoding="utf-8")
-        self.assertIn("left:10px;right:auto;bottom:10px", text)
-        self.assertNotIn("#universal-cn-toolbar{position:fixed;right:10px", text)
+        self.assertIn("#universal-cn-toolbar{position:static", text)
+        self.assertIn("sidebar.prepend(toolbar)", text)
+        self.assertNotIn("#universal-cn-toolbar{position:fixed", text)
+        self.assertIn(".cn-learning{position:fixed", text)
 
     def test_universal_ui_script_has_valid_javascript_syntax(self):
         text = (ROOT / "pid_explorer.html").read_text(encoding="utf-8")
