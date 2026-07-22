@@ -119,22 +119,62 @@ PAGES = {
 
 
 STYLE = """<style id="cn-learning-style">
-.cn-learning{position:fixed;top:54px;right:12px;z-index:2147483000;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;border:1px solid #2383e2;border-radius:10px;background:#eef7ff;color:#183b56;font:14px/1.65 system-ui,-apple-system,sans-serif;box-shadow:0 12px 38px rgba(0,0,0,.22)}
+.cn-learning{position:fixed;top:58px;left:12px;right:auto;z-index:2147483000;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 76px);overflow:auto;border:1px solid #2383e2;border-radius:10px;background:#eef7ff;color:#183b56;font:14px/1.7 system-ui,-apple-system,sans-serif;box-shadow:0 12px 38px rgba(0,0,0,.22)}
 .cn-learning:not([open]){width:auto;overflow:visible}.cn-learning summary{cursor:pointer;font-weight:750;padding:9px 12px;list-style:none}.cn-learning summary::-webkit-details-marker{display:none}.cn-learning .cn-body{padding:0 16px 14px}.cn-learning b{color:#1269aa}.cn-learning h3{font-size:15px;margin:12px 0 4px}.cn-learning p{margin:6px 0}.cn-learning ol{padding-left:20px}.cn-learning code{font-family:ui-monospace,monospace}
+.cn-learning h3{padding-top:9px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.cn-learning h3:first-of-type{border-top:0;padding-top:0}.cn-learning li{margin:5px 0}.cn-learning .cn-check{padding:9px 11px;border-radius:8px;background:color-mix(in srgb,#2383e2 9%,transparent)}
 body[data-theme="night"] .cn-learning,.dark .cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.dark .cn-learning b,body[data-theme="night"] .cn-learning b{color:#82c8ff}
-@media(max-width:640px){.cn-learning{top:48px;right:6px;width:calc(100vw - 12px)}}
+@media(max-width:640px){.cn-learning{top:52px;left:6px;right:auto;width:calc(100vw - 12px);max-height:calc(100vh - 62px)}}
 </style>"""
 
 
 def card(guide: Guide) -> str:
     return f'''<details class="cn-learning"><summary>📘 本页怎么学（点开）</summary><div class="cn-body">
-<p><b>一句话：</b>{guide.summary}</p>
+<h3>1. 这页学完要会什么</h3>
+<p><b>先记一句话：</b>{guide.summary}</p>
+<p>看完后，你至少应该能做到三件事：说清本页解决什么问题；知道先动哪个控件、再看哪条曲线；能用自己的话解释一个核心公式。暂时不要求背完整推导。</p>
+
+<h3>2. 先用生活里的事情理解</h3>
 <p><b>生活类比：</b>{guide.analogy}</p>
-<h3>先这样操作</h3><p>{guide.steps}</p>
-<h3>公式翻译</h3><p>{guide.formula}</p>
-<h3>面试可能会问</h3><p>{guide.interview}</p>
-<h3>结果不对先查什么</h3><p>{guide.debug}</p>
-<p><b>证据边界：</b>本页是教学仿真，不等于真实电机或机器人已经验证。</p>
+<p><b>类比怎样对应：</b>“想达到的结果”对应目标值，“机器现在的情况”对应测量或状态，“你决定推多大力”对应控制量，“机器不能超过的力气”对应电压、电流或速度限制。</p>
+
+<h3>3. 动手前先猜一次</h3>
+<p>在拖动滑块前，先猜一猜：把参数调大以后，响应会更快、变慢、超调更多，还是控制量更大？先有预测，再看图验证，才容易真正记住。</p>
+<ol>
+  <li><b>恢复起点：</b>先选默认或温和预设，避免多个参数一起变化。</li>
+  <li><b>只改一个：</b>{guide.steps}</li>
+  <li><b>先看结果：</b>观察输出是否靠近目标，有没有超调、振荡或反方向运动。</li>
+  <li><b>再看代价：</b>检查电压、电流、控制量和约束是否变得更大。</li>
+</ol>
+
+<h3>4. 公式怎样一字一句读</h3>
+<p>{guide.formula}</p>
+<ol>
+  <li>先读等号左边：这一行最终要算的是谁？</li>
+  <li>再读右边：每一项分别代表目标、误差、状态、权重还是限制？</li>
+  <li>把字母换成当前页面显示的小数字，并带上单位。</li>
+  <li>最后检查结果是否超过机器真正能做到的范围。</li>
+</ol>
+
+<h3>5. 图上应该先看哪里</h3>
+<p>第一眼看目标线和实际输出是否靠近；第二眼看有没有冲过头或持续振荡；第三眼看控制电压、电流或控制量有没有碰到上限。零极点图中，连续系统的极点跑到右半平面通常表示不稳定。</p>
+
+<h3>6. 面试可能会怎样问</h3>
+<p>{guide.interview}</p>
+<p><b>推荐回答顺序：</b>先说它解决的现实问题，再说核心做法，然后说适用条件和一个失败模式。最后补一句你会用什么曲线、指标或测试来验证。</p>
+
+<h3>7. 结果不对时怎样排查</h3>
+<p>{guide.debug}</p>
+<ol>
+  <li>确认目标值、测量值和反馈方向没有弄反。</li>
+  <li>确认单位一致，例如弧度与角度、秒与毫秒没有混用。</li>
+  <li>确认执行器没有进入饱和，采样周期也没有设得过慢。</li>
+  <li>回到默认预设，一次只恢复或改变一个参数。</li>
+</ol>
+
+<h3>8. 离开本页前自测</h3>
+<div class="cn-check">不用看文字，试着回答：这个方法像生活中的什么？哪个参数最值得先动？调大后你预测曲线怎样变化？它在什么条件下可能失败？能答出这四个问题，再进入下一页。</div>
+
+<p><b>证据边界：</b>本页展示的是教学仿真，只能说明当前模型和参数下的现象，不能直接证明真实电机或机器人已经稳定运行。</p>
 </div></details>'''
 
 

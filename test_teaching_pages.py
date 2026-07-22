@@ -66,10 +66,19 @@ class ZeroBaselineTeachingTest(unittest.TestCase):
             with self.subTest(path=name):
                 self.assertIn("📘 本页怎么学", text)
                 self.assertIn("生活类比", text)
-                self.assertIn("公式翻译", text)
-                self.assertIn("面试可能会问", text)
-                self.assertIn("结果不对先查什么", text)
+                self.assertIn("公式怎样一字一句读", text)
+                self.assertIn("面试可能会怎样问", text)
+                self.assertIn("结果不对时怎样排查", text)
+                self.assertIn("动手前先猜一次", text)
+                self.assertIn("图上应该先看哪里", text)
+                self.assertIn("离开本页前自测", text)
+                self.assertIn("left:12px;right:auto", text)
                 self.assertNotRegex(text, r'<details class="cn-learning"[^>]*\sopen')
+
+    def test_universal_tools_are_on_the_left(self):
+        text = (ROOT / "pid_explorer.html").read_text(encoding="utf-8")
+        self.assertIn("left:10px;right:auto;bottom:10px", text)
+        self.assertNotIn("#universal-cn-toolbar{position:fixed;right:10px", text)
 
     def test_universal_ui_script_has_valid_javascript_syntax(self):
         text = (ROOT / "pid_explorer.html").read_text(encoding="utf-8")
