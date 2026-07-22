@@ -5,3 +5,4 @@ __pycache__/
 *.png
 !assets/servo-motor-controllers-slides/*.png
 node_modules/
+.worktrees/
