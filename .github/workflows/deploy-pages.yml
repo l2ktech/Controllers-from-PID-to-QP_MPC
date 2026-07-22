@@ -1,0 +1,74 @@
+name: 自动发布 GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 生成 Markdown 页面
+        run: python3 generate_podcast_html.py
+
+      - name: 检查图示
+        run: python3 diagram_check.py *.md
+
+      - name: 运行测试
+        run: |
+          node test_lqr.js
+          python3 -m unittest -v test_site_bundle.py test_pages_deploy.py
+
+      - name: 构建 Pages 根页面
+        run: |
+          mkdir -p _site
+          python3 build_site_bundle.py --output _site/index.html
+          touch _site/.nojekyll
+          test -s _site/index.html
+          grep -q '控制器学习站：从 PID 到 QP-MPC' _site/index.html
+
+      - name: 配置 Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: 上传 Pages 产物
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署 Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

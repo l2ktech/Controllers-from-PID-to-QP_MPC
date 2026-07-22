@@ -4,6 +4,14 @@ Interactive simulators tracing the evolution of feedback control — from classi
 
 **The big idea:** three generations of engineers looked at the same motor and came up with three radically different answers. Not because the motor changed, but because *what they had available* changed — the math they knew, the computers they could touch, the problems they were being paid to solve.
 
+## Live site
+
+The controller learning site is automatically published with GitHub Pages:
+
+https://l2ktech.github.io/Controllers-from-PID-to-QP_MPC/
+
+Merge changes through a pull request into `main`. GitHub Actions rebuilds, tests, and deploys the stable URL; a failed build leaves the previous successful site online.
+
 ## What's here
 
 ### Interactive simulators (open in any browser — no install, no server)
