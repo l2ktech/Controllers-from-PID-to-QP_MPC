@@ -30,7 +30,12 @@ jobs:
         run: npm ci
 
       - name: 生成 Markdown 页面
-        run: python3 generate_podcast_html.py
+        run: |
+          python3 add_zero_baseline_teaching.py
+          python3 generate_podcast_html.py
+          python3 localize_interactive_strings.py
+          python3 add_interactive_teaching.py
+          python3 upgrade_html_ui.py
 
       - name: 检查图示
         run: python3 diagram_check.py *.md
@@ -38,7 +43,7 @@ jobs:
       - name: 运行测试
         run: |
           node test_lqr.js
-          python3 -m unittest -v test_site_bundle.py test_pages_deploy.py
+          python3 -m unittest -v test_teaching_pages.py test_site_bundle.py test_pages_deploy.py
 
       - name: 构建 Pages 根页面
         run: |

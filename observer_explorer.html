@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Observer 探索器 — Luenberger State Estimation</title>
+<title>状态观测器探索器 — 龙伯格状态估计</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/numeric/1.2.6/numeric.min.js"></script>
 <style>
 :root {
@@ -178,22 +178,47 @@ body {
   .pz-mini { width: 110px; height: 110px; top: 4px; right: 6px; }
 }
 </style>
-<style id="cn-learning-style">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>
+<style id="cn-learning-style">
+.cn-learning{position:fixed;top:54px;right:12px;z-index:2147483000;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;border:1px solid #2383e2;border-radius:10px;background:#eef7ff;color:#183b56;font:14px/1.65 system-ui,-apple-system,sans-serif;box-shadow:0 12px 38px rgba(0,0,0,.22)}
+.cn-learning:not([open]){width:auto;overflow:visible}.cn-learning summary{cursor:pointer;font-weight:750;padding:9px 12px;list-style:none}.cn-learning summary::-webkit-details-marker{display:none}.cn-learning .cn-body{padding:0 16px 14px}.cn-learning b{color:#1269aa}.cn-learning h3{font-size:15px;margin:12px 0 4px}.cn-learning p{margin:6px 0}.cn-learning ol{padding-left:20px}.cn-learning code{font-family:ui-monospace,monospace}
+body[data-theme="night"] .cn-learning,.dark .cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.dark .cn-learning b,body[data-theme="night"] .cn-learning b{color:#82c8ff}
+@media(max-width:640px){.cn-learning{top:48px;right:6px;width:calc(100vw - 12px)}}
+</style>
+<!-- universal-cn-ui-style:start -->
+<style id="universal-cn-ui-style">
+:root{--universal-bg:#f6f7f9;--universal-surface:#fff;--universal-text:#25262b;--universal-muted:#667085;--universal-border:#d0d5dd;--universal-accent:#1677c8}
+html[data-universal-theme="night"]{--universal-bg:#0f1117;--universal-surface:#191d27;--universal-text:#e6edf3;--universal-muted:#9aa4b2;--universal-border:#354052;--universal-accent:#58a6ff;color-scheme:dark}
+html[data-universal-theme="day"]{color-scheme:light}
+html[data-universal-theme="day"],html[data-universal-theme="day"] body,body[data-theme="day"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#eef2f6;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+html[data-universal-theme="night"],html[data-universal-theme="night"] body,body[data-theme="night"]{--bg:var(--universal-bg);--surface:var(--universal-surface);--surface2:#222938;--text:var(--universal-text);--text-dim:var(--universal-muted);--border:var(--universal-border);background-color:var(--universal-bg);color:var(--universal-text)}
+#universal-cn-toolbar{position:fixed;right:10px;bottom:10px;z-index:2147483646;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 20px);padding:6px;border:1px solid var(--universal-border);border-radius:12px;background:color-mix(in srgb,var(--universal-surface) 94%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.22);font:13px/1.2 system-ui,-apple-system,sans-serif}
+#universal-cn-toolbar button{appearance:none;border:1px solid var(--universal-border);border-radius:8px;padding:7px 9px;background:var(--universal-surface);color:var(--universal-text);cursor:pointer;font:inherit}
+#universal-cn-toolbar button:hover,#universal-cn-toolbar button[aria-pressed="true"]{border-color:var(--universal-accent);color:var(--universal-accent)}
+#universal-term-help{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:18px;background:rgba(0,0,0,.55);font:14px/1.65 system-ui,-apple-system,sans-serif}
+#universal-term-help.open{display:grid}
+#universal-term-help .term-card{width:min(680px,100%);max-height:85vh;overflow:auto;border:1px solid var(--universal-border);border-radius:14px;padding:18px;background:var(--universal-surface);color:var(--universal-text);box-shadow:0 18px 60px rgba(0,0,0,.35)}
+#universal-term-help h2{margin:0 0 8px;font-size:20px}#universal-term-help p{margin:5px 0}#universal-term-help strong{color:var(--universal-accent)}#universal-term-help .close{float:right}
+@media(max-width:640px){#universal-cn-toolbar{right:6px;bottom:6px}#universal-cn-toolbar button{padding:6px 7px;font-size:12px}}
+</style>
+<!-- universal-cn-ui-style:end -->
 </head>
 <body>
-<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
-<p><b>操作顺序：</b>先让部分状态不可测，再改变观测器极点；比较估计值与真实状态。它解决“不能直接测全状态”问题，依据可观测性与线性模型；过快观测器会放大噪声。</p>
-<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
-<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
-<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
-</details>
+<details class="cn-learning"><summary>📘 本页怎么学（点开）</summary><div class="cn-body">
+<p><b>一句话：</b>观测器像只看位置也能猜速度的侦探。</p>
+<p><b>生活类比：</b>模型先预测，传感器再告诉它猜错多少，它用误差把估计拉回来。</p>
+<h3>先这样操作</h3><p>先遮住一个状态，再移动观测器极点；比较真实曲线与估计曲线。</p>
+<h3>公式翻译</h3><p>下一次估计 = 模型预测 + L×测量误差；L 决定纠错速度。</p>
+<h3>面试可能会问</h3><p>问：观测器极点为什么通常比控制极点快？答：估计应先跟上控制，但太快会放大噪声，所以不是越快越好。</p>
+<h3>结果不对先查什么</h3><p>先查可观性和测量矩阵，再查状态顺序、单位和观测器极点。</p>
+<p><b>证据边界：</b>本页是教学仿真，不等于真实电机或机器人已经验证。</p>
+</div></details>
 <div class="app">
   <div class="header">
-    <h1>Observer 探索器</h1>
-    <span class="subtitle">直流电机伺服 — Luenberger State Estimation</span>
+    <h1>状态观测器探索器</h1>
+    <span class="subtitle">直流电机伺服 — 龙伯格状态估计</span>
     <div class="badges">
-      <span class="badge unstable" id="warnBadge">不稳定 OBSERVER</span>
-      <span class="badge info" id="noiseBadge">NOISY</span>
+      <span class="badge unstable" id="warnBadge">不稳定 观测器</span>
+      <span class="badge info" id="noiseBadge">噪声较大</span>
     </div>
   </div>
 
@@ -230,7 +255,7 @@ body {
           <span class="val" id="BVal">2e-4</span>
         </div>
         <div class="param-row">
-          <label class="motor-lbl">Vmax</label>
+          <label class="motor-lbl">V最大值</label>
           <input type="range" id="Vmax" min="6" max="48" value="12" step="1" class="motor-slider">
           <span class="val" id="VmaxVal">12 V</span>
         </div>
@@ -239,29 +264,29 @@ body {
 
     <!-- Observer Pole Placement -->
     <div class="param-group">
-      <h3>Observer Pole Placement</h3>
+      <h3>观测器极点配置</h3>
       <div class="param-body">
         <div class="param-row">
-          <label class="obs-lbl">bandwidth ×</label>
+          <label class="obs-lbl">带宽 ×</label>
           <input type="range" id="obsBW" min="1" max="100" value="50" step="1" class="obs-slider">
           <span class="val" id="obsBWVal">4.0×</span>
         </div>
         <div style="font-size:9px;color:var(--text-dim);margin-top:2px;">
-          Observer poles = OL poles × bandwidth multiplier. Higher = faster estimation but more noise-sensitive.
+          观测器极点由开环极点乘带宽倍数得到。倍数越大，估计越快，但也越容易受噪声影响。
         </div>
       </div>
     </div>
 
     <!-- Noise -->
     <div class="param-group">
-      <h3>Sensor Noise</h3>
+      <h3>传感器噪声</h3>
       <div class="param-body">
         <div class="toggle-row">
           <input type="checkbox" id="noiseToggle">
-          <label for="noiseToggle">Inject Gaussian noise</label>
+          <label for="noiseToggle">加入高斯噪声</label>
         </div>
         <div class="param-row" id="noiseRow" style="opacity:0.5;">
-          <label class="noise-lbl">σ_noise</label>
+          <label class="noise-lbl">σ_噪声</label>
           <input type="range" id="noiseAmp" min="0" max="100" value="30" step="1">
           <span class="val" id="noiseAmpVal">0.03</span>
         </div>
@@ -297,7 +322,7 @@ body {
 
     <!-- Observer Gains L -->
     <div class="param-group">
-      <h3>Observer Gains L</h3>
+      <h3>观测器增益 L</h3>
       <div class="param-body">
         <div class="gains-grid">
           <div class="gain-item"><span class="gain-label">ℓ_θ</span><span class="gain-val l1" id="gvLTheta">—</span></div>
@@ -306,14 +331,14 @@ body {
           <div class="gain-item"></div>
         </div>
         <div style="font-size:9px;color:var(--text-dim);margin-top:4px;">
-          L = [ℓ_θ ℓ_ω ℓ_i]<sup>T</sup> — correction gain for each state
+          L = [ℓ_θ ℓ_ω ℓ_i]<sup>T</sup> — 每个状态的修正增益
         </div>
       </div>
     </div>
 
     <!-- Observer Poles (readout) -->
     <div class="param-group">
-      <h3>Observer Poles</h3>
+      <h3>观测器极点</h3>
       <div class="param-body">
         <div class="readout-grid" id="obsPolesGrid">
           <div class="readout-item"><div class="rv" id="rvObsP1">—</div><div class="rl">p₁</div></div>
@@ -325,7 +350,7 @@ body {
 
     <!-- Estimation Quality -->
     <div class="param-group">
-      <h3>Estimation Quality</h3>
+      <h3>估计质量</h3>
       <div class="param-body">
         <div class="readout-grid">
           <div class="readout-item"><div class="rv" id="rvErrTheta">—</div><div class="rl">RMSE θ</div></div>
@@ -338,13 +363,13 @@ body {
     <!-- Help -->
     <div class="param-group collapsed" id="helpGroup">
       <h3 onclick="this.parentElement.classList.toggle('collapsed')">
-        <span class="collapse-icon">▼</span> How Observers Work
+        <span class="collapse-icon">▼</span> 观测器怎样工作
       </h3>
       <div class="param-body help-text">
-        <p style="margin:0 0 6px;"><strong style="color:#bd93f9;">Observer (estimator):</strong> ẋ̂ = A x̂ + B u + L (y - ŷ), ŷ = C x̂. The correction term L(y - Cx̂) drives the estimate toward the true state.</p>
-        <p style="margin:0 0 6px;"><strong style="color:#bd93f9;">Observer error dynamics:</strong> ė = (A - LC) e, where e = x - x̂. The observer poles are eigenvalues of A - LC.</p>
-        <p style="margin:0 0 6px;"><strong style="color:#06d6a0;">Separation principle:</strong> The closed-loop poles of observer-based state feedback are the union of controller poles (A-BK) and observer poles (A-LC). Design them independently!</p>
-        <p style="margin:0;"><strong style="color:#4cc9f0;">Bandwidth tradeoff:</strong> 快er observer (larger bandwidth) → quicker convergence but amplifies sensor noise. 慢er observer → smoother estimates but lag behind true state.</p>
+        <p style="margin:0 0 6px;"><strong style="color:#bd93f9;">观测器（估计器）：</strong> ẋ̂ = A x̂ + B u + L (y - ŷ), ŷ = C x̂. 修正项 L(y-Cx̂) 会把估计值拉向真实状态。</p>
+        <p style="margin:0 0 6px;"><strong style="color:#bd93f9;">观测器误差动态：</strong> ė = (A - LC) e, 其中 e=x-x̂。观测器极点就是 A-LC 的特征值。</p>
+        <p style="margin:0 0 6px;"><strong style="color:#06d6a0;">分离原理：</strong> 基于观测器的状态反馈，其闭环极点由控制器极点 A-BK 与观测器极点 A-LC 共同组成；两部分可以分别设计。</p>
+        <p style="margin:0;"><strong style="color:#4cc9f0;">带宽权衡：</strong> 更快的观测器收敛更快，但会放大传感器噪声；更慢的观测器更平滑，却会落后于真实状态。</p>
       </div>
     </div>
 
@@ -354,9 +379,9 @@ body {
       <div class="param-body">
         <div class="preset-row" id="presetRow">
           <button class="preset-btn active" data-preset="balanced">平衡</button>
-          <button class="preset-btn" data-preset="fast">快 Observer</button>
-          <button class="preset-btn" data-preset="slow">慢 Observer</button>
-          <button class="preset-btn" data-preset="noisy">Noisy Sensors</button>
+          <button class="preset-btn" data-preset="fast">快速观测器</button>
+          <button class="preset-btn" data-preset="slow">慢速观测器</button>
+          <button class="preset-btn" data-preset="noisy">带噪声传感器</button>
           <button class="preset-btn" data-preset="aggressive">激进 LQR</button>
         </div>
       </div>
@@ -368,10 +393,10 @@ body {
     <canvas id="canvasEst"></canvas>
     <div class="metrics-overlay" id="metricsEst"></div>
     <div class="legend-overlay" id="legendEst" style="position:absolute;top:24px;right:52px;display:flex;flex-wrap:wrap;gap:4px 8px;pointer-events:none;font-size:10px;font-family:monospace;color:#8b949e;background:rgba(26,26,46,0.85);padding:4px 8px;border-radius:4px;">
-      <span style="color:#06d6a0;">━ True</span>
-      <span style="color:#ffd166;">┅ Est</span>
+      <span style="color:#06d6a0;">━ 真实值</span>
+      <span style="color:#ffd166;">┅ 估计值</span>
       <span style="color:#f72585;">┅ OL</span>
-      <span style="color:#4cc9f0;">● Msr</span>
+      <span style="color:#4cc9f0;">● 测量值</span>
     </div>
   </div>
 
@@ -385,7 +410,7 @@ body {
 
   <div class="insight" id="insightBar">
     <span class="insight-icon" id="insightIcon">🔍</span>
-    <span class="insight-text" id="insightText">Design a Luenberger observer to estimate the hidden velocity and current from noisy position measurements.</span>
+    <span class="insight-text" id="insightText">设计龙伯格观测器，只用带噪声的位置测量来估计看不见的速度和电流。</span>
   </div>
 </div>
 
@@ -1151,7 +1176,7 @@ function drawEstimationPlot(simResult) {
   for (let i = 0; i <= tMax; i += tGrid) {
     ctx.fillText(i.toFixed(tGrid < 1 ? 1 : 0), tx(i), h - 8);
   }
-  ctx.fillText('Time [s]', margin.left + pw/2, h - 2);
+  ctx.fillText('时间 [秒]', margin.left + pw/2, h - 2);
 
   // Legend now handled by HTML overlay — see updateLegendOverlay()
   ctx.restore();
@@ -1210,7 +1235,7 @@ function draw阶跃ResponsePlot(clResult, tMax) {
   ctx.textAlign = 'center';
   for (let tGrid = 0; tGrid <= tMax; tGrid += (tMax > 4 ? 1 : 0.5))
     ctx.fillText(tGrid.toFixed(tGrid%1?1:0), tx(tGrid), margin.top+ph+16);
-  ctx.fillText('Time [s]', margin.left+pw/2, margin.top+ph+30);
+  ctx.fillText('时间 [秒]', margin.left+pw/2, margin.top+ph+30);
 
   // Full-state feedback (ideal) — teal dashed
   ctx.strokeStyle = '#06d6a0'; ctx.lineWidth = 2.0;
@@ -1238,11 +1263,11 @@ function draw阶跃ResponsePlot(clResult, tMax) {
   ctx.strokeStyle = '#06d6a0'; ctx.lineWidth = 2; ctx.setLineDash([5, 2]);
   ctx.beginPath(); ctx.moveTo(margin.left + 4, margin.top + 12); ctx.lineTo(margin.left + 28, margin.top + 12); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = '#06d6a0'; ctx.fillText('Full-state FB', margin.left + 32, margin.top + 15);
+  ctx.fillStyle = '#06d6a0'; ctx.fillText('全状态反馈', margin.left + 32, margin.top + 15);
 
   ctx.strokeStyle = '#bd93f9'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(margin.left + 130, margin.top + 12); ctx.lineTo(margin.left + 154, margin.top + 12); ctx.stroke();
-  ctx.fillStyle = '#bd93f9'; ctx.fillText('Observer-based FB', margin.left + 158, margin.top + 15);
+  ctx.fillStyle = '#bd93f9'; ctx.fillText('基于观测器的反馈', margin.left + 158, margin.top + 15);
   ctx.fillText('(Separation Principle)', margin.left + 158, margin.top + 27);
 
   ctx.restore();
@@ -1327,7 +1352,7 @@ function drawMiniPZMap(motor, obsPoles) {
 
   // Title
   ctx.fillStyle = '#8888aa'; ctx.font = '8px ' + FONT; ctx.textAlign = 'center';
-  ctx.fillText('Observer Poles (×)', cx, h - 6);
+  ctx.fillText('观测器极点（×）', cx, h - 6);
 
   // Labels
   ctx.font = '7px ' + FONT;
@@ -1554,5 +1579,92 @@ console.log('Separation principle: controller + observer designed independently'
 
 })();
 </script>
+<!-- universal-cn-ui-script:start -->
+<script id="universal-cn-ui-script">
+(() => {
+  const THEME_KEY = 'controllersTheme';
+  const translations = {"Disturbance": "扰动", "Observer": "状态观测器", "Luenberger State Estimation": "龙伯格状态估计", "Pole Placement": "极点配置", "Eigenvalue Design": "特征值设计", "Sensor Bandwidth": "传感器带宽", "System Identification": "系统辨识", "Black-Box Modeling": "黑箱建模", "Zero Effect": "零点效应", "2nd-Order Systems": "二阶系统", "Brushed DC Motor": "有刷直流电机", "Position Control": "位置控制", "Step Response": "阶跃响应", "Pole-Zero Map": "零极点图", "Poles & Zeros": "极点与零点", "Parameters": "参数", "Controller": "控制器", "Plant": "被控对象", "Reference": "目标值", "Response": "响应", "Position": "位置", "Velocity": "速度", "Speed": "速度", "Voltage": "电压", "Current": "电流", "Time": "时间", "Settings": "设置", "Preset": "预设", "Presets": "预设", "Balanced": "平衡", "Aggressive": "激进", "Conservative": "保守", "Run": "运行", "Pause": "暂停", "Reset": "重置", "Start": "开始", "Stop": "停止", "Clear": "清空", "Apply": "应用", "Back": "返回", "Home": "主页", "Light": "浅色", "Dark": "深色", "Theme": "背景配色", "Stable": "稳定", "Unstable": "不稳定", "Open Loop": "开环", "Closed Loop": "闭环", "No Control": "无控制", "Noise": "噪声", "Model": "模型", "True State": "真实状态", "Estimated State": "估计状态", "Training Data": "训练数据", "Validation Data": "验证数据", "Bandwidth": "带宽", "Phase Margin": "相位裕度", "Gain Margin": "增益裕度"};
+  const termHelp = {"PID": "比例-积分-微分控制：根据现在、过去和变化速度纠正误差。", "LQR": "线性二次型调节器：在状态误差和控制用力之间寻找最小总代价。", "LQI": "带积分状态的 LQR：让长期误差也进入优化。", "MPC": "模型预测控制：向前预测多步，每次只执行第一步。", "QP": "二次规划：目标里有平方项、同时可以带约束的优化问题。", "ADRC": "自抗扰控制：估计总扰动后主动抵消。", "ESO": "扩张状态观测器：用来估计状态和总扰动。", "CARE": "连续时间代数 Riccati 方程。", "DARE": "离散时间代数 Riccati 方程。", "ODE": "常微分方程：描述量随时间怎样变化。", "LHP": "左半平面，连续系统极点在这里通常表示会衰减。", "RHP": "右半平面，极点在这里通常不稳定；零点在这里会带来逆响应限制。", "RK4": "四阶 Runge-Kutta 数值积分方法。"};
+  const skipped = new Set(['SCRIPT','STYLE','CODE','PRE','TEXTAREA','KBD']);
+
+  function translateTextNode(node) {
+    if (!node?.parentElement || skipped.has(node.parentElement.tagName)) return;
+    const raw = node.nodeValue || '';
+    const compact = raw.trim();
+    if (!compact || !translations[compact]) return;
+    node.nodeValue = raw.replace(compact, translations[compact]);
+  }
+
+  function translate(root = document.body) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(translateTextNode);
+    root.querySelectorAll?.('[aria-label],[title],[placeholder]').forEach(el => {
+      for (const attr of ['aria-label','title','placeholder']) {
+        const value = el.getAttribute(attr);
+        if (translations[value]) el.setAttribute(attr, translations[value]);
+      }
+    });
+    root.querySelectorAll?.('button,label,summary,h1,h2,h3,.section-title,.plot-label').forEach(el => {
+      const found = Object.keys(termHelp).filter(term => new RegExp('(^|[^A-Za-z])' + term + '([^A-Za-z]|$)').test(el.textContent || ''));
+      if (found.length && !el.title) el.title = found.map(term => term + '：' + termHelp[term]).join('\n');
+    });
+  }
+
+  function setTheme(theme, persist = true) {
+    const value = theme === 'night' || theme === 'dark' ? 'night' : 'day';
+    document.documentElement.dataset.universalTheme = value;
+    document.documentElement.classList.toggle('dark', value === 'night');
+    document.documentElement.classList.toggle('light', value === 'day');
+    if (document.body) document.body.dataset.theme = value;
+    document.querySelectorAll('[data-universal-theme]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.universalTheme === value)));
+    if (persist) { try { localStorage.setItem(THEME_KEY, value); } catch (error) {} }
+    if (typeof window.setTheme === 'function' && window.setTheme !== setTheme) {
+      try { window.setTheme(value, { persist }); } catch (error) {}
+    }
+  }
+
+  function buildTools() {
+    if (document.getElementById('universal-cn-toolbar')) return;
+    const toolbar = document.createElement('div');
+    toolbar.id = 'universal-cn-toolbar';
+    toolbar.setAttribute('aria-label', '页面工具');
+    toolbar.innerHTML = '<button type="button" data-universal-theme="day">☀️ 浅色背景</button><button type="button" data-universal-theme="night">🌙 深色背景</button><button type="button" data-open-terms>英文缩写说明</button>';
+    document.body.appendChild(toolbar);
+    const help = document.createElement('div');
+    help.id = 'universal-term-help';
+    help.innerHTML = '<section class="term-card" role="dialog" aria-modal="true" aria-label="英文缩写说明"><button type="button" class="close">关闭</button><h2>英文缩写说明</h2><p>这些缩写是行业通用名字，所以保留字母，同时给出中文解释：</p>' + Object.entries(termHelp).map(([term, explanation]) => '<p><strong>' + term + '</strong>：' + explanation + '</p>').join('') + '</section>';
+    document.body.appendChild(help);
+    toolbar.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (button?.dataset.universalTheme) setTheme(button.dataset.universalTheme);
+      if (button?.hasAttribute('data-open-terms')) help.classList.add('open');
+    });
+    help.addEventListener('click', event => { if (event.target === help || event.target.closest('.close')) help.classList.remove('open'); });
+  }
+
+  function start() {
+    buildTools();
+    translate();
+    let initial = 'day';
+    try { initial = localStorage.getItem(THEME_KEY) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch (error) {}
+    setTheme(initial, false);
+    const observer = new MutationObserver(records => records.forEach(record => {
+      record.addedNodes.forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) translate(node);
+      });
+    }));
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'notionnext-theme') setTheme(event.data.theme, false);
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- universal-cn-ui-script:end -->
 </body>
 </html>

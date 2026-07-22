@@ -217,15 +217,14 @@ renderMathInElement(document.getElementById('content'), {{
 
 const guide = document.createElement('section');
 guide.className = 'learning-card';
-guide.innerHTML = `<h2>怎样使用这一页</h2>
+guide.innerHTML = `<h2>小学生也能懂：怎样使用这一页</h2>
 <ol>
-<li><strong>为什么会提出：</strong>先找本页开头描述的工程矛盾；它通常是前一种方法留下的缺口。</li>
-<li><strong>解决什么问题：</strong>把“想要的输出、可测到的信息、执行器限制”三件事分开看。</li>
-<li><strong>模型与假设：</strong>确认对象是否近似线性、参数是否已知、状态是否可测，以及有没有噪声和饱和。</li>
-<li><strong>数学原理：</strong>逐个阅读下面的公式卡；先看等号左边要算什么，再看右边用了哪些量。</li>
-<li><strong>怎样操作：</strong>先按正文的数字例子手算，再打开相关探索器，从温和预设开始，一次只改一个参数。</li>
-<li><strong>适用条件与局限：</strong>不要把线性仿真结果当作所有工况或真实硬件的保证；约束、延迟和模型误差都可能改变结论。</li>
-<li><strong>与其他方法的关系：</strong>把它当作 PID → 状态反馈/LQR → 带约束 MPC 这条路线中的一个层级，而不是万能替代品。</li>
+<li><strong>先看生活类比：</strong>把电机想成小车、秋千或水龙头，先明白它想做什么。</li>
+<li><strong>再算小数字：</strong>先用 1、2、3 这样的小数字算一次，不要一开始背字母。</li>
+<li><strong>最后看公式：</strong>先读等号左边“要算谁”，再把右边每个字母换成中文和单位。</li>
+<li><strong>动手操作：</strong>从温和预设开始，一次只改一个参数，先猜结果再看曲线。</li>
+<li><strong>面试回答：</strong>先说解决什么问题、怎样做、有什么限制，再补公式。</li>
+<li><strong>别夸大：</strong>网页仿真只说明当前模型，不能代替真实电机或机器人验证。</li>
 </ol>`;
 const firstHeading = document.querySelector('#content h1');
 if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
@@ -233,7 +232,7 @@ if (firstHeading) firstHeading.insertAdjacentElement('afterend', guide);
 document.querySelectorAll('#content .katex-display').forEach((formula) => {{
   const card = document.createElement('div');
   card.className = 'formula-card';
-  card.innerHTML = '<strong>公式阅读卡：</strong>先读等号左侧：它是本步希望得到、预测或约束的量；再读右侧：每一项说明哪种状态、误差、权重或物理参数在影响它。代入正文给出的单位和数字后，检查量纲是否一致；若条件不满足，这个公式不能直接照搬。';
+  card.innerHTML = '<strong>公式翻译卡：</strong>把公式当成一句话。先问“等号左边要算谁”，再把右边每个字母换成中文和当前数字。最后检查单位是否一样、结果有没有超过电压或电流上限。公式不是咒语，它只是把前面的生活动作写得更准确。';
   formula.insertAdjacentElement('afterend', card);
 }});
 </script>

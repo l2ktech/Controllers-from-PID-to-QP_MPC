@@ -1,43 +1,167 @@
 #!/usr/bin/env python3
-"""Add the same Chinese learning contract to every interactive simulator."""
+"""给每个互动仿真器加入儿童可读说明、公式翻译和面试问答。"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
 from pathlib import Path
 
+
+@dataclass(frozen=True)
+class Guide:
+    summary: str
+    analogy: str
+    steps: str
+    formula: str
+    interview: str
+    debug: str
+
+
 PAGES = {
-    "servo_motor_pid.html": "从电机物理参数开始；先用温和预设，再一次只改变一个 PID 增益。它解决电机位置跟踪与电压饱和问题，基于线性直流电机模型；饱和、噪声和模型误差会限制结论。",
-    "lqr_explorer.html": "先选“平衡”预设，再调 Q（状态误差代价）与 R（控制量代价），不要直接猜 K。它把多状态权衡写成二次代价，并在模型正确、状态可得、约束不活跃时适用。",
-    "servo_qp_mpc.html": "先运行阶跃参考，再故意收紧电压或电流上限。它解决 LQR 指令超出执行器能力的问题：每个采样时刻求带盒约束的二次规划，只执行第一步；依赖模型、采样周期和求解时间。",
-    "zero_effect_explorer.html": "从无零点的预设开始，逐个加入左半平面或右半平面零点，观察响应先后方向。它解释传递函数分子如何塑造瞬态；右半平面零点是物理限制，控制器不能消掉它。",
-    "adrc_explorer.html": "先比较 PID 与 ADRC 的扰动恢复，再提高观测器带宽看噪声代价。它把未知项合成总扰动并由 ESO 估计；模型增益符号、测量噪声和带宽选择是关键边界。",
-    "observer_explorer.html": "先让部分状态不可测，再改变观测器极点；比较估计值与真实状态。它解决“不能直接测全状态”问题，依据可观测性与线性模型；过快观测器会放大噪声。",
-    "sysid_explorer.html": "先生成激励、拟合简单模型，再留出验证数据检查误差。它从输入输出数据得到模型；只有足够激励、数据质量和结构选择合理时才可信。",
-    "sensor_bandwidth_explorer.html": "逐步降低传感器带宽，比较相位滞后与闭环响应。它解释测量链为何限制可实现带宽；噪声、延迟和未建模动态不能靠提高增益消除。",
-    "root_locus_explorer.html": "放置极点/零点后缓慢提高 K，观察闭环极点路径。它把增益变化与稳定性联系起来，适用于单参数线性反馈；多变量与硬约束需转向状态空间和优化方法。",
-    "lead_lag_explorer.html": "一次移动一个零点或极点，先看相位裕度再看速度。超前补偿补相位，滞后补低频增益；它基于频域线性模型，不能绕过饱和和非最小相位限制。",
-    "pole_placement_explorer.html": "拖动目标极点或调 K，检查极点是否全在左半平面。它直接指定线性闭环特征值，需要系统可控；极点过快会放大控制量和噪声。",
-    "pid_explorer.html": "从 P、PD、PI 到 PID 依次启用；每次只改变一个增益并观察极点与阶跃响应。它以误差为输入，适合低阶、单回路、模型不完整的场景；饱和和时延要求额外处理。",
+    "pid_explorer.html": Guide(
+        "PID 就像洗澡时调水温：冷了加热，冷很久再多加一点，变化太快就提前收手。",
+        "P 看现在差多少，I 记过去一直差多少，D 看误差变化有多快。",
+        "先选纯 P，再切到 PD、PI、PID；每次只动一个滑块，看曲线和极点怎样变。",
+        "u=Kp·e+Ki·∫e+Kd·de/dt：动作 = 当前误差的份量 + 过去误差的积累 + 误差变化速度的份量。",
+        "问：P、I、D 分别做什么？答：P 立即纠偏，I 消除长期小误差，D 提前刹车；三者都过大时可能带来超调、噪声或不稳定。",
+        "先查反馈正负号，再查饱和和采样，最后一次只改一个增益。",
+    ),
+    "servo_motor_pid.html": Guide(
+        "这页把 PID 放到真实电机的电阻、电感、惯量和电压上限里。",
+        "像推一辆有重量、轮胎摩擦和最大力气限制的小车，想多用力也不能超过电源。",
+        "先选温和 PID，再增加负载或减小电压上限，观察抗积分饱和是否阻止冲过头。",
+        "电机公式把电压变成电流、电流变成转矩、转矩再让转子加速；PID 只负责决定此刻给多少电压。",
+        "问：仿真 PID 为什么不能直接证明真机稳定？答：模型没有完整包含摩擦、延迟、噪声、温升和机械间隙，真机还要限幅与安全验证。",
+        "依次查单位、转矩方向、电压限幅、积分状态和采样周期。",
+    ),
+    "lqr_explorer.html": Guide(
+        "LQR 像给多个愿望打分：位置误差、速度、电流和用电量谁更重要，由 Q、R 权重告诉它。",
+        "不是手工猜四个反馈增益，而是先说“我更怕偏远，还是更怕用力太猛”。",
+        "从平衡预设开始，只改一个 Q 或 R；看自动算出的 K 和响应怎样改变。",
+        "J=∫(xᵀQx+uᵀRu)dt：总分 = 状态偏差罚分 + 控制动作罚分；LQR 找总罚分最小的反馈。",
+        "问：Q、R 变大分别怎样？答：某个 Q 变大表示更讨厌对应状态误差；R 变大表示更舍不得用控制量，动作通常更温和。",
+        "先查状态顺序和单位，再查 Q/R 缩放、可控性和 Riccati 求解结果。",
+    ),
+    "servo_qp_mpc.html": Guide(
+        "QP-MPC 像下棋前看几步，而且每一步都不能撞墙、超电压或超电流。",
+        "它会规划一串动作，但只做第一步；下一次测量后再重新计划。",
+        "先运行默认约束，再把电压上限收紧，对比 LQR 想做什么、QP-MPC 实际允许做什么。",
+        "最小化预测误差和动作代价，同时满足每一步的电压、电流边界；这就是带约束的二次规划。",
+        "问：约束不生效时 MPC 与 LQR 有什么关系？答：在线性二次问题里，预测足够长且没有约束卡住时，两者会非常接近。",
+        "先看问题是否可行，再查预测模型、约束单位、采样周期和求解器停止状态。",
+    ),
+    "zero_effect_explorer.html": Guide(
+        "零点像推小车的位置：车的脾气没变，但刚开始可能更快，甚至先往反方向动。",
+        "右半平面零点像从船尾侧面推船，船头可能先朝反方向摆一下。",
+        "从无零点开始，再一次加入一个左半平面或右半平面零点，盯住响应最初方向。",
+        "传递函数分子为零的位置叫零点；它主要塑造输入怎样激发系统的瞬态。",
+        "问：右半平面零点为什么麻烦？答：它造成逆响应和速度上限，不能靠稳定控制器完美取消。",
+        "先核对输入输出方向，再看零点在哪个半平面，最后检查是否误做极零抵消。",
+    ),
+    "adrc_explorer.html": Guide(
+        "ADRC 像边走边猜风力，再把风的影响抵消。",
+        "它把摩擦、负载和模型误差放进一个“总捣乱”盒子，由 ESO 来估计。",
+        "先比较 PID 与 ADRC 的扰动恢复，再提高观测器带宽，看恢复变快时噪声是否也变大。",
+        "控制动作约等于任务需要的动作减去估计扰动；ESO 用测量误差不断修正自己的猜测。",
+        "问：观测器带宽越大越好吗？答：不是；更快通常也更容易放大测量噪声和离散误差。",
+        "先查输入增益符号，再看 ESO 估计是否合理，最后检查噪声与采样。",
+    ),
+    "observer_explorer.html": Guide(
+        "观测器像只看位置也能猜速度的侦探。",
+        "模型先预测，传感器再告诉它猜错多少，它用误差把估计拉回来。",
+        "先遮住一个状态，再移动观测器极点；比较真实曲线与估计曲线。",
+        "下一次估计 = 模型预测 + L×测量误差；L 决定纠错速度。",
+        "问：观测器极点为什么通常比控制极点快？答：估计应先跟上控制，但太快会放大噪声，所以不是越快越好。",
+        "先查可观性和测量矩阵，再查状态顺序、单位和观测器极点。",
+    ),
+    "sysid_explorer.html": Guide(
+        "系统辨识像轻推一辆未知重量的小车，再从它的反应猜参数。",
+        "要让小车充分展示脾气，输入不能一直不动；拟合数据和考试数据也要分开。",
+        "先生成激励和训练数据，再用另一段数据验证，不要只看训练误差。",
+        "选择参数，让模型预测与真实输出之间的误差平方和尽量小。",
+        "问：为什么训练拟合好仍可能是坏模型？答：可能过拟合、激励不足或验证数据分布不同，必须留出独立数据。",
+        "先查时间戳和单位，再查激励范围、数据泄漏、模型阶次和残差。",
+    ),
+    "sensor_bandwidth_explorer.html": Guide(
+        "传感器带宽像眼睛刷新速度：看得慢，控制器收到的就是迟到消息。",
+        "用慢相机拍快风扇可能看错方向；控制器增益再大也补不回没看到的信息。",
+        "逐步降低传感器带宽，观察测量落后和闭环振荡风险。",
+        "传感器相当于测量通道里的额外动态，会衰减快速变化并增加相位延迟。",
+        "问：能否靠提高控制增益补偿慢传感器？答：通常不行，还可能把噪声和相位滞后放大到不稳定。",
+        "先测传感器幅相响应，再查滤波、采样率、时间戳和通信延迟。",
+    ),
+    "root_locus_explorer.html": Guide(
+        "根轨迹像看一群点随着音量旋钮 K 转动时在地图上搬家。",
+        "极点走到右半平面就像小球越滚越远，表示系统不稳定。",
+        "从小 K 开始慢慢增加，只看闭环极点怎样移动以及何时穿过稳定边界。",
+        "特征方程 1+K·G(s)=0 决定每个 K 对应的闭环极点位置。",
+        "问：根轨迹主要回答什么？答：一个反馈增益变化时，闭环极点怎样移动，从而怎样改变稳定、速度和振荡。",
+        "先核对开环极点零点，再查反馈符号和 K 范围。",
+    ),
+    "lead_lag_explorer.html": Guide(
+        "超前像提前转弯，滞后像上坡时慢慢多加一点力。",
+        "极点和零点的先后位置决定它是在关键频率补相位还是补低频增益。",
+        "一次只移动一个极点或零点，先看相位裕度，再看阶跃速度和稳态误差。",
+        "补偿器用一对极点零点重新分配不同频率的增益和相位。",
+        "问：超前和滞后各解决什么？答：超前主要增加相位裕度和速度，滞后主要增加低频增益、减小稳态误差。",
+        "先查极点零点顺序，再看交越频率、相位裕度和高频噪声。",
+    ),
+    "pole_placement_explorer.html": Guide(
+        "极点配置像把系统的几个‘自然脾气点’拖到你希望的位置。",
+        "点放得更左通常更快，但像要求小车瞬间刹停，会需要更大力并放大噪声。",
+        "先拖一个目标极点，再看自动算出的反馈 K；不要一开始把所有极点放得极快。",
+        "选择 K，让 A-BK 的特征值等于目标极点。",
+        "问：为什么不能把极点放到无限左？答：理论上更快，实际会导致大控制量、饱和、噪声放大和模型误差敏感。",
+        "先查可控性，再查状态顺序、目标极点和控制量峰值。",
+    ),
 }
 
-STYLE = """<style id=\"cn-learning-style\">.cn-learning{margin:12px auto;max-width:1180px;padding:12px 16px;border:1px solid #2383e2;border-radius:9px;background:#eef7ff;color:#183b56;font:14px/1.6 system-ui,-apple-system,sans-serif}.cn-learning b{color:#1269aa}.cn-learning summary{cursor:pointer;font-weight:700}@media(prefers-color-scheme:dark){.cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.cn-learning b{color:#82c8ff}}</style>"""
 
-def card(file: str, usage: str) -> str:
-    return f'''<details class="cn-learning" open><summary>中文使用说明：这一页在讲什么、怎样操作</summary>
-<p><b>操作顺序：</b>{usage}</p>
-<p><b>为什么提出／解决什么：</b>控制器不是为了“算得更复杂”，而是为了在速度、误差、能耗、稳定性与物理限制之间做可解释的取舍。</p>
-<p><b>模型与数学：</b>先确认图中采用的是线性化模型还是数据模型；公式中左边是待求量，右边是状态、误差、权重或约束。先代入单位和数值，再判断是否满足模型假设。</p>
-<p><b>适用条件、局限与关系：</b>仿真只验证此页的模型和参数，不能替代真实硬件验证。PID 是误差反馈起点，LQR 是无约束状态反馈，QP-MPC 在此基础上显式处理约束；其它页面用于补齐观测、辨识、频域和极零点直觉。</p>
-</details>'''
+STYLE = """<style id="cn-learning-style">
+.cn-learning{position:fixed;top:54px;right:12px;z-index:2147483000;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;border:1px solid #2383e2;border-radius:10px;background:#eef7ff;color:#183b56;font:14px/1.65 system-ui,-apple-system,sans-serif;box-shadow:0 12px 38px rgba(0,0,0,.22)}
+.cn-learning:not([open]){width:auto;overflow:visible}.cn-learning summary{cursor:pointer;font-weight:750;padding:9px 12px;list-style:none}.cn-learning summary::-webkit-details-marker{display:none}.cn-learning .cn-body{padding:0 16px 14px}.cn-learning b{color:#1269aa}.cn-learning h3{font-size:15px;margin:12px 0 4px}.cn-learning p{margin:6px 0}.cn-learning ol{padding-left:20px}.cn-learning code{font-family:ui-monospace,monospace}
+body[data-theme="night"] .cn-learning,.dark .cn-learning{background:#102534;color:#d8efff;border-color:#58a6ff}.dark .cn-learning b,body[data-theme="night"] .cn-learning b{color:#82c8ff}
+@media(max-width:640px){.cn-learning{top:48px;right:6px;width:calc(100vw - 12px)}}
+</style>"""
+
+
+def card(guide: Guide) -> str:
+    return f'''<details class="cn-learning"><summary>📘 本页怎么学（点开）</summary><div class="cn-body">
+<p><b>一句话：</b>{guide.summary}</p>
+<p><b>生活类比：</b>{guide.analogy}</p>
+<h3>先这样操作</h3><p>{guide.steps}</p>
+<h3>公式翻译</h3><p>{guide.formula}</p>
+<h3>面试可能会问</h3><p>{guide.interview}</p>
+<h3>结果不对先查什么</h3><p>{guide.debug}</p>
+<p><b>证据边界：</b>本页是教学仿真，不等于真实电机或机器人已经验证。</p>
+</div></details>'''
+
+
+def replace_or_insert(text: str, name: str, guide: Guide) -> str:
+    style_pattern = re.compile(r'<style id="cn-learning-style">.*?</style>', re.S)
+    text = style_pattern.sub(STYLE, text, count=1) if style_pattern.search(text) else text.replace("</head>", STYLE + "\n</head>", 1)
+    card_pattern = re.compile(r'<details class="cn-learning".*?</details>', re.S)
+    new_card = card(guide)
+    if card_pattern.search(text):
+        text = card_pattern.sub(new_card, text, count=1)
+    else:
+        text = re.sub(r"(<body\b[^>]*>)", r"\1\n" + new_card, text, count=1, flags=re.I)
+    return text
+
 
 def main() -> None:
     root = Path(__file__).resolve().parent
-    for name, usage in PAGES.items():
+    for name, guide in PAGES.items():
         path = root / name
-        text = path.read_text(encoding="utf-8")
-        if 'id="cn-learning-style"' in text:
-            continue
-        text = text.replace("</head>", STYLE + "\n</head>", 1)
-        text = text.replace("<body>", "<body>\n" + card(name, usage), 1)
-        path.write_text(text, encoding="utf-8")
-        print(f"updated: {name}")
+        old = path.read_text(encoding="utf-8")
+        new = replace_or_insert(old, name, guide)
+        if new != old:
+            path.write_text(new, encoding="utf-8")
+            print(f"更新: {name}")
+        else:
+            print(f"已就绪: {name}")
+
 
 if __name__ == "__main__":
     main()
